@@ -46,6 +46,8 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `predios.js`, `blocos.js` | Prédios prontos, andares e apartamentos |
 | `casas.js`, `comodos.js`, `prontos.js` | Casas e cômodos prontos |
 | `modelos.js` | Carrega os `.glb` de `site/modelos/` |
+| `quarteirao.js` | Quarteirão visto por fora: ruas, torres com fachada, árvores e carros. Cada prédio abre por dentro no gerador |
+| `quarteirao-dados.js` | Contornos, alturas, cores e paisagismo do quarteirão. Para outro quarteirão, troque só este arquivo |
 | `atlas.js`, `atlas.json`, `atlas-malhas.json` | Móveis do Atlas |
 
 As medidas são em centímetros. O mesmo código, com os mesmos parâmetros, gera sempre o mesmo interior.
@@ -73,5 +75,7 @@ cd atlas/extracao && python3 comp.py && python3 empacotar.py
 ```
 
 ## Licenças de terceiros
+
+Os contornos em `site/quarteirao-dados.js` vêm do OpenStreetMap (© colaboradores do OpenStreetMap, licença ODbL). O crédito na tela do quarteirão precisa ficar.
 
 `site/vendor/` contém o three.js r170 e os leitores de GLB dele, sob licença MIT (veja `site/vendor/LICENSE`).
