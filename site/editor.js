@@ -674,12 +674,13 @@ function desenhaPiso(e, q, comJogo) {
 // Onde está cada objeto de um andar, em cm, e as caixas que ele ocupa. Usado pelo jogo.
 function lePiso(e) { const antes = estado; estado = e; try { return estado.objetos.map(o => ({ o, ...mundo(o), d: medidasDe(o), caixas: caixas(o), lim: limites(o) })); } finally { estado = antes; } }
 function abrePiso(e, nome) { const a = JSON.stringify(estado); foco = apto = sel = null; pan.set(0, 0); zoom = 1; troca(JSON.stringify({ ...e, nome })); registra(a); botoes(); if (innerWidth <= 640) mostraGerador(false); }
-async function abreQuarteirao() {
-  cancela(); const b = $('abrequarteirao'); b.disabled = true; fala('Montando o quarteirão…');
-  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, desenhaPiso, lePiso, abrePiso }); $('aviso').textContent = ''; }
+// bairro: true abre o bairro, false só o quarteirão, vazio volta para o que estava aberto
+async function abreQuarteirao(bairro) {
+  cancela(); const b = $(bairro ? 'abrebairro' : 'abrequarteirao'); b.disabled = true; fala(bairro ? 'Montando o bairro…' : 'Montando o quarteirão…');
+  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); await m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, desenhaPiso, lePiso, abrePiso }, bairro); $('aviso').textContent = ''; }
   catch (x) { console.error(x); fala('Não consegui abrir o quarteirão. Tente de novo.'); } b.disabled = false;
 }
-$('abrequarteirao').onclick = $('volta').onclick = abreQuarteirao;
+$('abrequarteirao').onclick = () => abreQuarteirao(false); $('abrebairro').onclick = () => abreQuarteirao(true); $('volta').onclick = () => abreQuarteirao();
 $('casa').onclick = sobeNivel; $('sobe').onclick = () => vaiAndar(estado.predio.andar + 1); $('desce').onclick = () => vaiAndar(estado.predio.andar - 1); $('sozinho').onclick = () => { soAndar = !soAndar; pan.set(0, 0); zoom = 1; etiquetas(); empilha(); botoes(); pintar(); }; $('rotulos').onclick = () => { comNomes = !comNomes; etiquetas(); pintar(); };
 $('gira1').onclick = () => { quarto--; pintar(); }; $('gira2').onclick = () => { quarto++; pintar(); }; $('mais').onclick = () => aproxima(1.25); $('menos').onclick = () => aproxima(.8);
 $('sala').onclick = () => { seleciona(null); $('sala').ariaPressed = String(document.body.classList.toggle('sala')); };
