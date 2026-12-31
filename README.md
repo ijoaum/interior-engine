@@ -17,11 +17,20 @@ Depois, abra http://127.0.0.1:8123.
 | Pasta | O que tem |
 |---|---|
 | `site/` | O editor completo, que pode ser hospedado em qualquer servidor estático |
+| `assets/` | Os 218 móveis em `.glb`, separados por ambiente, com lista em `catalogo.json` |
 | `ferramentas/` | Plantas das casas e dos prédios prontos, e os scripts que geram `casas.js`, `blocos.js` e as miniaturas |
 | `testes/` | Testes automáticos no navegador, com Playwright |
 | `atlas/original/` | Arquivos 3D da versão 86 do Atlas |
 | `atlas/extracao/` | Scripts em Python que separam o Atlas em móveis |
 | `saida/` | Fotos e arquivos GLB criados pelos testes (fora do Git) |
+
+## Assets 3D
+
+![Todos os móveis](assets/previa.png)
+
+Cada móvel é um arquivo `.glb` com os acabamentos padrão e as texturas embutidas. A escala é em metros, a origem fica no centro da base (também nas peças de teto) e a frente aponta para +z. `assets/catalogo.json` traz nome, ambiente, onde a peça se apoia, medidas e número de triângulos.
+
+O editor não lê esta pasta: ele desenha os móveis por código. Depois de mudar um móvel em `site/moveis.js`, rode `npm run gerar:assets`, com o editor servido na porta 8123.
 
 ## Arquivos principais de `site/`
 
