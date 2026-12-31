@@ -60,18 +60,20 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
 
   const so = url.get('so')?.split(',');      // ?so=ceu,pos liga só esses módulos, para testar
   const prontos = await Promise.allSettled(ORDEM.map(k => so && !so.includes(k) ? null : import(`./${k}.js`)));
-  ORDEM.forEach((k, i) => { const r = prontos[i]; if (r.status === 'rejected') return console.error('efeito ' + k, r.reason); if (r.value) try { F.modulos[k] = r.value.cria(F) || {}; } catch (x) { console.error('efeito ' + k, x); } });
+  // Um módulo por vez, devolvendo a página entre um e outro
+  const respira = () => new Promise(f => setTimeout(f)); let pronto = false;
+  for (const [i, k] of ORDEM.entries()) { const r = prontos[i]; if (r.status === 'rejected') { console.error('efeito ' + k, r.reason); continue; } if (r.value) try { F.modulos[k] = r.value.cria(F) || {}; } catch (x) { console.error('efeito ' + k, x); } await respira(); }
 
   const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(salvo)); } catch { } };
-  let noite = null, antes = 0, voltas = 0;
-  F.refez = () => { todos('refez'); recomeca(2000); S.sujo = true; };
+  let noite = null, antes = 0, voltas = 0, frio = false;      // frio: há shaders por compilar
+  F.refez = () => { if (!pronto) return; todos('refez'); recomeca(2000); S.sujo = true; };
   // Aceita o nome de uma predefinição ou só as opções que mudam. Não grava: quem grava é o menu.
   F.poeQualidade = x => {
     const q = tem(PREDEF, x) ? PREDEF[x] : valida(x, F.q), velho = { ...F.q, nivel: F.nivel }, primeira = !F.predef;
     F.predef = tem(PREDEF, x) ? x : Object.keys(PREDEF).find(p => p !== 'desligada' && Object.keys(q).every(k => PREDEF[p][k] === q[k])) || 'personalizada';
     Object.assign(F.q, q); const n = F.nivel = F.predef === 'desligada' ? 0 : ITENS.some(k => q[k]) ? 2 : 1, refaz = primeira || velho.nivel !== n || ITENS.some(k => velho[k] !== q[k]);
     F.escala = q.resolucao; F.u.uNivel.value = n; F.grupo.visible = n > 0; S.render.toneMapping = n && simples() ? T.NeutralToneMapping : T.NoToneMapping;
-    todos('nivel', n); if (refaz) { noite = null; if (!n) { F.u.uChuva.value = F.u.uMolhado.value = 0; anoitece(!!S.noite); S.luz?.(); } S.cena.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); }
+    todos('nivel', n); if (refaz) { noite = null; if (!n) { F.u.uChuva.value = F.u.uMolhado.value = 0; anoitece(!!S.noite); S.luz?.(); } S.cena.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); frio = true; }
     zeraMedida(); recomeca(2000); sombra(); mostra(); pinta();
   };
   F.poeNivel = n => F.poeQualidade(VISUAL[n]);
@@ -109,16 +111,31 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   // Botão Noite do jogo: pula para o anoitecer ou para o fim da tarde
   F.noite = v => { if (F.nivel) { F.hora = v ? 21 : 17; noite = v; mostra(); } };
   F.passo = agora => {
+    if (!pronto) return;
     const ms = agora - (antes || agora - 16); antes = agora; conta(agora); if (!F.nivel) return; const dt = Math.min(.05, Math.max(.001, ms / 1000)), u = F.u;
     if (!F.calmo) u.uTempo.value += dt; if (F.ciclo && !F.calmo) F.hora = (F.hora + dt / 60) % 24;      // um dia dura 24 minutos
     const k = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
     u.uNoite.value = 1 - k(5, 6.8, F.hora) + k(18, 19.6, F.hora); u.uChuva.value += (F.chuva - u.uChuva.value) * Math.min(1, dt * .8); u.uMolhado.value += (F.chuva - u.uMolhado.value) * Math.min(1, dt * (F.chuva ? .35 : .05));
     const J = F.jogo(); if (J) u.uEu.value.copy(J.pos); else u.uEu.value.y = -99;
     const n = u.uNoite.value > .5; if (n !== noite) { noite = n; anoitece(n, true); }
-    todos('passo', dt, u.uTempo.value);
+    todos('passo', dt, u.uTempo.value); if (frio) { frio = false; F.aquece(); }
     adapta(ms, agora); if (++voltas % 30 === 0) mostra(); S.sujo = true;
   };
-  F.desenha = () => { feitos++; if (!simples()) { chama('pos', F.modulos.pos, 'desenha'); if (!F.modulos.pos.quebrou) return; S.render.setRenderTarget(null); S.render.toneMapping = T.NeutralToneMapping; } S.render.render(S.cena, S.cam); };
+  // Compila os shaders que faltam nas threads do driver, sem travar a página. Enquanto isso, o último quadro continua na tela.
+  const alvo = new T.WebGLRenderTarget(1, 1); let aquecendo = null, denovo = false;
+  // compile() usa a quantidade de planos de corte do último desenho; por isso cada tipo de corte é compilado depois de desenhar um triângulo com ele
+  const isca = new T.Mesh(new T.PlaneGeometry(.01, .01), new T.MeshBasicMaterial()), palco = new T.Scene(), olho = new T.OrthographicCamera(); isca.frustumCulled = false; palco.add(isca);
+  const compila = () => {
+    const R = S.render, tipos = new Map(), volta = R.getRenderTarget(), limpa = R.autoClear, sombraNova = R.shadowMap.needsUpdate; S.cena.traverse(o => { const m = [o.material].flat()[0]; if (!m) return; const p = R.localClippingEnabled && m.clippingPlanes?.length ? m.clippingPlanes : null, k = p ? p.length + '|' + m.clipIntersection : ''; if (!tipos.has(k)) tipos.set(k, { p, x: m.clipIntersection, l: [] }); tipos.get(k).l.push(o); });
+    try { return [...tipos.values()].map(({ p, x, l }) => { isca.material.clippingPlanes = p; isca.material.clipIntersection = x; R.shadowMap.needsUpdate = false; R.setRenderTarget(alvo); R.render(palco, olho); R.setRenderTarget(simples() ? null : alvo); return R.compileAsync({ traverse: f => l.forEach(f), traverseVisible() { } }, S.cam, S.cena); }); }
+    finally { R.setRenderTarget(volta); R.autoClear = limpa; R.shadowMap.needsUpdate = sombraNova; }
+  };
+  F.aquece = () => {
+    if (!F.nivel || !gl.getExtension('KHR_parallel_shader_compile')) return Promise.resolve(); if (aquecendo) { denovo = true; return aquecendo; }
+    let p; try { p = Promise.all(compila()); } catch (x) { console.error('efeito aquece', x); p = Promise.resolve(); }
+    return aquecendo = Promise.race([p.catch(() => { }), new Promise(f => setTimeout(f, 10000))]).then(() => { aquecendo = null; antes = 0; S.sujo = true; if (denovo) { denovo = false; return F.aquece(); } });
+  };
+  F.desenha = () => { if (!pronto || aquecendo) { S.sujo = true; return; } feitos++; if (!simples()) { chama('pos', F.modulos.pos, 'desenha'); if (!F.modulos.pos.quebrou) return; S.render.setRenderTarget(null); S.render.toneMapping = T.NeutralToneMapping; } S.render.render(S.cena, S.cam); };
 
   // Painel "Visual". Clique ou toque solta o foco, para as teclas voltarem ao jogo; pelo teclado (detail 0) o foco fica, para seguir navegando.
   const relogio = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
@@ -143,5 +160,6 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   caixa.onkeydown = abre.onkeydown = e => { if (e.code === 'Space' || e.code === 'Enter') e.stopPropagation(); else if (e.target === hora && /^Key/.test(e.code) && !e.ctrlKey && !e.metaKey && !e.altKey) { e.stopPropagation(); hora.blur(); S.canvas.dispatchEvent(new KeyboardEvent('keydown', { code: e.code, key: e.key, bubbles: true })); } };
   addEventListener('keydown', e => { if (e.key === 'Escape' && !caixa.hidden && !$('quarteirao').hidden) { e.stopImmediatePropagation(); mostraPainel(false); } }, true);
   document.querySelector('#quarteirao .qcam').append(abre); $('qarea').append(caixa, fps);
-  F.refez(); F.poeQualidade(inicial === 'personalizada' ? salvo.q : inicial); return F;
+  for (const k in F.modulos) { chama(k, F.modulos[k], 'refez'); await respira(); }
+  pronto = true; F.poeQualidade(inicial === 'personalizada' ? salvo.q : inicial); return F;
 }

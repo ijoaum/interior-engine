@@ -235,6 +235,7 @@ function monta() {
   const ceu = new T.HemisphereLight('#f7fbff', '#d2c8b8', 2.45), sol = new T.DirectionalLight('#fff1da', 2.35); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096); sol.shadow.bias = -.0006; sol.shadow.normalBias = .12; Object.assign(sol.shadow.camera, { left: -128, right: 128, top: 128, bottom: -128, near: 1, far: 460 }); cena.add(ceu, sol, sol.target);
   S = { canvas, render, cena, cam, ceu, sol, e: lido(), predios: new Map(), fixos: [], az: Math.PI / 4, quarto: 0, zoom: 1, pan: new T.Vector2(), sel: null, sujo: true };
   refaz(); controles(); new ResizeObserver(() => { S.sujo = true; }).observe(canvas); requestAnimationFrame(quadro); S.luz = luz;
+  S.luzes = Array.from({ length: 6 }, () => { const l = new T.PointLight('#ffd9a0', 0, 7, 1.6); cena.add(l); return l; });      // apagadas até o jogo usar: mudar a quantidade de luzes recompila todos os shaders
   import('./efeitos/index.js').then(m => m.inicia({ S, Q, materiais, anoitece, sombra, PISO })).catch(x => console.error('efeitos', x));
 }
 const limpa = g => { S.cena.remove(g); g.traverse(o => o.geometry?.dispose()); };
@@ -257,7 +258,7 @@ function luz() {
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro(agora) {
   if (!$('quarteirao').hidden) { if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } S.fx?.passo?.(agora); const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * .18; S.sujo = true; }
-    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
+    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); if (S.corteNovo) { S.corteNovo = false; S.fx?.aquece?.(); } S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
   requestAnimationFrame(quadro);
 }
 function nomes() { if (S.jogo) return $('qnomes').replaceChildren(); if (S.dentro) return nomesDentro(); $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? Q.predios : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
@@ -282,7 +283,7 @@ const nomeAndar = k => k ? `${k}º andar` : 'Térreo', alturaDo = (B, k) => B.ba
 const planoTopo = new T.Plane(new T.Vector3(0, -1, 0), 0), planoFrente = new T.Plane(new T.Vector3(0, 0, -1), 0), cortados = new Map();
 // No jogo, o que fica na frente do andar é cortado só acima da linha do piso, e os prédios que tapam o personagem, rente ao chão
 const planoAlto = new T.Plane(new T.Vector3(0, -1, 0), 1.1), planoRente = new T.Plane(new T.Vector3(0, -1, 0), 1), DUPLO = [planoFrente, planoAlto];
-function corta(g, plano) { g.traverse(o => { if (!o.isMesh) return; o.userData.inteiro ||= o.material; const k = o.userData.inteiro.name + [planoTopo, planoFrente, planoRente, DUPLO].indexOf(plano); if (!cortados.has(k)) { const m = o.userData.inteiro.clone(); m.name = o.userData.inteiro.name; m.onBeforeCompile = o.userData.inteiro.onBeforeCompile; m.customProgramCacheKey = o.userData.inteiro.customProgramCacheKey; m.clippingPlanes = plano === DUPLO ? DUPLO : [plano]; m.clipIntersection = plano === DUPLO; m.clipShadows = plano === planoTopo; cortados.set(k, m); } o.material = cortados.get(k); }); }
+function corta(g, plano) { const antes = cortados.size; g.traverse(o => { if (!o.isMesh) return; o.userData.inteiro ||= o.material; const k = o.userData.inteiro.name + [planoTopo, planoFrente, planoRente, DUPLO].indexOf(plano); if (!cortados.has(k)) { const m = o.userData.inteiro.clone(); m.name = o.userData.inteiro.name; m.onBeforeCompile = o.userData.inteiro.onBeforeCompile; m.customProgramCacheKey = o.userData.inteiro.customProgramCacheKey; m.clippingPlanes = plano === DUPLO ? DUPLO : [plano]; m.clipIntersection = plano === DUPLO; m.clipShadows = plano === planoTopo; cortados.set(k, m); } o.material = cortados.get(k); }); if (cortados.size > antes) S.corteNovo = true; }
 const inteira = g => { g.visible = true; g.traverse(o => { if (o.userData.inteiro) { o.material = o.userData.inteiro; delete o.userData.inteiro; } }); };
 // Esconde os prédios que ficariam na frente do andar aberto; nos andares baixos, também as árvores, os muros e os carros
 function tiraDaFrente() {
@@ -319,7 +320,7 @@ async function vaiPiso(k) {
 }
 // O andar é redesenhado a cada quarto de volta, porque as paredes da frente mudam
 function poePiso() {
-  const D = S.dentro; if (!D?.aberto) return; const c = `${D.k}/${volta4()}`; let g = D.malhas.get(c); if (!g) { g = api.desenhaPiso(D.aberto, volta4(), !!S.jogo); S.cena.add(g); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
+  const D = S.dentro; if (!D?.aberto) return; const c = `${D.k}/${volta4()}`; let g = D.malhas.get(c); if (!g) { g = api.desenhaPiso(D.aberto, volta4(), !!S.jogo); S.cena.add(g); S.fx?.aquece?.(); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
   for (const x of D.malhas.values()) x.visible = x === g; g.position.set(D.caixa[0], D.h + (D.k ? .02 : .13), -D.caixa[3]); sombra();
 }
 // Laje do andar aberto, com as sacadas ou os pilares do térreo
@@ -366,7 +367,7 @@ export function anoitece(v, doCiclo) {
 export const giraVista = k => { S.quarto += k; poePiso(); luz(); };
 async function joga() {
   const b = $('qjoga'); if (S.jogo) return S.jogo.fim(); b.disabled = true; if (S.dentro) sai(false); escolhe(null); $('qaviso').textContent = 'Preparando o jogo…';
-  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, planoRente, prepara, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); }
+  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, planoRente, prepara, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); await S.fx?.aquece?.(); }
   catch (x) { console.error(x); $('qaviso').textContent = 'Não consegui começar o jogo. Tente de novo.'; b.disabled = false; return; }
   b.disabled = false; $('qaviso').textContent = '';
 }

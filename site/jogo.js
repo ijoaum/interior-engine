@@ -35,14 +35,14 @@ class Mapa {
 let c, S, J;                    // c: funções do quarteirão; S: cena; J: a partida
 export async function inicia(ctx) {
   c = ctx; S = c.S; const base = c.Q.base; J = { t: 0, teclas: new Set(), rua: new Mapa(base[0], -base[3], base[2], -base[1]), ru: [], memoria: new Map(), portas: [], camada: new T.Group(), efeitos: new Map(), infos: [], esperas: [], entradas: new Map(), terreos: new Map(), pos: new T.Vector3(3.4, .16, 50.4), rumo: PI, alvoCam: new T.Vector3(3.4, .9, 50.4), cortados: new Set(), tampas: new Map(), zoomFora: 1, zoomDentro: 1, mapa: null, vivo: true, luzesTeto: new Set() };
-  J.iso = S.cam; J.mov = new T.Vector3(); J.mapa = J.rua; J.p = new Personagem(); J.p.altura = (x, z) => J.tarefa?.ocupa ? null : J.mapa === J.rua ? alturaRua(x, z) : J.y; J.p.pisou = f => { const casa = !!J.sala; S.fx?.emite?.('passo', { ...J.pos, corre: !!f, casa }); chiado(casa ? .045 : .06, casa ? 520 : 1100, f ? .075 : .045); }; S.cena.add(J.p.g, J.camada); J.luzes = Array.from({ length: 6 }, () => { const l = new T.PointLight('#ffd9a0', 0, 7, 1.6); S.cena.add(l); return l; });
+  J.iso = S.cam; J.mov = new T.Vector3(); J.mapa = J.rua; J.p = new Personagem(); J.p.altura = (x, z) => J.tarefa?.ocupa ? null : J.mapa === J.rua ? alturaRua(x, z) : J.y; J.p.pisou = f => { const casa = !!J.sala; S.fx?.emite?.('passo', { ...J.pos, corre: !!f, casa }); chiado(casa ? .045 : .06, casa ? 520 : 1100, f ? .075 : .045); }; S.cena.add(J.p.g, J.camada); J.luzes = S.luzes;
   pintaRua(); bolas(); await terreo('azul'); if (!J.mapa.livre(J.pos.x, J.pos.z)) solta();
   J.guarda = { zoom: S.zoom, pan: S.pan.clone(), nomes: $('qrotulos').ariaPressed }; S.zoom = 1; S.render.localClippingEnabled = true; S.jogo = { camera, quadro, fim }; tela(true); eventos(true); c.nomes(); c.luz();
   (async () => { for (const B of c.Q.predios) if (B.id !== 'azul' && J.vivo) try { await terreo(B.id); } catch (x) { console.error(x); } })();
   Object.assign(J, { sob, usa, usaRua, pelaEscada, peloElevador, rotaAte }); window.jogo = J;      // para os testes
 }
 function fim() {
-  if (!J?.vivo) return; if (J.vista) alternaCamera(); J.vivo = false; interrompe(); if (S.dentro) c.sai(false); for (const id of [...J.cortados]) descorta(id); for (const m of J.tampas.values()) { S.cena.remove(m); m.geometry.dispose(); } limpaCamada(); for (const g of portoes()) g.position.set(0, 0, 0); S.cena.remove(J.p.g, J.camada, ...J.luzes, ...J.bolas.map(b => b.g)); som.laco.forEach(f => f()); som.laco.clear();
+  if (!J?.vivo) return; if (J.vista) alternaCamera(); J.vivo = false; interrompe(); if (S.dentro) c.sai(false); for (const id of [...J.cortados]) descorta(id); for (const m of J.tampas.values()) { S.cena.remove(m); m.geometry.dispose(); } limpaCamada(); for (const g of portoes()) g.position.set(0, 0, 0); J.luzes.forEach(l => { l.intensity = 0; }); S.cena.remove(J.p.g, J.camada, ...J.bolas.map(b => b.g)); som.laco.forEach(f => f()); som.laco.clear();
   eventos(false); tela(false); if (S.noite) c.anoitece(false); S.jogo = null; S.render.localClippingEnabled = false; S.zoom = J.guarda.zoom; S.pan.copy(J.guarda.pan); c.luz(); c.nomes(); delete window.jogo;
 }
 
