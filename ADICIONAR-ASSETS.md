@@ -121,5 +121,6 @@ Sem o Playwright, abra http://127.0.0.1:8123, busque o modelo pelo nome no catá
 ## Pronto quando
 
 - `npm run assets` termina com `0 erros`.
+- Se algum modelo ganhou ou perdeu `papel`, avise que falta rodar `npm run gerar:andares`, que refaz os andares prontos do quarteirão. Sem isso, tudo funciona, mas cada andar é gerado na hora.
 - As fotos foram conferidas.
 - `git status` mostra mudanças só em `site/modelos/`.

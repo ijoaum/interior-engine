@@ -7,11 +7,12 @@
     "start": "python3 -m http.server 8123 --bind 127.0.0.1 -d site",
     "gerar:casas": "node ferramentas/gerar-casas.cjs",
     "gerar:predios": "node ferramentas/gerar-predios.cjs",
+    "gerar:andares": "node ferramentas/gerar-andares.cjs",
     "assets": "node ferramentas/cadastrar-modelos.cjs",
     "teste:modelos": "node testes/modelos.cjs",
     "gerar:assets": "node ferramentas/exportar-assets.cjs",
     "teste:sorteios": "node testes/sorteios.cjs casa 40 && node testes/sorteios.cjs comodo 100 && node testes/sorteios.cjs predio 10",
-    "teste:telas": "node testes/comodos.cjs && node testes/abertura.cjs && node testes/casas.cjs && node testes/andares.cjs && node testes/predios.cjs && node testes/gerador.cjs && node testes/quarteirao.cjs && node testes/validar-glb.cjs"
+    "teste:telas": "node testes/comodos.cjs && node testes/abertura.cjs && node testes/casas.cjs && node testes/andares.cjs && node testes/predios.cjs && node testes/gerador.cjs && node testes/quarteirao.cjs && node testes/jogo.cjs && node testes/validar-glb.cjs"
   },
   "devDependencies": {
     "gltf-validator": "^2.0.0-dev.3.10",
