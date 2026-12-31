@@ -50,6 +50,7 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `jogo.js` | Modo de jogo do quarteirão: mapa do chão, câmera, portas, elevador, escada, teclado e mouse |
 | `personagem.js` | O personagem: corpo, roupas e poses |
 | `acoes.js` | O que cada móvel faz no clique, com os efeitos e os sons |
+| `furo.js` | No jogo, abre um furo redondo no que fica entre a câmera e o personagem. O resto das paredes e dos prédios continua inteiro |
 | `andares/` | Os 103 andares do quarteirão e os 48 dos modelos de torre do bairro, já mobiliados. Se o catálogo mudar e eles não forem refeitos, o editor volta a gerar cada andar na hora |
 | `plantas-torre.js` | Plantas que seguem o contorno de cada torre do quarteirão, mobiliadas pelo gerador |
 | `quarteirao-dados.js` | Contornos, alturas, cores e paisagismo do quarteirão. Para outro quarteirão, troque só este arquivo |
