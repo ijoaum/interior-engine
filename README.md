@@ -77,9 +77,18 @@ Para um móvel novo reagir ao clique, ele só precisa de um `papel` no catálogo
 
 ## Visual
 
-No quarteirão, o botão **Visual** muda a hora do dia, a chuva e a qualidade (Desligado, Leve ou Alta). Celulares começam no Leve, e computadores sem placa de vídeo, no Desligado. A resolução cai sozinha quando o desenho fica lento.
+No quarteirão e dentro do jogo, o botão **Visual** muda a hora do dia, a chuva e a qualidade gráfica. As predefinições são Desligada, Baixa, Média, Alta e Máxima. Também dá para mudar uma por uma a resolução, as sombras, a vegetação, o pós-processamento e as partículas e vida (carros, gatos, aves), e a predefinição vira Personalizada. Quem nunca escolheu começa na Máxima, inclusive no celular; só computadores sem placa de vídeo começam na Desligada. A escolha fica gravada no navegador.
 
-Pelo endereço dá para fixar tudo isso: `?visual=2&hora=17&chuva=1`. Com `so=ceu,pos`, só esses módulos são carregados, o que ajuda a achar um defeito. `node ferramentas/foto-efeitos.cjs saida/foto.png "hora=17" jogo` tira uma foto com o Chrome e a placa de vídeo.
+Com **Resolução automática**, a resolução cai quando o desenho fica lento e volta aos poucos quando sobra tempo, sem passar da resolução escolhida. **Mostrar FPS** põe num canto os quadros por segundo, o tempo de cada quadro e a resolução atual.
+
+Pelo endereço dá para fixar tudo isso, sem gravar: `?qualidade=alta&hora=17&chuva=1`. A qualidade aceita `desligada`, `baixa`, `media`, `alta` e `maxima`, e `?visual=0`, `1` ou `2` equivalem a Desligada, Baixa e Máxima. Com `so=ceu,pos`, só esses módulos são carregados, o que ajuda a achar um defeito.
+
+As ferramentas usam o Chrome e a placa de vídeo. A variável `PORTA` troca a porta (padrão 8123).
+
+```sh
+node ferramentas/foto-efeitos.cjs saida/foto.png "hora=17" jogo   # tira uma foto
+node ferramentas/medir.cjs maxima                                 # mede cinco cenas fixas em 1920x1080 e imprime uma tabela
+```
 
 ## Testes
 
