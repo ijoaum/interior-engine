@@ -18,7 +18,7 @@ function sorteio(txt) {
 /* ---------- Montador: junta tudo o que tem a mesma cor em uma malha só ---------- */
 const materiais = new Map();
 function material(cor) {
-  if (!materiais.has(cor)) { const [c, o] = cor.split('/'), m = new T.MeshLambertMaterial({ color: c, side: o === 'folha' ? T.DoubleSide : T.FrontSide, ...(o === 'vidro' && { transparent: true, opacity: .55 }) }); m.name = cor; materiais.set(cor, m); }
+  if (!materiais.has(cor)) { const [c, o] = cor.split('/'), m = new T.MeshStandardMaterial({ color: c, roughness: o === 'vidro' ? .15 : .88, metalness: 0, side: o === 'folha' ? T.DoubleSide : T.FrontSide, ...(o === 'vidro' && { transparent: true, opacity: .55 }) }); m.name = cor; materiais.set(cor, m); }
   return materiais.get(cor);
 }
 class Peca {
@@ -185,7 +185,7 @@ function chao(codigo) {
     for (const [s, t] of [[[a, b], [c, b]], [[c, b], [c, d]], [[c, d], [a, d]], [[a, d], [a, b]]]) { const l = Math.hypot(t[0] - s[0], t[1] - s[1]), n = Math.round(l / 3), em = u => [s[0] + (t[0] - s[0]) * u / l, s[1] + (t[1] - s[1]) * u / l], q0 = l / 2 - .9, q1 = l / 2 + .9; for (let i = 0; i < n; i++) if (Math.abs(l * i / n - l / 2) > .95) P.cilindro('#5d6b62', ...em(l * i / n), .05, .05, PISO, 3.4, 5); for (const u of [q0, q1]) P.cilindro('#5d6b62', ...em(u), .06, .06, PISO, 3.4, 5); P.fio('#5d6b62', [...s, 3.35], [...t, 3.35], .05); P.quad('#9db3a5/vidro', [...em(q0), 2.3], [...em(q1), 2.3], [...em(q1), 3.35], [...em(q0), 3.35]);      // entrada no meio de cada lado
       for (const [a, b] of [[em(0), em(q0)], [em(q1), em(l)]]) { for (const z of [1.2, 2.3]) P.fio('#5d6b62', [...a, z], [...b, z], .05); P.quad('#9db3a5/vidro', [...a, .3], [...b, .3], [...b, 3.35], [...a, 3.35]); solido('barra', [...a, ...b, .1], 'alambrado'); } }
   }
-  for (const [a, b, c, d] of Q.piscinas) { P.caixa('#e9e2d3', a - 1.3, b - 1.3, c + 1.3, d + 1.3, PISO, PISO + .12); P.caixa('#f3f1ea', a - .3, b - .3, c + .3, d + .3, PISO, PISO + .16); P.caixa('#4db4cf', a, b, c, d, PISO, PISO + .17); P.caixa('#66c6dc', a + .5, b + .5, c - .5, d - .5, PISO, PISO + .175); const v = d - b > c - a; for (let i = 0; i < 3; i++) { const X = v ? c + .55 : a + 1 + i * 2, Y = v ? b + 1 + i * 2 : d + .55; if (c - a > 4 && d - b > 4) { solido('caixa', [X - .25, Y - .25, X + (v ? .7 : .45), Y + (v ? .45 : .7)], 'espreguicadeira', { v }); P.caixa('#fbfaf6', X - .25, Y - .25, X + (v ? .7 : .45), Y + (v ? .45 : .7), PISO + .2, PISO + .42); } } }
+  for (const [a, b, c, d] of Q.piscinas) { P.caixa('#e9e2d3', a - 1.3, b - 1.3, c + 1.3, d + 1.3, PISO, PISO + .12); P.caixa('#f3f1ea', a - .3, b - .3, c + .3, d + .3, PISO, PISO + .16); P.caixa('#4db4cf', a, b, c, d, PISO, PISO + .17); P.caixa('#66c6dc', a + .5, b + .5, c - .5, d - .5, PISO, PISO + .175); const v = d - b > c - a; for (let i = 0; i < 3; i++) { const X = v ? c + .55 : a + 1 + i * 2, Y = v ? b + 1 + i * 2 : d + .55; if (c - a > 4 && d - b > 4 && !Q.piscinas.some(([e, f, g, h]) => X > e - .7 && X < g + .7 && Y > f - .7 && Y < h + .3 && !(e === a && f === b))) { solido('caixa', [X - .25, Y - .25, X + (v ? .7 : .45), Y + (v ? .45 : .7)], 'espreguicadeira', { v }); P.caixa('#fbfaf6', X - .25, Y - .25, X + (v ? .7 : .45), Y + (v ? .45 : .7), PISO + .2, PISO + .42); } } }
   for (const [a, b, c, d] of Q.parquinhos) { P.caixa('#dbb98a', a, b, c, d, PISO, PISO + .1); const x = a + 1.4, y = b + 1.4; for (const [i, j] of [[0, 0], [1.4, 0], [0, 1.4], [1.4, 1.4]]) P.caixa('#d5574b', x + i - .07, y + j - .07, x + i + .07, y + j + .07, PISO, 2.6); solido('caixa', [x - .1, y - .1, x + 1.5, y + 1.5], 'escorregador', { x, y }); solido('caixa', [x + 1.5, y + .3, x + 3.6, y + 1.1], 'escorregador', { x, y }); P.caixa('#e9b441', x - .1, y - .1, x + 1.5, y + 1.5, 1.2, 1.32); telhado(P, 'quatro', x + .3, y + .3, x + 1.1, y + 1.1, 2.55, '#3f7fb3'); P.quad('#4aa3c4/folha', [x + 1.5, y + .3, 1.3], [x + 1.5, y + 1.1, 1.3], [x + 3.6, y + 1.1, .3], [x + 3.6, y + .3, .3]); const s = d - 1.6; P.fio('#6b7b85', [a + 1, s, 2.2], [c - 1, s, 2.2], .1); for (const X of [a + 1, c - 1]) for (const k of [-.7, .7]) P.fio('#6b7b85', [X, s + k, PISO], [X + .01, s, 2.2], .09); for (const X of [a + 2, a + 3.4]) { solido('caixa', [X - .3, s - .15, X + .3, s + .15], 'balanco', { x: X, y: s }); P.caixa('#d5574b', X - .3, s - .15, X + .3, s + .15, .6, .66); } }
   return P.grupo('terreno');
 }
@@ -234,11 +234,12 @@ function monta() {
   render.shadowMap.enabled = true; render.shadowMap.autoUpdate = false; render.shadowMap.type = T.PCFSoftShadowMap;
   const ceu = new T.HemisphereLight('#f7fbff', '#d2c8b8', 2.45), sol = new T.DirectionalLight('#fff1da', 2.35); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096); sol.shadow.bias = -.0006; sol.shadow.normalBias = .12; Object.assign(sol.shadow.camera, { left: -128, right: 128, top: 128, bottom: -128, near: 1, far: 460 }); cena.add(ceu, sol, sol.target);
   S = { canvas, render, cena, cam, ceu, sol, e: lido(), predios: new Map(), fixos: [], az: Math.PI / 4, quarto: 0, zoom: 1, pan: new T.Vector2(), sel: null, sujo: true };
-  refaz(); controles(); new ResizeObserver(() => { S.sujo = true; }).observe(canvas); requestAnimationFrame(quadro);
+  refaz(); controles(); new ResizeObserver(() => { S.sujo = true; }).observe(canvas); requestAnimationFrame(quadro); S.luz = luz;
+  import('./efeitos/index.js').then(m => m.inicia({ S, Q, materiais, anoitece, sombra, PISO })).catch(x => console.error('efeitos', x));
 }
 const limpa = g => { S.cena.remove(g); g.traverse(o => o.geometry?.dispose()); };
-function poeTorre(id) { const B = achaB(id), v = S.e.mudou[id] || {}, a = S.predios.get(id); if (a) limpa(a); const g = B.p ? torre(B, S.e.codigo, v.andares, { ...B.cores, ...(v.cor && { parede: v.cor }) }) : baixo(B, S.e.codigo, Q.baixos.indexOf(B)); S.predios.set(id, g); S.cena.add(g); sombra(); }
-function refaz() { const c = S.e.codigo; S.fixos.forEach(limpa); solidos = []; S.fixos = [chao(c), cercas(c), verde(c), rua(c), ...Q.baixos.map((b, i) => b.id ? null : baixo(b, c, i)).filter(Boolean)]; S.solidos = solidos; S.fixos.forEach(g => S.cena.add(g)); for (const b of TODOS) poeTorre(b.id); nomes(); }
+function poeTorre(id) { const B = achaB(id), v = S.e.mudou[id] || {}, a = S.predios.get(id); if (a) limpa(a); const g = B.p ? torre(B, S.e.codigo, v.andares, { ...B.cores, ...(v.cor && { parede: v.cor }) }) : baixo(B, S.e.codigo, Q.baixos.indexOf(B)); S.predios.set(id, g); S.cena.add(g); sombra(); if (!S.refazendo) S.fx?.refez?.(); }
+function refaz() { S.refazendo = true; const c = S.e.codigo; S.fixos.forEach(limpa); solidos = []; S.fixos = [chao(c), cercas(c), verde(c), rua(c), ...Q.baixos.map((b, i) => b.id ? null : baixo(b, c, i)).filter(Boolean)]; S.solidos = solidos; S.fixos.forEach(g => S.cena.add(g)); for (const b of TODOS) poeTorre(b.id); S.refazendo = false; S.fx?.refez?.(); nomes(); }
 const sombra = () => { S.render.shadowMap.needsUpdate = true; S.sujo = true; };
 function camera() {
   if (S.jogo) { S.jogo.camera(); if (S.dentro) tiraDaFrente(); return; }
@@ -255,8 +256,8 @@ function luz() {
 }
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro(agora) {
-  if (!$('quarteirao').hidden) { if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * .18; S.sujo = true; }
-    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); S.render.render(S.cena, S.cam); } }
+  if (!$('quarteirao').hidden) { if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } S.fx?.passo?.(agora); const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * .18; S.sujo = true; }
+    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
   requestAnimationFrame(quadro);
 }
 function nomes() { if (S.jogo) return $('qnomes').replaceChildren(); if (S.dentro) return nomesDentro(); $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? Q.predios : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
@@ -281,7 +282,7 @@ const nomeAndar = k => k ? `${k}º andar` : 'Térreo', alturaDo = (B, k) => B.ba
 const planoTopo = new T.Plane(new T.Vector3(0, -1, 0), 0), planoFrente = new T.Plane(new T.Vector3(0, 0, -1), 0), cortados = new Map();
 // No jogo, o que fica na frente do andar é cortado só acima da linha do piso, e os prédios que tapam o personagem, rente ao chão
 const planoAlto = new T.Plane(new T.Vector3(0, -1, 0), 1.1), planoRente = new T.Plane(new T.Vector3(0, -1, 0), 1), DUPLO = [planoFrente, planoAlto];
-function corta(g, plano) { g.traverse(o => { if (!o.isMesh) return; o.userData.inteiro ||= o.material; const k = o.userData.inteiro.name + [planoTopo, planoFrente, planoRente, DUPLO].indexOf(plano); if (!cortados.has(k)) { const m = o.userData.inteiro.clone(); m.name = o.userData.inteiro.name; m.clippingPlanes = plano === DUPLO ? DUPLO : [plano]; m.clipIntersection = plano === DUPLO; m.clipShadows = plano === planoTopo; cortados.set(k, m); } o.material = cortados.get(k); }); }
+function corta(g, plano) { g.traverse(o => { if (!o.isMesh) return; o.userData.inteiro ||= o.material; const k = o.userData.inteiro.name + [planoTopo, planoFrente, planoRente, DUPLO].indexOf(plano); if (!cortados.has(k)) { const m = o.userData.inteiro.clone(); m.name = o.userData.inteiro.name; m.onBeforeCompile = o.userData.inteiro.onBeforeCompile; m.customProgramCacheKey = o.userData.inteiro.customProgramCacheKey; m.clippingPlanes = plano === DUPLO ? DUPLO : [plano]; m.clipIntersection = plano === DUPLO; m.clipShadows = plano === planoTopo; cortados.set(k, m); } o.material = cortados.get(k); }); }
 const inteira = g => { g.visible = true; g.traverse(o => { if (o.userData.inteiro) { o.material = o.userData.inteiro; delete o.userData.inteiro; } }); };
 // Esconde os prédios que ficariam na frente do andar aberto; nos andares baixos, também as árvores, os muros e os carros
 function tiraDaFrente() {
@@ -355,7 +356,8 @@ function controles() {
   addEventListener('keydown', e => { if (S.jogo || $('quarteirao').hidden || e.target.matches('input')) return; const k = e.key.toLowerCase(); if (k === 'q') gira(-1); else if (k === 'e') gira(1); else if (S.dentro && (k === 'pageup' || k === 'arrowup')) { e.preventDefault(); vaiPiso(S.dentro.k + 1); } else if (S.dentro && (k === 'pagedown' || k === 'arrowdown')) { e.preventDefault(); vaiPiso(S.dentro.k - 1); } else if (k === 'escape') S.dentro ? S.dentro.foco ? foca(0) : sai() : S.sel ? escolhe(null) : mostra(false); });
 }
 // Noite: céu escuro, janelas acesas e postes ligados
-export function anoitece(v) {
+export function anoitece(v, doCiclo) {
+  if (!doCiclo) S.fx?.noite?.(v);
   S.cena.background.set(v ? '#101c33' : '#bcd9e2'); S.ceu.color.set(v ? '#7f97d6' : '#f7fbff'); S.ceu.groundColor.set(v ? '#3b3f58' : '#d2c8b8'); S.ceu.intensity = v ? .95 : 2.45; S.sol.color.set(v ? '#8fa8ea' : '#fff1da'); S.sol.intensity = v ? .5 : 2.35;
   const acende = (c, cor) => { for (const m of [materiais.get(c), ...[...cortados.values()].filter(m => m.name === c)]) if (m) { m.emissive.set(v ? cor : '#000'); m.emissiveIntensity = v ? .85 : 1; } }; acende(VIDROS[0], '#ffc766'); acende(VIDROS[3], '#ffdf9e'); acende('#d9dcdc', '#fff0c8'); S.noite = v; S.sujo = true;
 }
@@ -369,7 +371,7 @@ async function joga() {
   b.disabled = false; $('qaviso').textContent = '';
 }
 export { joga };
-export async function glb() { S.jogo?.fim(); const g = new T.Group(); g.name = 'quarteirao'; for (const x of [...S.fixos, ...S.predios.values()]) { const c = x.clone(); c.visible = true; g.add(c); } return new Uint8Array(await new GLTFExporter().parseAsync(g, { binary: true })); }
+export async function glb() { S.jogo?.fim(); const g = new T.Group(); g.name = 'quarteirao'; for (const x of [...S.fixos, ...S.predios.values()]) { const c = x.clone(); c.traverse(o => { o.visible = true; if (o.isMesh) { const { position, normal } = o.geometry.attributes; o.geometry = new T.BufferGeometry().setAttribute('position', position).setAttribute('normal', normal); } }); g.add(c); } return new Uint8Array(await new GLTFExporter().parseAsync(g, { binary: true })); }
 export function mostra(v = true, editor) {
   if (editor) api = editor; const s = $('quarteirao'); s.hidden = !v; document.body.classList.toggle('noquarteirao', v); if (!v) { $('abrequarteirao').focus({ preventScroll: true }); return; } $('volta').hidden = true;
   if (!S) monta(); S.sujo = true; S.canvas.focus({ preventScroll: true });

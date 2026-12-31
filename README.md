@@ -48,6 +48,7 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `modelos.js` | Carrega os `.glb` de `site/modelos/` |
 | `quarteirao.js` | Quarteirão: ruas, torres com fachada, árvores e carros. Cada prédio abre por dentro, andar por andar |
 | `jogo.js` | Modo de jogo do quarteirão: mapa do chão, câmera, portas, elevador, escada, teclado e mouse |
+| `efeitos/` | Efeitos visuais do quarteirão: `ceu`, `materiais`, `vegetacao`, `agua`, `cenario`, `particulas`, `vida` (animais e trânsito), `som` e `pos` (pós-processamento). O contrato entre eles está no começo de `efeitos/index.js` |
 | `personagem.js` | O personagem: corpo, roupas e poses |
 | `acoes.js` | O que cada móvel faz no clique, com os efeitos e os sons |
 | `andares/` | Os 103 andares do quarteirão, já mobiliados. Se o catálogo mudar e eles não forem refeitos, o editor volta a gerar cada andar na hora |
@@ -68,10 +69,17 @@ Abra **Quarteirão** e depois **Jogar**.
 | Espaço | Usa o que está mais perto, ou levanta |
 | Q e E | Gira a câmera |
 | Roda do mouse | Aproxima e afasta |
+| C | Troca entre a câmera isométrica e a de terceira pessoa |
 | N, L e M | Noite, luz do cômodo e som |
 | Esc | Fecha o painel, para a ação ou sai do jogo |
 
 Para um móvel novo reagir ao clique, ele só precisa de um `papel` no catálogo. A lista de papéis e ações fica no começo de `site/acoes.js`.
+
+## Visual
+
+No quarteirão, o botão **Visual** muda a hora do dia, a chuva e a qualidade (Desligado, Leve ou Alta). Celulares começam no Leve, e computadores sem placa de vídeo, no Desligado. A resolução cai sozinha quando o desenho fica lento.
+
+Pelo endereço dá para fixar tudo isso: `?visual=2&hora=17&chuva=1`. Com `so=ceu,pos`, só esses módulos são carregados, o que ajuda a achar um defeito. `node ferramentas/foto-efeitos.cjs saida/foto.png "hora=17" jogo` tira uma foto com o Chrome e a placa de vídeo.
 
 ## Testes
 
