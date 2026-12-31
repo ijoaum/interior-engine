@@ -649,7 +649,7 @@ function painelGerar() {
   seg('', 'que', [['comodo', 'Cômodo'], ['casa', 'Casa'], ['predio', 'Prédio']]);
   if (par.que === 'comodo') { lista('Tipo de cômodo', 'tipo', Object.entries(TIPOS).map(([k, v]) => [k, v[0]])); reg('Largura', 'largura', 220, 800, ' cm', 10); reg('Profundidade', 'profundidade', 220, 800, ' cm', 10); }
   if (par.que === 'casa') { reg('Quartos', 'quartos', 1, 6); reg('Desses, suítes', 'suites', 0, par.quartos); reg('Banheiros sociais', 'banheiros', 1, 3); lista('Cozinha', 'cozinha', [['sorteio', 'Sortear'], ['aberta', 'Aberta para a sala'], ['fechada', 'Fechada, com porta']]); marcas([['varanda', 'Varanda'], ['lavanderia', 'Lavanderia'], ['escritorio', 'Escritório'], ['lavabo', 'Lavabo'], ['despensa', 'Despensa'], ['closet', 'Closet na suíte'], ['criancas', 'Quartos infantis']]); }
-  if (par.que === 'predio') { reg('Andares, sem o térreo', 'andares', 1, 20); reg('Apartamentos por andar, de', 'aptosDe', 1, 8); reg('até', 'aptosAte', 1, 8); reg('Quartos por apartamento, de', 'quartosDe', 0, 4, '', 1, 'estúdio'); reg('até', 'quartosAte', 0, 4, '', 1, 'estúdio'); reg('Suítes por apartamento, até', 'suitesApto', 0, 2); seg('Andares diferentes', 'variacao', [['iguais', 'Iguais'], ['alguns', 'Alguns'], ['todos', 'Muitos']]); marcas([['lazer', 'Lazer no térreo'], ['criancas', 'Quartos infantis']]); }
+  if (par.que === 'predio') { reg('Andares, sem o térreo', 'andares', 1, 39); reg('Apartamentos por andar, de', 'aptosDe', 1, 8); reg('até', 'aptosAte', 1, 8); reg('Quartos por apartamento, de', 'quartosDe', 0, 4, '', 1, 'estúdio'); reg('até', 'quartosAte', 0, 4, '', 1, 'estúdio'); reg('Suítes por apartamento, até', 'suitesApto', 0, 2); seg('Andares diferentes', 'variacao', [['iguais', 'Iguais'], ['alguns', 'Alguns'], ['todos', 'Muitos']]); marcas([['lazer', 'Lazer no térreo'], ['criancas', 'Quartos infantis']]); }
   if (par.que !== 'comodo') seg('Tamanho dos cômodos', 'tamanho', [['compacta', 'Menor'], ['media', 'Médio'], ['ampla', 'Maior']]);
   lista('Estilo', 'tema', [['', 'Sortear'], ...Object.entries(TEMAS).map(([k, v]) => [k, v.nome])]); seg('Decoração', 'mobilia', [['pouca', 'Pouca'], ['media', 'Média'], ['cheia', 'Cheia']]);
   const c = el('input', { type: 'text', id: 'g-codigo', value: par.codigo, maxLength: 20, autocomplete: 'off', spellcheck: false, placeholder: 'Sorteado ao gerar' }); c.oninput = () => { par.codigo = c.value; par.manter = !!c.value.trim(); const m = $('g-manter'); if (m) m.checked = par.manter; }; cx.append(rot('Código do resultado', 'g-codigo'), c); marcas([['manter', 'Repetir este código']]); cx.lastChild.style.gridTemplateColumns = '1fr';
@@ -657,13 +657,33 @@ function painelGerar() {
 }
 function mostraGerador(v) { $('gerar').hidden = !v; $('abregerar').ariaExpanded = String(v); if (v) painelGerar(); pintar(); }
 $('gerar').onsubmit = e => { e.preventDefault(); geraAgora(); }; $('abregerar').onclick = () => mostraGerador($('gerar').hidden);
+/* ---------- Quarteirão ---------- */
+// Confere um andar gerado e espera os modelos 3D dele chegarem
+async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.garante(n.objetos.map(o => o.modulo)); return n; }
+// Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
+function desenhaPiso(e, q) {
+  const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo);
+  try {
+    const g = new T.Group(), w = criarTudo(), usados = [];
+    for (const c of w.children) { const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
+    g.add(w); for (const o of estado.objetos) { if (!aparece(o)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; g.add(x); }
+    const r = compacta(g, true); usados.forEach(larga); return r;
+  } finally { [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
+}
+function abrePiso(e, nome) { const a = JSON.stringify(estado); foco = apto = sel = null; pan.set(0, 0); zoom = 1; troca(JSON.stringify({ ...e, nome })); registra(a); botoes(); if (innerWidth <= 640) mostraGerador(false); }
+async function abreQuarteirao() {
+  cancela(); const b = $('abrequarteirao'); b.disabled = true; fala('Montando o quarteirão…');
+  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, desenhaPiso, abrePiso }); $('aviso').textContent = ''; }
+  catch (x) { console.error(x); fala('Não consegui abrir o quarteirão. Tente de novo.'); } b.disabled = false;
+}
+$('abrequarteirao').onclick = $('volta').onclick = abreQuarteirao;
 $('casa').onclick = sobeNivel; $('sobe').onclick = () => vaiAndar(estado.predio.andar + 1); $('desce').onclick = () => vaiAndar(estado.predio.andar - 1); $('sozinho').onclick = () => { soAndar = !soAndar; pan.set(0, 0); zoom = 1; etiquetas(); empilha(); botoes(); pintar(); }; $('rotulos').onclick = () => { comNomes = !comNomes; etiquetas(); pintar(); };
 $('gira1').onclick = () => { quarto--; pintar(); }; $('gira2').onclick = () => { quarto++; pintar(); }; $('mais').onclick = () => aproxima(1.25); $('menos').onclick = () => aproxima(.8);
 $('sala').onclick = () => { seleciona(null); $('sala').ariaPressed = String(document.body.classList.toggle('sala')); };
 $('sobrepor').onclick = () => { sobrepor = !sobrepor; $('sobrepor').ariaPressed = String(sobrepor); fala(sobrepor ? 'Agora os objetos podem se sobrepor.' : 'Os objetos voltaram a exigir espaço livre.'); sincroniza(); };
 $('grade').onclick = () => { grade = !grade; $('grade').ariaPressed = String(grade); sincroniza(); };
 addEventListener('keydown', e => {
-  if ($('galeria').open) return; if (e.target.closest?.('#gerar')) { if (e.key === 'Escape') mostraGerador(false); return; } if (e.target.matches('input:not([type=range]),select')) { if (e.key === 'Escape') e.target.blur(); return; } const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+  if ($('galeria').open || !$('quarteirao').hidden) return; if (e.target.closest?.('#gerar')) { if (e.key === 'Escape') mostraGerador(false); return; } if (e.target.matches('input:not([type=range]),select')) { if (e.key === 'Escape') e.target.blur(); return; } const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
   if (c && k === 'z') { e.preventDefault(); e.shiftKey ? volta(futuro, passado) : volta(passado, futuro); } else if (c && k === 'y') { e.preventDefault(); volta(futuro, passado); }
   else if (c && k === 'd') { e.preventDefault(); duplica(); } else if (c) return;
   else if (k === 'escape') { if (pendente || arrasto) cancela(); else if (sel) seleciona(null); else sobeNivel(); } else if (k === 'r') gira(); else if (k === 'delete' || k === 'backspace') apaga();
