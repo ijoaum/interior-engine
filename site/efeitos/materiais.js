@@ -183,12 +183,12 @@ function camadas(R) {
 }
 
 function fusao(F, familiaDe) {
-  const { S } = F, grupo = new T.Group(), feitos = new Map(), pisos = new Map(), mats = new Map(), planos = new Map(), cam = camadas(S.render); let velho = false, obra = null; grupo.name = 'fundidos'; grupo.matrixAutoUpdate = false; F.grupo.add(grupo);
+  const { S } = F, grupo = new T.Group(), feitos = new Map(), pisos = new Map(), mats = new Map(), planos = new Map(), cam = camadas(S.render); let velho = false, obra = null, frio = false; grupo.name = 'fundidos'; grupo.matrixAutoUpdate = false; F.grupo.add(grupo);
   const idPlano = p => { if (!planos.has(p)) planos.set(p, planos.size); return planos.get(p); };
   // Uma família e um corte por material. O corte copia os planos do material que a cena pôs nas malhas originais.
   const material = (fam, lado, corte) => {
     const k = fam + '|' + lado + (corte ? '|' + corte.clippingPlanes.map(idPlano) + corte.clipIntersection + corte.clipShadows : ''); let m = mats.get(k); if (m) return m;
-    m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .88, side: lado }); m.name = 'fundido_' + fam; familiaDe.veste(m, fam); if (corte) Object.assign(m, { clippingPlanes: corte.clippingPlanes, clipIntersection: corte.clipIntersection, clipShadows: corte.clipShadows }); mats.set(k, m); return m;
+    m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .88, side: lado }); m.name = 'fundido_' + fam; familiaDe.veste(m, fam); if (corte) Object.assign(m, { clippingPlanes: corte.clippingPlanes, clipIntersection: corte.clipIntersection, clipShadows: corte.clipShadows }); mats.set(k, m); frio = true; return m;
   };
   const tira = f => { for (const m of f.malhas) { m.removeFromParent(); m.geometry.dispose(); } for (const o of f.originais) some(o, false); f.camadas?.solta(); };
 
@@ -206,7 +206,7 @@ function fusao(F, familiaDe) {
 
   // Andar: as malhas opacas viram células de 5,5 m, para a câmera do jogo desenhar só o que vê. Aspereza no alfa da cor; metal e camada em aCam.
   const piso = (lado) => {
-    const k = 'piso' + lado; let m = mats.get(k); if (m) return m; m = new T.MeshStandardMaterial({ vertexColors: true, side: lado }); m.name = 'fundido_piso'; mats.set(k, m); m.customProgramCacheKey = () => 'fundido_piso';
+    const k = 'piso' + lado; let m = mats.get(k); if (m) return m; m = new T.MeshStandardMaterial({ vertexColors: true, side: lado }); m.name = 'fundido_piso'; mats.set(k, m); frio = true; m.customProgramCacheKey = () => 'fundido_piso';
     m.onBeforeCompile = s => {
       F.injeta(s); s.uniforms.uCamadas = { get value() { return cam.tex; } }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv, aCam; varying vec3 vCam; varying float vMetal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCam=vec3(aUv,aCam.x); vMetal=aCam.y/255.;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uCamadas; varying vec3 vCam; varying float vMetal;').replace('#include <map_fragment>', 'diffuseColor*=texture(uCamadas,vec3(vCam.xy,floor(vCam.z+.5)));').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vColor.a;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMetal;');
@@ -243,7 +243,7 @@ function fusao(F, familiaDe) {
       let novo = null; if (D) for (const g of D.malhas.values()) if (g.visible && !pisos.has(g)) novo = g;
       if (obra && obra.g !== novo) { tira(obra.f); obra = null; } if (!novo) return;
       if (!obra) { const f = { malhas: [], originais: [] }; obra = { g: novo, f, vai: fundePiso(novo, f) }; }
-      for (let cota = 9e4; cota > 0;) { const r = obra.vai.next(); if (!r.done) { cota -= r.value; continue; } for (const [v, f] of pisos) if (pisos.size > 1) { tira(f); pisos.delete(v); } pisos.set(novo, obra.f); obra = null; break; }
+      for (let cota = 9e4; cota > 0;) { const r = obra.vai.next(); if (!r.done) { cota -= r.value; continue; } for (const [v, f] of pisos) if (pisos.size > 1) { tira(f); pisos.delete(v); } pisos.set(novo, obra.f); obra = null; if (frio) { frio = false; F.aquece?.(); } break; }
     },
     // Logo antes do desenho: acompanha quem a cena escondeu ou cortou
     sincroniza() {

@@ -662,13 +662,15 @@ $('gerar').onsubmit = e => { e.preventDefault(); geraAgora(); }; $('abregerar').
 async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.garante(n.objetos.map(o => o.modulo)); return n; }
 // Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
 // comJogo: deixa as portas de fora, porque no jogo elas abrem e fecham
+// O que não muda com o giro (chão e móveis soltos) é juntado uma vez e reaproveitado nos outros três lados
+let pisoBase = null;
 function desenhaPiso(e, q, comJogo) {
   const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo);
   try {
-    const g = new T.Group(), w = criarTudo(), usados = [];
-    for (const c of w.children) { const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
-    const vistos = []; g.userData.vistos = vistos; g.add(w); for (const o of estado.objetos) { if (!aparece(o)) continue; vistos.push(o.id); if (comJogo && /^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; g.add(x); }
-    const r = compacta(g, true); usados.forEach(larga); return r;
+    const g = new T.Group(), w = criarTudo(), usados = [], pronta = pisoBase?.e === e && pisoBase.comJogo === comJogo, base = new T.Group();
+    for (const c of w.children) { const chao = c.children.filter(o => !o.name.startsWith('parede_')); if (pronta) chao.forEach(o => { c.remove(o); o.traverse(x => x.geometry?.dispose()); }); else { const b = new T.Group(); b.position.copy(c.position); b.quaternion.copy(c.quaternion); b.add(...chao); base.add(b); } const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
+    const vistos = []; g.userData.vistos = vistos; g.add(w); for (const o of estado.objetos) { if (!aparece(o)) continue; vistos.push(o.id); if (comJogo && /^porta/.test(o.modulo)) continue; let r = o; while (r.sobre) r = acha(r.sobre); const gira = suspenso(r); if (!gira && pronta) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (gira ? g : base).add(x); }
+    const r = compacta(g, true); if (!pronta) pisoBase = { e, comJogo, g: compacta(base, true) }; r.add(...pisoBase.g.clone().children); usados.forEach(larga); return r;
   } finally { [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
 }
 // Onde está cada objeto de um andar, em cm, e as caixas que ele ocupa. Usado pelo jogo.
