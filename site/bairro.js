@@ -94,14 +94,27 @@ function plantas(q, i, det) {
   return P.grupo('plantas');
 }
 
+// Casas de uma quadra em poucas malhas. faixas diz onde está cada casa dentro delas, para poder sumir com uma só.
+function juntaCasas(q, i, det) {
+  const P = new Peca(), faixas = q.casas.map(c => { const antes = new Map([...P.v].map(([k, l]) => [k, l.length])); casa(P, c, det, i); return [...P.v].map(([k, l], n) => [n, antes.get(k) || 0, l.length]).filter(f => f[2] > f[1]); }), g = P.grupo('casas'); Object.assign(g.userData, { faixas, sumidas: new Set() }); return g;
+}
+
 /* ---------- O bairro na cena ---------- */
 export class Bairro {
   constructor(ctx) { this.c = ctx; this.quadras = []; this.fixos = []; this.g = new T.Group(); this.g.name = 'bairro'; this.fila = []; this.caixa = caixaDe(D.base); this.centro = [(this.caixa[0] + this.caixa[2]) / 2, (this.caixa[1] + this.caixa[3]) / 2]; }
   monta() {
-    const chao = chaoGeral(); this.fixos = [chao]; D.quadras.forEach((q, i) => { const f = quadraFixa(q, i), casas = new Peca(); q.casas.forEach(c => casa(casas, c, false, i)); const s = { q, i, fixa: f, partes: { casas: [casas.grupo('casas'), null], muros: [muros(q, false), null], plantas: [plantas(q, i, false), null] }, perto: false }; this.quadras.push(s); this.g.add(f, ...Object.values(s.partes).map(p => p[0])); }); this.g.add(chao);
+    const chao = chaoGeral(); this.fixos = [chao]; D.quadras.forEach((q, i) => { const f = quadraFixa(q, i), casas = juntaCasas(q, i, false); const s = { q, i, fixa: f, partes: { casas: [casas, null], muros: [muros(q, false), null], plantas: [plantas(q, i, false), null] }, perto: false }; this.quadras.push(s); this.g.add(f, ...Object.values(s.partes).map(p => p[0])); }); this.g.add(chao);
   }
   grupos() { return [...this.fixos, ...this.quadras.flatMap(s => [s.fixa, ...Object.values(s.partes).flat().filter(Boolean)])]; }
-  casas() { return this.quadras.flatMap(s => s.partes.casas.filter(Boolean)); }
+  // Deixa sumidas só estas casas, de { quadra: [números] }. Devolve se algo mudou.
+  someCasas(quais) {
+    let mudou = false; for (const s of this.quadras) for (const g of s.partes.casas) {
+      if (!g) continue; const quer = quais.get(s.i) || [], tem = g.userData.sumidas; if (quer.length === tem.size && quer.every(k => tem.has(k))) continue; mudou = true; const tocadas = new Set();
+      for (const k of new Set([...quer, ...tem])) { const some = quer.includes(k); if (some === tem.has(k)) continue; some ? tem.add(k) : tem.delete(k); for (const [n, de, ate] of g.userData.faixas[k]) { const a = g.children[n].geometry.attributes.position; g.children[n].userData.pos ||= a.array.slice(); if (some) a.array.fill(0, de, ate); else a.array.set(g.children[n].userData.pos.subarray(de, ate), de); tocadas.add(a); } } for (const a of tocadas) a.needsUpdate = true;
+    } return mudou;
+  }
+  // Mostra só a versão certa de cada parte, a simples ou a detalhada
+  acerta() { for (const s of this.quadras) for (const p of Object.values(s.partes)) { p[0].visible = !p[1]; if (p[1]) p[1].visible = true; } }
   // Grupo da torre, no lugar dela. Começa simples e ganha detalhe quando se chega perto.
   torre(B, v) {
     const g = new T.Group(), n = v.andares || B.andares; g.name = 'predio_' + B.id; this.c.poe(g, B.mundo); g.userData = { id: B.id, topo: PISO + TERREO + (n - 1) * ANDAR + 6, centro: [B.mundo.x, B.mundo.y], andares: n, cores: { ...B.cores, ...(v.cor && { parede: v.cor }) } };
@@ -111,7 +124,7 @@ export class Bairro {
   simplifica(g) { for (const m of [...g.children]) if (m.userData.simples) m.visible = true; else { g.remove(m); m.geometry.dispose(); } g.userData.det = false; }
   // Decide o que fica detalhado em volta de x, y (raio em metros) e faz no máximo uma parte por quadro
   foco(x, y, raio, predios, pressa) {
-    let mudou = false; const quer = []; for (const s of this.quadras) { const d = longeDe(x, y, s.q.caixa), perto = d < raio; for (const [k, p] of Object.entries(s.partes)) { if (perto && !p[1]) quer.push([d, () => { p[1] = k === 'muros' ? muros(s.q, true) : k === 'plantas' ? plantas(s.q, s.i, true) : (() => { const P = new Peca(); s.q.casas.forEach(c => casa(P, c, true, s.i)); return P.grupo('casas'); })(); p[0].visible = false; this.g.add(p[1]); }]); else if (!perto && p[1] && d > raio + 45) { this.g.remove(p[1]); p[1].traverse(o => o.geometry?.dispose()); p[1] = null; p[0].visible = true; mudou = true; } } }
+    let mudou = false; const quer = []; for (const s of this.quadras) { const d = longeDe(x, y, s.q.caixa), perto = d < raio; for (const [k, p] of Object.entries(s.partes)) { if (perto && !p[1]) quer.push([d, () => { p[1] = k === 'muros' ? muros(s.q, true) : k === 'plantas' ? plantas(s.q, s.i, true) : juntaCasas(s.q, s.i, true); p[0].visible = false; this.g.add(p[1]); }]); else if (!perto && p[1] && d > raio + 45) { this.g.remove(p[1]); p[1].traverse(o => o.geometry?.dispose()); p[1] = null; p[0].visible = true; mudou = true; } } }
     for (const B of TORRES) { const g = predios.get(B.id), d = longeDe(x, y, B.caixa); if (!g) continue; if (d < raio && !g.userData.det) quer.push([d, () => this.detalha(B, g)]); else if (d > raio + 45 && g.userData.det) { this.simplifica(g); mudou = true; } }
     quer.sort((a, b) => a[0] - b[0]); const t = performance.now(); for (const [, f] of quer) { f(); mudou = true; if (!pressa && performance.now() - t > 6) break; } return mudou;
   }

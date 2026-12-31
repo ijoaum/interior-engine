@@ -210,7 +210,7 @@ export function criarComodo(c, vaos = [], e = 10) {
     const faz = (geo, n) => { const q = new T.Mesh(geo, material(c.parede)); q.name = n; q.receiveShadow = true; if (nx) { q.rotation.y = -Math.PI / 2; q.position.set(cm(x + e), 0, 0); } else q.position.set(0, 0, cm(z)); o.add(q); };
     const b0 = new T.Shape(); ret(b0, ini, fim, -8, 8);
     faz(new T.ExtrudeGeometry(s, { depth: cm(e), bevelEnabled: false }), 'cheia'); faz(new T.ExtrudeGeometry(b0, { depth: cm(e), bevelEnabled: false }), 'baixa'); faz(new T.ExtrudeGeometry(m, { depth: cm(e), bevelEnabled: false }), 'meia');
-    o.userData = { nx, nz, giro }; g.add(o); alturaParede(o, 0);
+    o.userData = { nx, nz, giro, comp: fim - ini, pe: nx ? [cm(x + e / 2), -.035, cm((ini + fim) / 2)] : [cm((ini + fim) / 2), -.035, cm(z + e / 2)] }; g.add(o); alturaParede(o, 0);
   }
   return g;
 }

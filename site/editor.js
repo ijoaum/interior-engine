@@ -8,7 +8,6 @@ import * as MODELOS from './modelos.js';
 import { PREDIOS, ANDARES, PE, montaPredio, montaAndar } from './predios.js';
 import { TEMAS, TIPOS, geraComodo, geraCasa, geraPredio } from './procedural.js';
 import { ESTILOS, PISOS, PAREDES } from './estilo.js';
-import { furado } from './furo.js';
 
 const $ = id => document.getElementById(id), CHAVE = 'editor-interiores-v2';
 try { await carregarAtlas(t => { $('aviso').textContent = t + '…'; }); } catch (x) { $('aviso').textContent = 'Os móveis do Atlas não carregaram. Recarregue a página.'; throw x; }
@@ -662,16 +661,18 @@ $('gerar').onsubmit = e => { e.preventDefault(); geraAgora(); }; $('abregerar').
 // Confere um andar gerado e espera os modelos 3D dele chegarem
 async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.garante(n.objetos.map(o => o.modulo)); return n; }
 // Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
-// comJogo: todas as paredes inteiras, e o que tapa o personagem ganha um furo. As portas ficam de fora, porque no jogo elas abrem e fecham
+// comJogo: todas as paredes até em cima, cada uma em um grupo com o que está preso nela, para o jogo poder sumir com a parede inteira. Os móveis altos também
+// ficam separados. As portas ficam de fora, porque no jogo elas abrem e fecham.
 function desenhaPiso(e, q, comJogo) {
   const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo);
   try {
     const g = new T.Group(), w = criarTudo(), usados = [];
     for (const c of w.children) { const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = comJogo || alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
-    const vistos = [], muros = new T.Group(); g.userData.vistos = vistos; if (comJogo) for (const c of w.children) for (const x of [...c.children]) if (x.name.startsWith('parede_')) { x.position.add(c.position); muros.add(x); }
-    const base = o => o.sobre ? base(acha(o.sobre)) : o, some = o => comJogo ? MODULOS[base(o).modulo].apoio !== 'teto' : aparece(o), alto = o => { const b = base(o); return suspenso(b) || (!/^(escada|elevador)/.test(b.modulo) && medidasDe(b).altura > 150); };
-    g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); if (comJogo && /^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (comJogo && alto(o) ? muros : g).add(x); }
-    const r = compacta(g, true); if (comJogo) { const f = compacta(muros, true); f.traverse(o => { if (o.isMesh) o.material = furado(o.material); }); r.add(f); } usados.forEach(larga); return r;
+    const vistos = [], muros = new Map(), donos = new Map(), muro = k => { if (!muros.has(k)) muros.set(k, new T.Group()); return muros.get(k); }; Object.assign(g.userData, { vistos, donos });
+    if (comJogo) for (const c of w.children) for (const x of [...c.children]) if (x.name.startsWith('parede_')) { const pe = x.clone(); pe.children[0].geometry = new T.BoxGeometry(...(x.userData.nx ? [.1, .09, x.userData.comp / 100] : [x.userData.comp / 100, .09, .1])); pe.children[0].rotation.set(0, 0, 0); pe.children[0].position.set(...x.userData.pe); c.add(pe); x.position.add(c.position); muro(`m:${c.userData.sala}:${x.userData.giro}`).add(x); }
+    const base = o => o.sobre ? base(acha(o.sobre)) : o, some = o => comJogo ? MODULOS[base(o).modulo].apoio !== 'teto' : aparece(o), dono = o => { const b = base(o); return suspenso(b) ? `m:${b.sala || salaDe(b).id}:${b.giro}` : !/^(escada|elevador)/.test(b.modulo) && medidasDe(b).altura > 150 ? 'a:' + b.id : null; };
+    g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = comJogo && dono(o); if (k) donos.set(o.id, k); if (comJogo && /^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); }
+    const r = compacta(g, true); for (const [k, m] of muros) { const f = compacta(m, true); f.name = k; f.userData.muro = k; r.add(f); } usados.forEach(larga); return r;
   } finally { [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
 }
 // Onde está cada objeto de um andar, em cm, e as caixas que ele ocupa. Usado pelo jogo.

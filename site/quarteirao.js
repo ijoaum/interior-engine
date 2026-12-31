@@ -5,7 +5,6 @@ import { QUARTEIRAO } from './quarteirao-dados.js';
 import { geraPiso } from './plantas-torre.js';
 import { MODULOS } from './modulos.js';
 import { MODELOS } from './bairro-modelos.js';
-import { comFuro } from './furo.js';
 
 export const ANDAR = 3, TERREO = 3.4, PISO = .15;
 // Q é o quarteirão como ele é desenhado. Dentro do bairro, as ruas em volta vêm do mapa do bairro, então ele fica sem as calçadas do outro lado.
@@ -321,15 +320,15 @@ async function entra(id) { const B = achaB(id); mostra(false); $('volta').hidden
 // S.dentro: { id, k: andar, n: andares, h: altura do piso, foco: apartamento, pisos: andares já gerados, malhas: andares já desenhados }
 const nomeAndar = k => k ? `${k}º andar` : 'Térreo', alturaDo = (B, k) => B.baixo ? PISO + k * ANDAR : k ? PISO + TERREO + (k - 1) * ANDAR : PISO, apTo = (k, i) => `Apto ${k}${String(i).padStart(2, '0')}`, volta4 = () => (S.quarto % 4 + 4) % 4;
 const planoTopo = new T.Plane(new T.Vector3(0, -1, 0), 0), planoFrente = new T.Plane(new T.Vector3(0, 0, -1), 0), cortados = new Map();
-// No jogo, a torre aberta aparece até o alto das paredes do andar, o que fica na frente é cortado só acima da linha do piso, e o que tapa o personagem na rua ganha um furo
-const planoAlto = new T.Plane(new T.Vector3(0, -1, 0), 1.1), planoTeto = new T.Plane(new T.Vector3(0, -1, 0), 0), DUPLO = [planoFrente, planoAlto], SOFURO = [];
-const PLANOS = [planoTopo, planoFrente, planoTeto, DUPLO, SOFURO];
-export function corta(g, plano) { const varios = Array.isArray(plano); g.traverse(o => { if (!o.isMesh) return; o.userData.inteiro ||= o.material; const k = o.userData.inteiro.name + PLANOS.indexOf(plano); if (!cortados.has(k)) { const m = o.userData.inteiro.clone(); m.name = o.userData.inteiro.name; m.clippingPlanes = varios ? plano : [plano]; m.clipIntersection = varios; m.clipShadows = plano === planoTopo; if (plano === SOFURO || plano === planoTeto) comFuro(m); if (plano === planoTeto) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -40 }); cortados.set(k, m); } o.material = cortados.get(k); }); }
-const inteira = g => { g.visible = true; g.traverse(o => { if (o.userData.sombra) { o.castShadow = true; delete o.userData.sombra; } if (o.userData.inteiro) { o.material = o.userData.inteiro; delete o.userData.inteiro; } }); };
+// No jogo, as árvores, os muros e os carros na frente do andar são cortados só acima da linha do piso
+const planoAlto = new T.Plane(new T.Vector3(0, -1, 0), 1.1), DUPLO = [planoFrente, planoAlto];
+const PLANOS = [planoTopo, planoFrente, DUPLO];
+export function corta(g, plano) { const varios = Array.isArray(plano); g.traverse(o => { if (!o.isMesh) return; o.userData.inteiro ||= o.material; const k = o.userData.inteiro.name + PLANOS.indexOf(plano); if (!cortados.has(k)) { const m = o.userData.inteiro.clone(); m.name = o.userData.inteiro.name; m.clippingPlanes = varios ? plano : [plano]; m.clipIntersection = varios; m.clipShadows = plano === planoTopo; cortados.set(k, m); } o.material = cortados.get(k); }); }
+const inteira = g => { g.visible = true; g.traverse(o => { if (o.userData.inteiro) { o.material = o.userData.inteiro; delete o.userData.inteiro; } }); };
 // Esconde os prédios que ficariam na frente do andar aberto; nos andares baixos, também as árvores, os muros e os carros
 function tiraDaFrente() {
-  const D = S.dentro, f = [Math.sin(S.az), Math.cos(S.az)], [cx, cy] = D.centro; planoTopo.constant = D.h - .2; planoTeto.constant = D.h + 2.73; planoAlto.constant = Math.max(1.1, D.h - .2); planoFrente.normal.set(-f[0], 0, -f[1]); planoFrente.constant = D.h < 13 ? f[0] * cx - f[1] * cy : 1e4;
-  for (const [id, g] of S.predios) { if (id === D.id) { g.visible = D.h > 1 || !!S.jogo && !!D.B.baixo; continue; } const [x, y] = noQuadro(g.userData.centro), dx = x - cx, dz = cy - y, fundo = dx * f[0] + dz * f[1], lado = Math.abs(dx * f[1] - dz * f[0]); g.visible = !(fundo > 0 && lado < D.raio + 15 && g.userData.topo - (fundo - D.raio - 14) * .7 > D.h - 2); }
+  const D = S.dentro, f = [Math.sin(S.az), Math.cos(S.az)], [cx, cy] = D.centro; planoTopo.constant = D.h - .2; planoAlto.constant = Math.max(1.1, D.h - .2); planoFrente.normal.set(-f[0], 0, -f[1]); planoFrente.constant = D.h < 13 ? f[0] * cx - f[1] * cy : 1e4;
+  for (const [id, g] of S.predios) { if (id === D.id) { g.visible = D.h > 1; continue; } const [x, y] = noQuadro(g.userData.centro), dx = x - cx, dz = cy - y, fundo = dx * f[0] + dz * f[1], lado = Math.abs(dx * f[1] - dz * f[0]); g.visible = !(fundo > 0 && lado < D.raio + 15 && g.userData.topo - (fundo - D.raio - 14) * .7 > D.h - 2); }
 }
 function caixaDentro() {
   const D = S.dentro, s = D.foco && D.aberto?.salas.filter(s => s.ap === D.foco); if (!s?.length) return D.caixa;
@@ -338,10 +337,10 @@ function caixaDentro() {
 function entraPredio(id, k) {
   if (S.dentro) sai(false); const B = achaB(id), quarto = S.quarto; if (!S.jogo) poeQuadro(B.mundo); const xs = B.p.map(q => q[0]), ys = B.p.map(q => q[1]), caixa = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], n = S.e.mudou[id]?.andares || B.andares; escolhe(null);
   S.dentro = { id, B, n, k: 0, h: 0, foco: 0, vez: 0, caixa, centro: [(caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2], raio: Math.hypot(caixa[2] - caixa[0], caixa[3] - caixa[1]) / 2, pisos: new Map(), malhas: new Map(), fora: { zoom: S.zoom, pan: S.pan.clone(), quarto } };
-  if (!S.jogo) { S.zoom = 1; S.pan.set(0, 0); } S.render.localClippingEnabled = true; [...S.fixos.slice(1), ...(S.bairro?.grupos().slice(1) || [])].forEach(g => corta(g, S.jogo ? DUPLO : planoFrente)); const eu = S.predios.get(id); corta(eu, S.jogo ? planoTeto : planoTopo); if (S.jogo) eu.traverse(o => { if (o.castShadow) { o.castShadow = false; o.userData.sombra = true; } }); return vaiPiso(k ?? Math.min(n - 1, 5));
+  if (!S.jogo) { S.zoom = 1; S.pan.set(0, 0); } S.render.localClippingEnabled = true; [...S.fixos.slice(1), ...(S.bairro?.grupos().slice(1).filter(g => !S.jogo || g.name !== 'casas') || [])].forEach(g => corta(g, S.jogo ? DUPLO : planoFrente)); corta(S.predios.get(id), planoTopo); return vaiPiso(k ?? Math.min(n - 1, 5));
 }
 function sai(volta = true) {
-  const D = S.dentro; if (!D) return; S.dentro = null; for (const g of D.malhas.values()) limpa(g); if (D.tampa) limpa(D.tampa); [...S.fixos, ...(S.bairro?.grupos() || []), ...S.predios.values()].forEach(inteira); S.render.localClippingEnabled = !!S.jogo; if (!S.jogo) { S.zoom = D.fora.zoom; S.pan.copy(D.fora.pan); if (S.quadro) { poeQuadro(null); S.quarto = D.fora.quarto; } } $('qaviso').textContent = ''; luz(); nomes(); if (volta) escolhe(D.id);
+  const D = S.dentro; if (!D) return; S.dentro = null; for (const g of D.malhas.values()) limpa(g); if (D.tampa) limpa(D.tampa); [...S.fixos, ...(S.bairro?.grupos() || []), ...S.predios.values()].forEach(inteira); S.bairro?.acerta(); S.render.localClippingEnabled = !!S.jogo; if (!S.jogo) { S.zoom = D.fora.zoom; S.pan.copy(D.fora.pan); if (S.quadro) { poeQuadro(null); S.quarto = D.fora.quarto; } } $('qaviso').textContent = ''; luz(); nomes(); if (volta) escolhe(D.id);
 }
 // Andares prontos, gerados uma vez por ferramentas/gerar-andares.cjs. Só o que não está lá é gerado na hora: outro código ou andares a mais.
 const prontos = new Map(), conjunto = () => Object.values(MODULOS).filter(m => m.papel?.length).length;
@@ -366,9 +365,20 @@ function poePiso() {
   for (const x of D.malhas.values()) x.visible = x === g; g.position.set(D.caixa[0], D.h + (D.k ? .02 : .13), -D.caixa[3]); sombra();
 }
 // Laje do andar aberto, com as sacadas ou os pilares do térreo
-function tampa({ B, k, h }) {
-  const P = new Peca(), v = S.e.mudou[B.id]?.cor, cor = v || B.cores.parede; P.prisma(cor, desloca(B.p, .03), k || B.baixo ? h - .22 : 0, k || B.baixo ? h - .04 : h + .1, k ? '#cfcabf' : '#b9b2a4'); if (k && !S.jogo) for (const [i, centro, larg, prof] of B.varandas || []) varandaCurva(P, B.p[i], B.p[(i + 1) % B.p.length], centro, larg, prof, h, 1, B.cores.detalhe);
-  if (!k && !B.baixo) for (const [x, y] of desloca(B.p, -.45)) P.caixa(cor, x - .28, y - .28, x + .28, y + .28, PISO - .1, PISO + .7); return P.grupo('laje');
+function tampa(D) {
+  const { B, k, h } = D;
+  const P = new Peca(), v = S.e.mudou[B.id]?.cor, cor = v || B.cores.parede; P.prisma(cor, desloca(B.p, .03), k || B.baixo ? h - .22 : 0, k || B.baixo ? h - .04 : h + .1, k ? '#cfcabf' : '#b9b2a4'); if (k) for (const [i, centro, larg, prof] of B.varandas || []) varandaCurva(P, B.p[i], B.p[(i + 1) % B.p.length], centro, larg, prof, h, 1, B.cores.detalhe);
+  if (!k && !B.baixo) for (const [x, y] of desloca(B.p, -.45)) P.caixa(cor, x - .28, y - .28, x + .28, y + .28, PISO - .1, PISO + .7); const g = P.grupo('laje'); if (S.jogo && (k || B.baixo)) g.add(...fachadaDoAndar(D, cor)); return g;
+}
+// A fachada do andar aberto, em um pedaço por cômodo, que some junto com a parede de dentro
+function fachadaDoAndar({ B, h, caixa, aberto }, cor) {
+  const l = [], R = sorteio('andar' + B.id), p = desloca(B.p, .02); p.forEach((a, i) => {
+    const b = p[(i + 1) % p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) return; const t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], fundo = ehRecuada(B.p, i), vs = vaosDoLado(B, i).slice().sort((x, y) => x.u - y.u), canto = B.bordas && !fundo && L > 3 ? .75 : 0, em = u => [a[0] + t[0] * u, a[1] + t[1] * u];
+    const faz = (u, v, vaos, c) => { if (v - u < .02) return; const P = new Peca(); parede(P, R, em(u), em(v), h - .05, 1, c, vaos.map(w => ({ ...w, u: w.u - u, peitoril: w.peitoril + .05 })), { alto: 2.78 }); const g = P.grupo('fachada'); for (const m of g.children) m.castShadow = false; g.userData.fachada = [em(u), em(v)]; l.push(g); };
+    const divisas = aberto.salas.flatMap(s => [[s.x - 5, s.y - 5], [s.x + s.largura + 5, s.y - 5], [s.x - 5, s.y + s.profundidade + 5], [s.x + s.largura + 5, s.y + s.profundidade + 5]]).flatMap(([x, y]) => { const X = caixa[0] + x / 100 - a[0], Y = caixa[3] - y / 100 - a[1]; return Math.abs(X * t[1] - Y * t[0]) < .3 ? [X * t[0] + Y * t[1]] : []; }).sort((x, y) => x - y);
+    const cortes = [canto]; for (const u of divisas) if (u > cortes.at(-1) + .4 && u < L - canto - .4 && !vs.some(w => Math.abs(u - w.u) < w.w / 2 + .02)) cortes.push(u); cortes.push(L - canto); if (canto) { faz(0, canto, [], B.cores.fundo); faz(L - canto, L, [], B.cores.fundo); }
+    for (let j = 0; j + 1 < cortes.length; j++) faz(cortes[j], cortes[j + 1], vs.filter(w => w.u > cortes[j] && w.u < cortes[j + 1]).map(w => ({ ...w, ...(B.faixas && !fundo && L > 6 && w.w > 1 && { cor: B.cores.fundo }) })), fundo ? B.cores.fundo : cor);
+  }); return l;
 }
 const quartosDe = (e, ap) => e.salas.filter(s => s.ap === ap && /^a\d+(q\d|suite)$/.test(s.id) && s.nome !== 'Escritório').length;
 function painelDentro() {
@@ -408,7 +418,7 @@ export function anoitece(v) {
 export const giraVista = k => { S.quarto += k; poePiso(); luz(); };
 async function joga() {
   const b = $('qjoga'); if (S.jogo) return S.jogo.fim(); b.disabled = true; if (S.dentro) sai(false); escolhe(null); $('qaviso').textContent = 'Preparando o jogo…'; await new Promise(f => setTimeout(f, 30));
-  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, noQuadro, doQuadro, poeQuadro, poe, formaDe, limpa, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, SOFURO, prepara, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); }
+  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, noQuadro, doQuadro, poeQuadro, poe, formaDe, limpa, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, prepara, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); }
   catch (x) { console.error(x); $('qaviso').textContent = 'Não consegui começar o jogo. Tente de novo.'; b.disabled = false; return; }
   b.disabled = false; $('qaviso').textContent = '';
 }
