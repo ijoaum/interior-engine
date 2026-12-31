@@ -49,7 +49,8 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `quarteirao.js` | Quarteirão: ruas, torres com fachada, árvores e carros. Cada prédio abre por dentro, andar por andar |
 | `jogo.js` | Modo de jogo do quarteirão: mapa do chão, câmera, portas, elevador, escada, teclado e mouse |
 | `efeitos/` | Efeitos visuais do quarteirão: `ceu`, `materiais`, `vegetacao`, `agua`, `cenario`, `particulas`, `vida` (animais e trânsito), `som` e `pos` (pós-processamento). O contrato entre eles está no começo de `efeitos/index.js` |
-| `personagem.js` | O personagem: corpo, roupas e poses |
+| `personagem.js` | O personagem no jogo: qual animação toca, roupas, olhar e pés no desnível |
+| `personagem.glb` | Modelo low poly, esqueleto e as 26 animações. Sai do Blender: veja [Personagem](#personagem) |
 | `acoes.js` | O que cada móvel faz no clique, com os efeitos e os sons |
 | `andares/` | Os 103 andares do quarteirão, já mobiliados. Se o catálogo mudar e eles não forem refeitos, o editor volta a gerar cada andar na hora |
 | `plantas-torre.js` | Plantas que seguem o contorno de cada torre do quarteirão, mobiliadas pelo gerador |
@@ -89,6 +90,18 @@ As ferramentas usam o Chrome e a placa de vídeo. A variável `PORTA` troca a po
 node ferramentas/foto-efeitos.cjs saida/foto.png "hora=17" jogo   # tira uma foto
 node ferramentas/medir.cjs maxima                                 # mede cinco cenas fixas em 1920x1080 e imprime uma tabela
 ```
+
+## Personagem
+
+O modelo e as animações são feitos no Blender 5.2 por `ferramentas/personagem.py`:
+
+```sh
+blender -b -P ferramentas/personagem.py
+```
+
+O script gera `site/personagem.glb`, que o jogo carrega, e `assets/personagem/personagem.blend`, para abrir e ajustar à mão. Rodar o script de novo substitui os dois. Quem editar só o `.blend` precisa exportar o GLB com os mesmos nomes de ossos, materiais e animações.
+
+As roupas são cores e um corte de camisa (`camiseta`, `longa`, `moletom` ou `social`), na lista `ROUPAS` de `site/personagem.js`. Uma animação nova com o nome de uma pose passa a valer quando o jogo usa essa pose.
 
 ## Testes
 
