@@ -1,7 +1,6 @@
 // Modelos 3D prontos (.glb) usados como móveis. Ficam em modelos/ e são listados em modelos/catalogo.json.
 // Para acrescentar modelos não é preciso mexer aqui: veja ADICIONAR-ASSETS.md.
 import * as T from 'three';
-import { GLTFLoader } from './vendor/GLTFLoader.js';
 import { MODULOS } from './modulos.js';
 import { AMBIENTES } from './moveis.js';
 
@@ -11,9 +10,10 @@ let avisa = () => { };
 export const aoCarregar = f => { avisa = f; };
 
 /* ---------- Leitura do arquivo ---------- */
-const leitor = new GLTFLoader();
+// O leitor de GLB só é baixado quando existe algum modelo para abrir
+let leitor; const pegaLeitor = () => leitor ||= import('./vendor/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().register(imagens));
 // As imagens de dentro do arquivo são abertas direto da memória, sem passar por fetch
-leitor.register(p => {
+function imagens(p) {
   const ja = [];
   p.loadImageSource = i => ja[i] ? ja[i].then(t => t.clone()) : ja[i] = (async () => {
     const d = p.json.images[i]; let b;
@@ -23,10 +23,10 @@ leitor.register(p => {
     const t = new T.Texture(await createImageBitmap(new Blob([b], { type: d.mimeType || 'image/png' }), { colorSpaceConversion: 'none' })); t.needsUpdate = true; return t;
   })();
   return { name: 'imagens_da_memoria' };
-});
+}
 // Junta a cena toda em uma malha por material, na pose e nas posições do arquivo
 async function ler(bytes) {
-  const cena = (await leitor.parseAsync(bytes, '')).scene, por = new Map(), v = new T.Vector3(), nm = new T.Matrix3(), mt = new T.Matrix4(), mi = new T.Matrix4(), mats = new Map(); cena.updateMatrixWorld(true);
+  const cena = (await (await pegaLeitor()).parseAsync(bytes, '')).scene, por = new Map(), v = new T.Vector3(), nm = new T.Matrix3(), mt = new T.Matrix4(), mi = new T.Matrix4(), mats = new Map(); cena.updateMatrixWorld(true);
   cena.traverse(o => {
     if (!o.isMesh || !o.geometry.attributes.position) return; const a = o.geometry, A = a.attributes, n = A.position.count, inv = !!A.tangent, km = o.material.uuid + inv;
     if (!mats.has(km)) {
