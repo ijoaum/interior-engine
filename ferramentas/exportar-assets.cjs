@@ -6,7 +6,7 @@ const limpo = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCas
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage();
   p.on('pageerror', e => { console.error(e.stack); process.exitCode = 1; });
   await p.goto('http://127.0.0.1:8123/'); await p.waitForFunction('window.editor', null, { timeout: 60000 });
-  const lista = await p.evaluate(async () => { const { MODULOS } = await import('./modulos.js'); return Object.entries(MODULOS).filter(([, m]) => !m.oculto).map(([id, m]) => ({ id, nome: m.nome, grupo: m.grupo, apoio: m.apoio, medidas: m.medidas })); });
+  const lista = await p.evaluate(async () => { const { MODULOS } = await import('./modulos.js'); return Object.entries(MODULOS).filter(([, m]) => !m.oculto && !m.arquivo).map(([id, m]) => ({ id, nome: m.nome, grupo: m.grupo, apoio: m.apoio, medidas: m.medidas })); });
   const so = process.argv[2]?.split(','), catalogo = []; if (!so) for (const d of fs.existsSync('assets') ? fs.readdirSync('assets') : []) if (d !== 'previa.png') fs.rmSync('assets/' + d, { recursive: true });
   for (const m of lista) {
     if (so && !so.includes(m.id)) continue;

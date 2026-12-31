@@ -4,12 +4,14 @@ import { MODULOS, medidasDe, criarModulo, criarComodo, alturaParede, compacta, u
 import { PRONTOS, GRUPOS_PRONTOS } from './prontos.js';
 import { CASAS } from './casas.js';
 import { comLeve } from './moveis.js';
+import * as MODELOS from './modelos.js';
 import { PREDIOS, ANDARES, PE, montaPredio, montaAndar } from './predios.js';
 import { TEMAS, TIPOS, geraComodo, geraCasa, geraPredio } from './procedural.js';
 import { ESTILOS, PISOS, PAREDES } from './estilo.js';
 
 const $ = id => document.getElementById(id), CHAVE = 'editor-interiores-v2';
 try { await carregarAtlas(t => { $('aviso').textContent = t + '…'; }); } catch (x) { $('aviso').textContent = 'Os móveis do Atlas não carregaram. Recarregue a página.'; throw x; }
+await MODELOS.iniciar();
 const atlas = () => ({ versao: 3, estilo: 'atlas', comodo: { largura: 378, profundidade: 256, altura: 269, piso: 'carvalho', parede: 'cimento' }, objetos: copia(CENA_ATLAS) });
 let estado, sel = null, passado = [], futuro = [], grade = true;
 const copia = o => JSON.parse(JSON.stringify(o)), acha = id => estado.objetos.find(o => o.id === id);
@@ -191,6 +193,13 @@ function pega(o, leve = false) {
   if (!m) { const faz = () => criarModulo({ ...o, id: 'x' }), g = leve ? comLeve(faz) : faz(); g.name = o.modulo; modelos.set(k, m = { g: compacta(g, true), n: 0 }); } m.n++; const c = m.g.clone(); c.userData.k = k; return c;
 }
 function larga(g) { const k = g.userData.k, m = modelos.get(k); if (m && !--m.n) { modelos.delete(k); m.g.traverse(o => o.geometry?.dispose()); } }
+// Um modelo 3D acabou de chegar: troca as caixas provisórias pela malha
+MODELOS.aoCarregar((id, falhou) => {
+  if (falhou) return fala(`O modelo "${falhou}" não carregou.`); const eh = m => MODULOS[m].arquivo === id;
+  for (const [k, m] of modelos) if (eh(JSON.parse(k)[0])) { modelos.delete(k); m.g.traverse(o => o.geometry?.dispose()); }
+  for (const [o, v] of vistos) if (eh(JSON.parse(v.k)[0])) { cena.remove(v.g); vistos.delete(o); }
+  for (const g of camadas.values()) g.traverse(o => o.geometry?.dispose()); camadas.clear(); chavePilha = ''; if (estado) { sincroniza(); botoes(); }
+});
 const furoDe = S => { if (!estado.predio || (estado.predio.andar === 0 && !semFuro)) return; const o = estado.objetos.find(o => o.modulo === 'escada-predio' && o.sala === S.id); if (!o) return; const l = limites(o); return [l[0] - S.x, l[1] - S.x, l[4] - S.y, l[5] - S.y]; };
 let semFuro = false;
 function criarTudo() {
@@ -533,7 +542,7 @@ async function fotografa() {
   }
   const { r, s, c } = foto;
   while (fila.length) {
-    const b = fila.shift(); await new Promise(f => setTimeout(f, 4)); if (b.hidden) { olho.observe(b); continue; }
+    const b = fila.shift(); await new Promise(f => setTimeout(f, 4)); if (b.hidden) { olho.observe(b); continue; } if (MODULOS[b.dataset.m].arquivo) try { await MODELOS.garante([b.dataset.m]); } catch { continue; }
     const g = criarModulo({ id: 'x', modulo: b.dataset.m }), cx = new T.Box3().setFromObject(g), m = cx.getCenter(new T.Vector3()), t = cx.getSize(new T.Vector3()); s.add(g);
     c.position.copy(m).add(new T.Vector3(10, 8.2, 10)); c.lookAt(m); c.zoom = Math.min(1.9 / ((t.x + t.z) * .72), 1.38 / ((t.x + t.z) * .41 + t.y * .82)); c.updateProjectionMatrix(); r.render(s, c); b.firstChild.src = r.domElement.toDataURL(); s.remove(g); descarta(g);
   }
@@ -577,6 +586,7 @@ function zip(nome, bytes) {
   return new Blob([a, n, bytes, c, n, f]);
 }
 async function glb(so) {
+  await MODELOS.garante(so ? [so.modulo] : [...estado.objetos, ...(estado.predio?.tipos || []).flatMap(t => t.objetos || [])].map(o => o.modulo));
   if (!so && estado.predio) return glbPredio(); const fora = [], g = new T.Group(); g.name = so ? 'objeto' : 'cena';
   if (so) g.add(criarModulo(so)); else { g.add(criarTudo()); g.traverse(o => { if (o.name === 'baixa' || o.name === 'meia') fora.push(o); }); fora.forEach(o => o.removeFromParent()); for (const o of estado.objetos) { const q = criarModulo(o), m = mundo(o); q.position.set(m.x / 100, m.z / 100, m.y / 100); q.rotation.y = m.giro * Math.PI / 180; g.add(q); } }
   g.updateMatrixWorld(true); const r = await new GLTFExporter().parseAsync(g, { binary: true }); descarta(g); return new Uint8Array(r);

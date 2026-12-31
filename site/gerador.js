@@ -17,7 +17,7 @@ const PARECIDOS = [['poltrona', 'poltrona-concha'], ['mesa-centro', 'mesa-centro
 const embaralha = (l, rnd) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 class Sala {
   sorteia(membros) {                       // devolve null para pular o item
-    const m = membros[0][0]; if (!FIXO.test(m) && this.rnd() < this.falta) return null; if (membros.length > 1) return membros;
+    const m = membros[0][0]; if (!FIXO.test(m) && this.rnd() < this.falta && !m.startsWith('mesa-jantar')) return null; if (membros.length > 1) return membros;
     const [, x, y, g, op = {}, k] = membros[0], f = PARECIDOS.find(l => l.includes(m)); if (!f || k?.length || op.L || op.P || (m === 'plafon' && this.H < 250)) return membros; const n = f[Math.floor(this.rnd() * f.length)]; return [[n, x, y, g, n === m ? op : {}, k]];
   }
   constructor(r, H) { Object.assign(this, { r, H, W: r.w, D: r.d, obj: [], cx: [], zonas: [], portas: [], falhas: [] }); }

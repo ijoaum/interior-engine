@@ -17,6 +17,7 @@ Depois, abra http://127.0.0.1:8123.
 | Pasta | O que tem |
 |---|---|
 | `site/` | O editor completo, que pode ser hospedado em qualquer servidor estático |
+| `site/modelos/` | Modelos 3D prontos que entram no catálogo do editor. Para acrescentar, siga o [ADICIONAR-ASSETS.md](ADICIONAR-ASSETS.md) |
 | `assets/` | Os 218 móveis em `.glb`, separados por ambiente, com lista em `catalogo.json` |
 | `ferramentas/` | Plantas das casas e dos prédios prontos, e os scripts que geram `casas.js`, `blocos.js` e as miniaturas |
 | `testes/` | Testes automáticos no navegador, com Playwright |
@@ -30,7 +31,7 @@ Depois, abra http://127.0.0.1:8123.
 
 Cada móvel é um arquivo `.glb` com os acabamentos padrão e as texturas embutidas. A escala é em metros, a origem fica no centro da base (também nas peças de teto) e a frente aponta para +z. `assets/catalogo.json` traz nome, ambiente, onde a peça se apoia, medidas e número de triângulos.
 
-O editor não lê esta pasta: ele desenha os móveis por código. Depois de mudar um móvel em `site/moveis.js`, rode `npm run gerar:assets`, com o editor servido na porta 8123.
+Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta. O editor não lê esta aqui: ele desenha os móveis por código. Depois de mudar um móvel em `site/moveis.js`, rode `npm run gerar:assets`, com o editor servido na porta 8123.
 
 ## Arquivos principais de `site/`
 
@@ -44,6 +45,7 @@ O editor não lê esta pasta: ele desenha os móveis por código. Depois de muda
 | `estilo.js` | Materiais e cores |
 | `predios.js`, `blocos.js` | Prédios prontos, andares e apartamentos |
 | `casas.js`, `comodos.js`, `prontos.js` | Casas e cômodos prontos |
+| `modelos.js` | Carrega os `.glb` de `site/modelos/` |
 | `atlas.js`, `atlas.json`, `atlas-malhas.json` | Móveis do Atlas |
 
 As medidas são em centímetros. O mesmo código, com os mesmos parâmetros, gera sempre o mesmo interior.
@@ -72,4 +74,4 @@ cd atlas/extracao && python3 comp.py && python3 empacotar.py
 
 ## Licenças de terceiros
 
-`site/vendor/` contém o three.js r170, sob licença MIT (veja `site/vendor/LICENSE`).
+`site/vendor/` contém o three.js r170 e os leitores de GLB dele, sob licença MIT (veja `site/vendor/LICENSE`).
