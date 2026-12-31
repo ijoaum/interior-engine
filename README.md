@@ -17,7 +17,7 @@ Depois, abra http://127.0.0.1:8123.
 | Pasta | O que tem |
 |---|---|
 | `site/` | O editor completo, que pode ser hospedado em qualquer servidor estático |
-| `site/modelos/` | Modelos 3D prontos que entram no catálogo do editor. Para acrescentar, siga o [ADICIONAR-ASSETS.md](ADICIONAR-ASSETS.md) |
+| `site/modelos/` | Modelos 3D prontos que entram no catálogo do editor. Para acrescentar, siga o [ADICIONAR-ASSETS.md](ADICIONAR-ASSETS.md). O gerador sorteia entre os que têm `papel` |
 | `assets/` | Os 218 móveis em `.glb`, separados por ambiente, com lista em `catalogo.json` |
 | `ferramentas/` | Plantas das casas e dos prédios prontos, e os scripts que geram `casas.js`, `blocos.js` e as miniaturas |
 | `testes/` | Testes automáticos no navegador, com Playwright |

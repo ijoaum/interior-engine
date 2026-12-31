@@ -194,12 +194,15 @@ function pega(o, leve = false) {
 }
 function larga(g) { const k = g.userData.k, m = modelos.get(k); if (m && !--m.n) { modelos.delete(k); m.g.traverse(o => o.geometry?.dispose()); } }
 // Um modelo 3D acabou de chegar: troca as caixas provisórias pela malha
-MODELOS.aoCarregar((id, falhou) => {
-  if (falhou) return fala(`O modelo "${falhou}" não carregou.`); const eh = m => MODULOS[m].arquivo === id;
+// Os modelos chegam aos poucos: redesenha em lotes e, nos prédios, uma vez só, quando todos chegarem
+const chegaram = new Set(); let esperaLote = 0;
+MODELOS.aoCarregar((id, falhou) => { if (falhou) fala(`O modelo "${falhou}" não carregou.`); else chegaram.add(id); clearTimeout(esperaLote); esperaLote = setTimeout(poeModelos, MODELOS.faltam() ? 200 : 0); });
+function poeModelos() {
+  if (!chegaram.size || (estado?.predio && MODELOS.faltam())) return; const eh = m => chegaram.has(MODULOS[m].arquivo);
   for (const [k, m] of modelos) if (eh(JSON.parse(k)[0])) { modelos.delete(k); m.g.traverse(o => o.geometry?.dispose()); }
   for (const [o, v] of vistos) if (eh(JSON.parse(v.k)[0])) { cena.remove(v.g); vistos.delete(o); }
-  for (const g of camadas.values()) g.traverse(o => o.geometry?.dispose()); camadas.clear(); chavePilha = ''; if (estado) { sincroniza(); botoes(); }
-});
+  chegaram.clear(); for (const g of camadas.values()) g.traverse(o => o.geometry?.dispose()); camadas.clear(); chavePilha = ''; if (estado) { sincroniza(); botoes(); }
+}
 const furoDe = S => { if (!estado.predio || (estado.predio.andar === 0 && !semFuro)) return; const o = estado.objetos.find(o => o.modulo === 'escada-predio' && o.sala === S.id); if (!o) return; const l = limites(o); return [l[0] - S.x, l[1] - S.x, l[4] - S.y, l[5] - S.y]; };
 let semFuro = false;
 function criarTudo() {

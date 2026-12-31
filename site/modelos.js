@@ -6,7 +6,8 @@ import { AMBIENTES } from './moveis.js';
 
 const LUGARES = ['piso', 'superficie', 'parede', 'teto'];
 const regs = new Map(), num = (v, a, b, p) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : p;
-let avisa = () => { };
+let avisa = () => { }, vindo = 0;
+export const faltam = () => vindo;                              // arquivos a caminho
 export const aoCarregar = f => { avisa = f; };
 
 /* ---------- Leitura do arquivo ---------- */
@@ -65,7 +66,8 @@ function limpa(f) {
   const [a, b, c] = f.medidas_cm;
   return {
     nome: String(f.nome).slice(0, 60), grupo: AMBIENTES.includes(f.ambiente) ? f.ambiente : 'Decoração', apoio: LUGARES.includes(f.apoio) ? f.apoio : 'piso',
-    medidas: [num(a, 1, 1500, 50), num(b, 1, 1500, 50), num(c, 1, 600, 50)], giro: +f.giro || 0, tomba: +f.tomba || 0, superficie: !!f.apoia_objetos, elevacao: num(f.altura_do_chao_cm, 1, 300, 0)
+    medidas: [num(a, 1, 1500, 50), num(b, 1, 1500, 50), num(c, 1, 600, 50)], giro: +f.giro || 0, tomba: +f.tomba || 0, superficie: !!f.apoia_objetos, elevacao: num(f.altura_do_chao_cm, 1, 300, 0),
+    papel: Array.isArray(f.papel) ? f.papel.map(String) : [], estilo: f.estilo, topo: Array.isArray(f.topo_cm) && f.topo_cm.length === 5 && f.topo_cm.every(Number.isFinite) ? f.topo_cm : null
   };
 }
 function desenha(id, g, d) {
@@ -82,17 +84,17 @@ function registra(f) {
   if (alvo) { alvo.arquivo = id; alvo.materiais = {}; alvo.criar = (g, d) => desenha(id, g, d); return; }
   const lim = m => [Math.max(1, Math.round(m * .3)), Math.max(2, Math.round(m * 3))];
   MODULOS[id] = {
-    nome: q.nome, grupo: q.grupo, arquivo: id, apoio: q.apoio, medidas: { largura, profundidade, altura }, limites: { largura: lim(largura), profundidade: lim(profundidade), altura: lim(altura) }, materiais: {},
-    superficie: q.superficie, livre: q.apoio === 'piso' && altura < 3, ...(q.apoio === 'parede' && { elevacao: q.elevacao || Math.round(Math.max(1, Math.min(120, 200 - altura))) }), criar: (g, d) => desenha(id, g, d)
+    nome: q.nome, grupo: q.grupo, arquivo: id, apoio: q.apoio, medidas: { largura, profundidade, altura }, limites: { largura: lim(largura), profundidade: lim(profundidade), altura: lim(altura) }, materiais: {}, papel: q.papel, estilo: q.estilo,
+    superficie: q.superficie, ...(q.superficie && q.topo && { superficies: d => { const [a, b, c, e, z] = q.topo, x = d.largura / largura, y = d.profundidade / profundidade; return [[a * x, b * x, c * y, e * y, z * d.altura / altura]]; } }), livre: q.apoio === 'piso' && altura < 3, ...(q.apoio === 'parede' && { elevacao: q.elevacao || Math.round(Math.max(1, Math.min(120, 200 - altura))) }), criar: (g, d) => desenha(id, g, d)
   };
 }
 function carrega(id) {
   const r = regs.get(id); if (r.pronto) return Promise.resolve();
   return r.vindo ||= (async () => {
-    try {
+    vindo++; try {
       const q = await fetch('./modelos/' + r.arquivo.split('/').map(encodeURIComponent).join('/')); if (!q.ok) throw Error('arquivo não encontrado');
-      r.pronto = orienta(await ler(await q.arrayBuffer()), r.ficha); avisa(id);
-    } catch (x) { console.error('modelos/' + r.arquivo, x); avisa(id, r.ficha.nome); throw x; }
+      r.pronto = orienta(await ler(await q.arrayBuffer()), r.ficha); vindo--; avisa(id);
+    } catch (x) { vindo--; console.error('modelos/' + r.arquivo, x); avisa(id, r.ficha.nome); throw x; }
   })();
 }
 // Espera chegarem os arquivos dos módulos citados. Usado antes de exportar e de fotografar.

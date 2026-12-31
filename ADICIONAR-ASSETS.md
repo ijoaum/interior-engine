@@ -38,6 +38,9 @@ Não altere mais nada em `site/`, nem `ferramentas/`, `testes/` ou `atlas/`. A p
 | `tomba` | Opcional. `90` ou `270` levanta um modelo que veio deitado |
 | `apoia_objetos` | Opcional. `true` se dá para pôr objetos em cima (mesas, aparadores). O apoio é o topo da peça |
 | `altura_do_chao_cm` | Opcional, só para `parede`: altura inicial da base da peça |
+| `papel` | Opcional. Lista com o papel do modelo nas casas geradas, como `["sofa"]` (veja abaixo) |
+| `estilo` | Opcional. Ajuda o gerador a combinar os móveis: `Contemporâneo`, `Moderno`, `Moderno brasileiro`, `Urbano compacto`, `Industrial`, `Retrô`, `Art déco`, `Clássico`, `Provençal`, `Escandinavo`, `Japandi`, `Minimalista`, `Orgânico`, `Boho`, `Rústico` ou `Praiano` |
+| `topo_cm` | Calculado pelo comando: a área plana onde cabem objetos. Não preencha |
 | `substitui` | Opcional. Usa o modelo no lugar de um móvel que já existe (veja abaixo) |
 | `fonte`, `licenca` | Opcionais, mas preencha quando o modelo vier da internet |
 
@@ -51,15 +54,28 @@ Para corrigir sem deformar, preencha **uma** medida e deixe as outras como `null
 
 ### Usar o modelo nas casas geradas
 
-Um modelo novo aparece no catálogo, para a pessoa arrastar. O gerador automático não o escolhe sozinho. Para ele aparecer nas casas, nos prédios e nos cômodos prontos, use `substitui` com o id de um móvel que já existe:
+Preencha `papel`. O gerador sorteia entre todos os modelos com o mesmo papel e dá preferência aos do estilo da casa:
+
+```json
+"papel": ["sofa"], "estilo": "Escandinavo"
+```
+
+- O modelo entra sempre no tamanho original. Se não couber no cômodo, o gerador tenta outro.
+- A lista de papéis, cada um com um exemplo, está em `ferramentas/papeis.json`. Um modelo pode ter mais de um papel. Um papel que não está na lista não existe no gerador, e o comando recusa.
+- Deixe sem `papel` as peças que não funcionam sozinhas encostadas numa parede reta, como sofás e mesas de canto. Elas continuam no catálogo, para a pessoa arrastar.
+- Um modelo novo muda o sorteio: o mesmo código do gerador pode passar a dar outra casa. Projetos salvos não mudam.
+- Para ver o resultado: `node ferramentas/fotos-gerador.cjs casa teste1,teste2` salva fotos de casas geradas em `saida/`. Troque `casa` por `comodo` ou `predio`.
+
+### Trocar um móvel antigo em todo o projeto
+
+`substitui` é outra coisa: troca um móvel desenhado por código em todo lugar, inclusive nas casas e nos cômodos prontos da galeria. Só use quando pedirem.
 
 ```json
 "substitui": "cadeira-jantar"
 ```
 
-- O modelo passa a ocupar o lugar desse móvel em todo o projeto, com as medidas dele. Por isso, escolha um de proporção parecida. O comando avisa quando o modelo for esticado demais.
-- O móvel antigo some do catálogo, e a peça deixa de ter opções de cor.
-- Só faça isso quando pedirem. Para desfazer, apague o campo.
+- O modelo é **esticado** para as medidas do móvel antigo. Escolha um de proporção parecida. O comando avisa quando deformar demais.
+- O móvel antigo some do catálogo, e a peça deixa de ter opções de cor. Para desfazer, apague o campo.
 - Para ver os ids e as medidas: `grep -o "novo('[^]]*\]" site/moveis.js`.
 
 ## Requisitos do arquivo
