@@ -1,5 +1,5 @@
 {
-  "name": "editor-de-interiores",
+  "name": "interior-engine",
   "version": "1.0.0",
   "private": true,
   "description": "Editor isométrico de interiores no navegador, com gerador procedural de cômodos, casas e prédios",
