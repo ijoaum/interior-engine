@@ -1,7 +1,8 @@
-// Quarteirão visto por fora: ruas, lotes, torres com fachada e paisagismo. O interior de cada prédio continua no editor e no gerador.
+// Quarteirão: ruas, lotes, torres com fachada e paisagismo. Cada prédio pode ser aberto e percorrido andar por andar.
 import * as T from 'three';
 import { GLTFExporter } from './vendor/GLTFExporter.js';
 import { QUARTEIRAO as Q } from './quarteirao-dados.js';
+import { geraPiso } from './plantas-torre.js';
 
 const ANDAR = 3, TERREO = 3.4, PISO = .15;
 function sorteio(txt) {
@@ -63,7 +64,7 @@ function parede(P, R, p, q, h0, andares, cor, vaos, { borda = 0, corBorda, alto 
 }
 const janela = (u, w = 1.5, h = 1.25, peitoril = 1) => ({ u, w, h, peitoril });
 function vaosPara(L, recuada) {
-  if (L < 2.2) return []; if (recuada) return L > 6 ? [janela(L * .27, 2.1, 1.45, .85), janela(L * .73, 2.1, 1.45, .85)] : [janela(L / 2, Math.min(2, L - .9), 1.4, .9)];
+  if (L < 2.2) return []; if (recuada) { const w = Math.min(2.1, L / 2 - .75); if (L > 5) return [janela(L * .27, w, 1.45, .85), janela(L * .73, w, 1.45, .85)]; } if (recuada) return [janela(L / 2, Math.min(2, L - .9), 1.4, .9)];
   if (L < 4) return [janela(L / 2, Math.min(1.5, L - 1))]; if (L < 7.9) return [janela(L * .27, 1.35), janela(L * .73, 1.35)];
   const n = Math.max(3, Math.round(L / 3.3)), r = []; for (let i = 0; i < n; i++) r.push(i % 5 === 2 ? janela(L * (i + .5) / n, .7, .7, 1.5) : janela(L * (i + .5) / n)); return r;
 }
@@ -85,14 +86,26 @@ function varandaCurva(P, a, b, centro, larg, prof, h0, andares, cor) {
     for (let i = 0; i < N; i++) { P.quad(cor, [...fora[i], z], [...fora[i + 1], z], [...fora[i + 1], z + .62], [...fora[i], z + .62]); P.quad('#e9e6dd', [...dentro[i + 1], z], [...dentro[i], z], [...dentro[i], z + .62], [...dentro[i + 1], z + .62]); P.quad(cor, [...fora[i], z + .62], [...fora[i + 1], z + .62], [...dentro[i + 1], z + .62], [...dentro[i], z + .62]); P.fio('#e8ecef', [...fora[i], z + .82], [...fora[i + 1], z + .82], .05); P.fio('#e8ecef', [...fora[i], z + 1.02], [...fora[i + 1], z + 1.02], .06); }
   }
 }
+const ehRecuada = (p, i) => { const n = p.length, [z, a, b, c] = [-1, 0, 1, 2].map(k => p[(i + k + n) % n]), giro = (s, q, e) => (q[0] - s[0]) * (e[1] - q[1]) - (q[1] - s[1]) * (e[0] - q[0]); return giro(z, a, b) < 0 && giro(a, b, c) < 0; };
+// Janelas do lado i do contorno. Servem para a fachada e para a planta de dentro.
+function vaosDoLado(B, i) {
+  const a = B.p[i], b = B.p[(i + 1) % B.p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), v = B.varandas?.find(x => x[0] === i);
+  if (B.semJanela?.includes(i)) return []; if (B.cegas?.includes(i)) return L > 4 ? [janela(L / 2, 1.3)] : []; if (B.pilares) { const k = Math.round(L / 3.7); return Array.from({ length: k }, (_, j) => janela(L * (j + .5) / k, L / k - .9, 1.35, 1.05)); }
+  return v ? [{ u: L * v[1], w: Math.min(L - 1, v[2] - 1.8), h: 2.2, peitoril: .1, persiana: false }] : vaosPara(L, ehRecuada(B.p, i));
+}
+// As mesmas janelas em cm, no sistema da planta: só as dos lados retos
+function vaosDaPlanta(B) {
+  const x0 = Math.min(...B.p.map(q => q[0])), y1 = Math.max(...B.p.map(q => q[1])); return B.p.flatMap((a, i) => {
+    const b = B.p[(i + 1) % B.p.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], lado = t[0] > .98 ? 's' : t[0] < -.98 ? 'n' : t[1] > .98 ? 'l' : t[1] < -.98 ? 'o' : null; if (!lado) return [];
+    return vaosDoLado(B, i).map(v => { const x = (a[0] + t[0] * v.u - x0) * 100, y = (y1 - a[1] - t[1] * v.u) * 100, h = lado === 'n' || lado === 's'; return { lado, linha: h ? y : x, pos: h ? x : y, w: v.w * 100, h: v.h * 100 }; });
+  });
+}
+export const planta = (id, k, codigo) => geraPiso(achaB(id), vaosDaPlanta(achaB(id)), k, codigo);
 function torre(B, codigo, andares = B.andares, cores = B.cores) {
   const P = new Peca(), R = sorteio(codigo + B.id), p = B.p, n = andares - (B.baixo ? 0 : 1), h0 = B.baixo ? PISO : PISO + TERREO, topo = h0 + n * ANDAR, comp = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
   p.forEach((a, i) => {
-    const b = p[(i + 1) % p.length], ant = p[(i + p.length - 1) % p.length], dep = p[(i + 2) % p.length], L = comp(a, b), giro = (s, q, e) => (q[0] - s[0]) * (e[1] - q[1]) - (q[1] - s[1]) * (e[0] - q[0]), recuada = giro(ant, a, b) < 0 && giro(a, b, dep) < 0, v = B.varandas?.find(x => x[0] === i);
-    let vaos = vaosPara(L, recuada), cor = recuada ? cores.fundo : cores.parede;
-    if (v) { vaos = [{ u: L * v[1], w: Math.min(L - 1, v[2] - 1.8), h: 2.2, peitoril: .1, persiana: false }]; }
-    if (B.pilares) { const k = Math.round(L / 3.7); vaos = Array.from({ length: k }, (_, j) => janela(L * (j + .5) / k, L / k - .9, 1.35, 1.05)); }
-    if (B.cegas?.includes(i)) vaos = L > 4 ? [janela(L / 2, 1.3)] : [];
+    const b = p[(i + 1) % p.length], L = comp(a, b), recuada = ehRecuada(p, i), v = B.varandas?.find(x => x[0] === i);
+    const vaos = vaosDoLado(B, i), cor = recuada ? cores.fundo : cores.parede;
     const op = B.bordas && !recuada && L > 3 ? { borda: .75, corBorda: cores.fundo } : {};
     if (B.faixas && !recuada && L > 6) for (const w of vaos) if (w.w > 1) w.cor = cores.fundo;
     if (n > 0) parede(P, R, a, b, h0, n, cor, vaos, op);
@@ -221,22 +234,26 @@ function poeTorre(id) { const B = achaB(id), v = S.e.mudou[id] || {}, a = S.pred
 function refaz() { const c = S.e.codigo; S.fixos.forEach(limpa); S.fixos = [chao(c), cercas(c), verde(c), rua(c), ...Q.baixos.map((b, i) => b.id ? null : baixo(b, c, i)).filter(Boolean)]; S.fixos.forEach(g => S.cena.add(g)); for (const b of TODOS) poeTorre(b.id); nomes(); }
 const sombra = () => { S.render.shadowMap.needsUpdate = true; S.sujo = true; };
 function camera() {
-  const { cam, canvas, az } = S, w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, [x0, y0, x1, y1] = Q.base, W = x1 - x0, D = y1 - y0, el = Math.atan(1 / Math.SQRT2), larg = (W * Math.abs(Math.cos(az)) + D * Math.abs(Math.sin(az))) + 6, alt = (W * Math.abs(Math.sin(az)) + D * Math.abs(Math.cos(az))) * Math.sin(el) + 40 * Math.cos(el) + 8, u = Math.max(larg / w, alt / h) / S.zoom;
-  const alvo = new T.Vector3((x0 + x1) / 2, 8, -(y0 + y1) / 2), dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); cam.left = -w * u / 2; cam.right = w * u / 2; cam.top = h * u / 2; cam.bottom = -h * u / 2; cam.position.copy(alvo).addScaledVector(dir, 420); cam.lookAt(alvo); cam.updateMatrixWorld();
-  const dx = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), dy = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1); cam.position.addScaledVector(dx, -S.pan.x * u).addScaledVector(dy, (S.pan.y - (w <= 640 && !$('qficha').hidden ? $('qficha').offsetHeight / 2 + 20 : 0)) * u); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  const { cam, canvas, az, dentro: D } = S, w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, [x0, y0, x1, y1] = D ? caixaDentro() : Q.base, W = x1 - x0, F = y1 - y0, el = Math.atan(1 / Math.SQRT2), larg = (W * Math.abs(Math.cos(az)) + F * Math.abs(Math.sin(az))) + (D ? 1.5 : 6), alt = (W * Math.abs(Math.sin(az)) + F * Math.abs(Math.cos(az))) * Math.sin(el) + (D ? 3.5 : 40 * Math.cos(el) + 8), u = Math.max(larg / (D && w > 640 ? w - 276 : w), alt / (D && w <= 640 ? h - $('qficha').offsetHeight - 70 : h - (D ? 40 : 0))) / S.zoom;
+  const alvo = new T.Vector3((x0 + x1) / 2, D ? D.h + 1 : 8, -(y0 + y1) / 2), dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); cam.left = -w * u / 2; cam.right = w * u / 2; cam.top = h * u / 2; cam.bottom = -h * u / 2; cam.position.copy(alvo).addScaledVector(dir, 420); cam.lookAt(alvo); cam.updateMatrixWorld();
+  const dx = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), dy = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1); cam.position.addScaledVector(dx, (-S.pan.x + (S.dentro && w > 640 ? 138 : 0)) * u).addScaledVector(dy, (S.pan.y - (w <= 640 && !$('qficha').hidden ? $('qficha').offsetHeight / 2 + 20 : 0)) * u); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  if (D) tiraDaFrente();
   const postos = [];          // nomes que se cobririam ficam escondidos até aproximar
-  for (const b of [...$('qnomes').children].sort((a, b) => (b.dataset.id === S.sel) - (a.dataset.id === S.sel))) { const g = S.predios.get(b.dataset.id), v = new T.Vector3(g.userData.centro[0], g.userData.topo + 3, -g.userData.centro[1]).project(cam), X = (v.x + 1) / 2 * w, Y = (1 - v.y) / 2 * h, l = (b.offsetWidth || 120) / 2; b.style.left = X + 'px'; b.style.top = Y + 'px'; const livre = !postos.some(([x, y, m]) => Math.abs(x - X) < l + m && Math.abs(y - Y) < 26); b.style.visibility = livre ? '' : 'hidden'; if (livre) postos.push([X, Y, l]); }
+  for (const b of [...$('qnomes').children].sort((a, b) => (b.dataset.id === S.sel) - (a.dataset.id === S.sel))) { const g = S.predios.get(b.dataset.id), v = (b.onde ? b.onde.clone() : new T.Vector3(g.userData.centro[0], g.userData.topo + 3, -g.userData.centro[1])).project(cam), X = (v.x + 1) / 2 * w, Y = (1 - v.y) / 2 * h, l = (b.offsetWidth || 120) / 2; b.style.left = X + 'px'; b.style.top = Y + 'px'; const livre = !postos.some(([x, y, m]) => Math.abs(x - X) < l + m && Math.abs(y - Y) < 26); b.style.visibility = livre ? '' : 'hidden'; if (livre) postos.push([X, Y, l]); }
 }
-function luz() { const a = Math.PI / 4 + S.quarto * Math.PI / 2 - 1; S.sol.position.set(Math.sin(a) * 150, 205, Math.cos(a) * 150); sombra(); }
+function luz() {
+  const a = Math.PI / 4 + S.quarto * Math.PI / 2 - 1, D = S.dentro, c = D ? new T.Vector3(D.centro[0], D.h, -D.centro[1]) : new T.Vector3(), R = D ? D.raio + 3 : 128, sc = S.sol.shadow.camera; S.sol.target.position.copy(c); S.sol.position.set(c.x + Math.sin(a) * 150, c.y + 205, c.z + Math.cos(a) * 150);
+  if (sc.right !== R) { Object.assign(sc, { left: -R, right: R, top: R, bottom: -R }); sc.updateProjectionMatrix(); S.sol.shadow.normalBias = D ? .03 : .12; } sombra();
+}
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro() {
   if (!$('quarteirao').hidden) { const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * .18; S.sujo = true; }
     if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); S.render.render(S.cena, S.cam); } }
   requestAnimationFrame(quadro);
 }
-function nomes() { $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? Q.predios : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
+function nomes() { if (S.dentro) return nomesDentro(); $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? Q.predios : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
 function escolhe(id) {
-  if (S.marca) { S.cena.remove(S.marca); S.marca.geometry.dispose(); S.marca = null; } S.sel = id; const cx = $('qficha'); cx.hidden = !id; S.sujo = true; for (const b of $('qnomes').children) b.ariaPressed = String(b.dataset.id === id); if (!id) return;
+  if (S.marca) { S.cena.remove(S.marca); S.marca.geometry.dispose(); S.marca = null; } S.sel = id; const cx = $('qficha'); cx.hidden = !id; S.sujo = true; for (const b of $('qnomes').children) if (b.dataset.id) b.ariaPressed = String(b.dataset.id === id); if (!id) return;
   const B = achaB(id), p = B.p || [[B.c[0], B.c[1]], [B.c[2], B.c[1]], [B.c[2], B.c[3]], [B.c[0], B.c[3]]], P = new Peca(), f = desloca(p, .9), d = desloca(p, .4); f.forEach((a, i) => { const j = (i + 1) % f.length; P.quad('#8deff0', [...a, .5], [...f[j], .5], [...d[j], .5], [...d[i], .5]); }); S.marca = P.grupo('marca').children[0]; S.marca.castShadow = false; S.cena.add(S.marca);
   const v = S.e.mudou[id] || {}, n = v.andares || B.andares; cx.replaceChildren(el('h2', { textContent: B.nome })); const med = el('div', { className: 'med' }); cx.append(med); const diz = n => { med.textContent = B.p ? `${n} pavimentos, ${Math.round(S.predios.get(id).userData.topo - (B.telhado ? 4 : 6))} m de altura` : 'Construção baixa'; }; diz(n);
   if (B.p) {
@@ -244,25 +261,84 @@ function escolhe(id) {
     const c = el('div', { className: 'cores' }); for (const cor of [B.cores.parede, ...PINTURAS.filter(x => x !== B.cores.parede)]) { const b = el('button', { type: 'button', ariaLabel: 'Cor da fachada ' + cor, ariaPressed: String((v.cor || B.cores.parede) === cor) }); b.style.setProperty('--c', cor); b.onclick = () => { S.e.mudou[id] = { ...S.e.mudou[id], cor }; if (cor === B.cores.parede) delete S.e.mudou[id].cor; poeTorre(id); guarda(); c.querySelectorAll('button').forEach(x => { x.ariaPressed = String(x === b); }); }; c.append(b); } cx.append(el('div', { className: 't', textContent: 'Fachada' }), c);
   }
   const ac = el('div', { className: 'acoes' }), bt = (t, f, dis) => { const b = el('button', { type: 'button', textContent: t, disabled: !!dis }); b.onclick = f; ac.append(b); return b; };
-  if (B.gera) { const b = bt('Ver por dentro', () => entra(id)); b.className = 'largo forte'; cx.append(ac, el('div', { className: 'med nota', textContent: 'O interior é gerado e mobiliado. A planta não segue o contorno da fachada.' })); }
+  if (B.gera) { const b = bt('Ver por dentro', () => entra(id)); b.className = 'largo forte'; cx.append(ac, el('div', { className: 'med nota', textContent: 'Abre no editor uma casa gerada e mobiliada. A planta não segue o contorno de fora.' })); }
+  if (B.planta) { const b = bt('Ver por dentro', () => entraPredio(id)); b.className = 'largo forte'; cx.append(ac); }
   if (B.p) bt('Voltar ao original', () => { delete S.e.mudou[id]; poeTorre(id); guarda(); escolhe(id); }).className = 'largo'; if (!ac.isConnected && ac.children.length) cx.append(ac);
 }
-async function entra(id) { const B = achaB(id), n = S.e.mudou[id]?.andares || B.andares; mostra(false); $('volta').hidden = false; await api.gera({ ...B.gera, ...(B.p && { andares: Math.min(39, n - 1) }), codigo: (S.e.codigo + id).toUpperCase().slice(0, 20), manter: true }, B.nome); }
+async function entra(id) { const B = achaB(id); mostra(false); $('volta').hidden = false; await api.gera({ ...B.gera, codigo: (S.e.codigo + id).toUpperCase().slice(0, 20), manter: true }, B.nome); }
+
+/* ---------- Por dentro: a torre cortada no andar aberto ---------- */
+// S.dentro: { id, k: andar, n: andares, h: altura do piso, foco: apartamento, pisos: andares já gerados, malhas: andares já desenhados }
+const nomeAndar = k => k ? `${k}º andar` : 'Térreo', alturaDo = (B, k) => B.baixo ? PISO + k * ANDAR : k ? PISO + TERREO + (k - 1) * ANDAR : PISO, apTo = (k, i) => `Apto ${k}${String(i).padStart(2, '0')}`, volta4 = () => (S.quarto % 4 + 4) % 4;
+const planoTopo = new T.Plane(new T.Vector3(0, -1, 0), 0), planoFrente = new T.Plane(new T.Vector3(0, 0, -1), 0), cortados = new Map();
+function corta(g, plano) { g.traverse(o => { if (!o.isMesh) return; o.userData.inteiro ||= o.material; const k = o.userData.inteiro.name + (plano === planoTopo); if (!cortados.has(k)) { const m = o.userData.inteiro.clone(); m.clippingPlanes = [plano]; m.clipShadows = plano === planoTopo; cortados.set(k, m); } o.material = cortados.get(k); }); }
+const inteira = g => { g.visible = true; g.traverse(o => { if (o.userData.inteiro) { o.material = o.userData.inteiro; delete o.userData.inteiro; } }); };
+// Esconde os prédios que ficariam na frente do andar aberto; nos andares baixos, também as árvores, os muros e os carros
+function tiraDaFrente() {
+  const D = S.dentro, f = [Math.sin(S.az), Math.cos(S.az)], [cx, cy] = D.centro; planoTopo.constant = D.h - .2; planoFrente.normal.set(-f[0], 0, -f[1]); planoFrente.constant = D.h < 13 ? f[0] * cx - f[1] * cy : 1e4;
+  for (const [id, g] of S.predios) { if (id === D.id) { g.visible = D.h > 1; continue; } const [x, y] = g.userData.centro, dx = x - cx, dz = cy - y, fundo = dx * f[0] + dz * f[1], lado = Math.abs(dx * f[1] - dz * f[0]); g.visible = !(fundo > 0 && lado < D.raio + 15 && g.userData.topo - (fundo - D.raio - 14) * .7 > D.h - 2); }
+}
+function caixaDentro() {
+  const D = S.dentro, s = D.foco && D.aberto?.salas.filter(s => s.ap === D.foco); if (!s?.length) return D.caixa;
+  const X = v => D.caixa[0] + v / 100, Y = v => D.caixa[3] - v / 100; return [X(Math.min(...s.map(a => a.x))), Y(Math.max(...s.map(a => a.y + a.profundidade))), X(Math.max(...s.map(a => a.x + a.largura))), Y(Math.min(...s.map(a => a.y)))];
+}
+function entraPredio(id, k) {
+  if (S.dentro) sai(false); const B = achaB(id), xs = B.p.map(q => q[0]), ys = B.p.map(q => q[1]), caixa = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], n = S.e.mudou[id]?.andares || B.andares; escolhe(null);
+  S.dentro = { id, B, n, k: 0, h: 0, foco: 0, vez: 0, caixa, centro: [(caixa[0] + caixa[2]) / 2, (caixa[1] + caixa[3]) / 2], raio: Math.hypot(caixa[2] - caixa[0], caixa[3] - caixa[1]) / 2, pisos: new Map(), malhas: new Map(), fora: { zoom: S.zoom, pan: S.pan.clone() } };
+  S.zoom = 1; S.pan.set(0, 0); S.render.localClippingEnabled = true; S.fixos.slice(1).forEach(g => corta(g, planoFrente)); corta(S.predios.get(id), planoTopo); return vaiPiso(k ?? Math.min(n - 1, 5));
+}
+function sai(volta = true) {
+  const D = S.dentro; if (!D) return; S.dentro = null; for (const g of D.malhas.values()) limpa(g); if (D.tampa) limpa(D.tampa); [...S.fixos, ...S.predios.values()].forEach(inteira); S.render.localClippingEnabled = false; S.zoom = D.fora.zoom; S.pan.copy(D.fora.pan); $('qaviso').textContent = ''; luz(); nomes(); if (volta) escolhe(D.id);
+}
+async function vaiPiso(k) {
+  const D = S.dentro; if (!D || k < 0 || k >= D.n) return; const vez = ++D.vez; D.k = k; D.foco = 0; painelDentro(); const passo = () => new Promise(f => setTimeout(f, 16)), valeu = () => S.dentro === D && D.vez === vez;
+  try {
+    let e = D.pisos.get(k); if (!e) { $('qaviso').textContent = `Mobiliando o ${nomeAndar(k).toLowerCase()}…`; await passo(); if (!valeu()) return; const r = planta(D.id, k, S.e.codigo); e = await api.preparaPiso(r.estado); D.pisos.set(k, e); if (!valeu()) return; }
+    D.aberto = e; D.h = alturaDo(D.B, k); if (D.tampa) limpa(D.tampa); S.cena.add(D.tampa = tampa(D)); poePiso(); luz(); painelDentro(); nomes(); $('qaviso').textContent = '';
+  } catch (x) { console.error(x); if (valeu()) $('qaviso').textContent = 'Não consegui montar este andar. Tente outro.'; }
+}
+// O andar é redesenhado a cada quarto de volta, porque as paredes da frente mudam
+function poePiso() {
+  const D = S.dentro; if (!D?.aberto) return; const c = `${D.k}/${volta4()}`; let g = D.malhas.get(c); if (!g) { g = api.desenhaPiso(D.aberto, volta4()); S.cena.add(g); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
+  for (const x of D.malhas.values()) x.visible = x === g; g.position.set(D.caixa[0], D.h + (D.k ? .02 : .13), -D.caixa[3]); sombra();
+}
+// Laje do andar aberto, com as sacadas ou os pilares do térreo
+function tampa({ B, k, h }) {
+  const P = new Peca(), v = S.e.mudou[B.id]?.cor, cor = v || B.cores.parede; P.prisma(cor, desloca(B.p, .03), k || B.baixo ? h - .22 : 0, k || B.baixo ? h - .04 : h + .1, k ? '#cfcabf' : '#b9b2a4'); if (k) for (const [i, centro, larg, prof] of B.varandas || []) varandaCurva(P, B.p[i], B.p[(i + 1) % B.p.length], centro, larg, prof, h, 1, B.cores.detalhe);
+  if (!k && !B.baixo) for (const [x, y] of desloca(B.p, -.45)) P.caixa(cor, x - .28, y - .28, x + .28, y + .28, PISO - .1, PISO + .7); return P.grupo('laje');
+}
+const quartosDe = (e, ap) => e.salas.filter(s => s.ap === ap && /^a\d+(q\d|suite)$/.test(s.id) && s.nome !== 'Escritório').length;
+function painelDentro() {
+  const D = S.dentro, cx = $('qficha'), foi = document.activeElement?.id, bt = (t, f, p = {}) => { const b = el('button', { type: 'button', textContent: t, ...p }); b.onclick = f; return b; }, e = D.pisos.get(D.k), aps = e ? [...new Set(e.salas.map(s => s.ap))].filter(Boolean) : []; cx.hidden = false;
+  const o = el('output', { textContent: nomeAndar(D.k) }), i = el('input', { type: 'range', id: 'qpiso', min: 0, max: D.n - 1, value: D.k }); i.oninput = () => { o.textContent = nomeAndar(+i.value); }; i.onchange = () => vaiPiso(+i.value);
+  const lista = el('div', { className: 'aptos' }, ...aps.map(a => { const q = quartosDe(e, a), b = bt(apTo(D.k, a), () => foca(D.foco === a ? 0 : a), { id: 'qap' + a, ariaPressed: String(D.foco === a) }); b.append(el('small', { textContent: `${q} ${q === 1 ? 'quarto' : 'quartos'}` })); return b; }));
+  cx.replaceChildren(el('h2', { textContent: D.B.nome }), el('div', { className: 'med', textContent: e ? aps.length ? `${nomeAndar(D.k)}, ${aps.length} apartamentos` : 'Térreo, áreas comuns' : 'Montando…' }),
+    el('div', { className: 'sobedesce' }, bt('▼ Descer', () => vaiPiso(D.k - 1), { id: 'qdesce', disabled: D.k === 0 }), bt('▲ Subir', () => vaiPiso(D.k + 1), { id: 'qsobe', disabled: D.k === D.n - 1 })), el('label', { htmlFor: 'qpiso' }, 'Andar', o), i, ...(aps.length ? [lista] : []),
+    el('div', { className: 'acoes' }, bt('Editar este andar', () => { mostra(false); $('volta').hidden = false; api.abrePiso(D.aberto, `${D.B.nome}, ${nomeAndar(D.k).toLowerCase()}`); }, { id: 'qedita', className: 'largo', disabled: !e }), bt('Sair do prédio', () => sai(), { id: 'qsai', className: 'largo forte' })));
+  if (foi && cx.querySelector('#' + CSS.escape(foi))) { const f = $(foi); (f.disabled ? $(foi === 'qsobe' ? 'qdesce' : 'qsobe') : f).focus({ preventScroll: true }); } S.sujo = true;
+}
+function foca(a) { const D = S.dentro; D.foco = a; S.zoom = 1; S.pan.set(0, 0); painelDentro(); nomes(); }
+function nomesDentro() {
+  const D = S.dentro, e = D.aberto, liga = $('qrotulos').ariaPressed === 'true', onde = l => { const a = Math.min(...l.map(s => s.x)), b = Math.max(...l.map(s => s.x + s.largura)), c = Math.min(...l.map(s => s.y)), d = Math.max(...l.map(s => s.y + s.profundidade)); return new T.Vector3(D.caixa[0] + (a + b) / 200, D.h + .2, -D.caixa[3] + (c + d) / 200); }; if (!e) return $('qnomes').replaceChildren();
+  const aps = [...new Set(e.salas.map(s => s.ap))].filter(Boolean), l = !liga ? [] : D.foco || !aps.length ? e.salas.filter(s => s.ap === D.foco && !/^(Corredor|Passagem|Elevadores|Escada)$/.test(s.nome)).map(s => Object.assign(el('b', { textContent: s.nome }), { onde: onde([s]) })) : aps.map(a => { const b = el('button', { type: 'button', textContent: apTo(D.k, a) }); b.onde = onde(e.salas.filter(s => s.ap === a)); b.onclick = () => foca(a); return b; });
+  $('qnomes').replaceChildren(...l); S.sujo = true;
+}
 function controles() {
   const c = S.canvas, dedos = new Map(); let a = null, pinca = 0; const dist = () => { const [p, q] = [...dedos.values()]; return Math.hypot(p[0] - q[0], p[1] - q[1]); }, zoom = f => { S.zoom = Math.min(14, Math.max(.6, S.zoom * f)); S.sujo = true; };
   c.onpointerdown = e => { c.focus({ preventScroll: true }); try { c.setPointerCapture(e.pointerId); } catch { } dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) { a = null; pinca = dist(); } else a = { x: e.clientX, y: e.clientY, p: S.pan.clone(), m: false }; };
   c.onpointermove = e => { if (dedos.has(e.pointerId)) dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) { const d = dist(); zoom(d / pinca); pinca = d; return; } if (!a) return; if (!a.m && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5) return; a.m = true; S.pan.set(a.p.x + e.clientX - a.x, a.p.y + e.clientY - a.y); S.sujo = true; };
-  c.onpointerup = c.onpointercancel = e => { dedos.delete(e.pointerId); if (a && !a.m && e.type === 'pointerup') { const r = c.getBoundingClientRect(), raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), S.cam); const h = raio.intersectObjects([...S.predios.values()], true)[0]; escolhe(h ? h.object.parent.userData.id : null); } a = null; };
+  c.onpointerup = c.onpointercancel = e => { dedos.delete(e.pointerId); if (a && !a.m && e.type === 'pointerup' && !S.dentro) { const r = c.getBoundingClientRect(), raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), S.cam); const h = raio.intersectObjects([...S.predios.values()], true)[0]; escolhe(h ? h.object.parent.userData.id : null); } a = null; };
   c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, z = S.zoom; zoom(Math.exp(-e.deltaY * .0012)); const f = S.zoom / z; S.pan.set(x - (x - S.pan.x) * f, y - (y - S.pan.y) * f); }, { passive: false });
-  const passo = f => { const z = S.zoom; zoom(f); S.pan.multiplyScalar(S.zoom / z); }, gira = k => { S.quarto += k; luz(); }; $('qgira1').onclick = () => gira(-1); $('qgira2').onclick = () => gira(1); $('qmais').onclick = () => passo(1.3); $('qmenos').onclick = () => passo(1 / 1.3); $('qtudo').onclick = () => { S.zoom = 1; S.pan.set(0, 0); S.sujo = true; }; $('qrotulos').onclick = () => { $('qrotulos').ariaPressed = String($('qrotulos').ariaPressed !== 'true'); nomes(); };
-  $('qsorteia').onclick = () => { S.e.codigo = novoCodigo(); refaz(); guarda(); escolhe(S.sel); }; $('qexporta').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Exportando…'; await new Promise(f => setTimeout(f, 30)); try { await api.entrega('quarteirao.zip', api.zip('quarteirao.glb', await glb())); $('qaviso').textContent = 'Arquivo pronto: quarteirao.zip'; } catch (x) { console.error(x); $('qaviso').textContent = 'A exportação falhou. Tente de novo.'; } setTimeout(() => { $('qaviso').textContent = ''; }, 3500); b.disabled = false; b.textContent = 'Exportar GLB'; };
+  const passo = f => { const z = S.zoom; zoom(f); S.pan.multiplyScalar(S.zoom / z); }, gira = k => { S.quarto += k; poePiso(); luz(); }; $('qgira1').onclick = () => gira(-1); $('qgira2').onclick = () => gira(1); $('qmais').onclick = () => passo(1.3); $('qmenos').onclick = () => passo(1 / 1.3); $('qtudo').onclick = () => { S.zoom = 1; S.pan.set(0, 0); S.sujo = true; }; $('qrotulos').onclick = () => { $('qrotulos').ariaPressed = String($('qrotulos').ariaPressed !== 'true'); nomes(); };
+  $('qsorteia').onclick = () => { const D = S.dentro; if (D) sai(false); S.e.codigo = novoCodigo(); refaz(); guarda(); if (D) entraPredio(D.id, D.k); else escolhe(S.sel); }; $('qexporta').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Exportando…'; await new Promise(f => setTimeout(f, 30)); try { await api.entrega('quarteirao.zip', api.zip('quarteirao.glb', await glb())); $('qaviso').textContent = 'Arquivo pronto: quarteirao.zip'; } catch (x) { console.error(x); $('qaviso').textContent = 'A exportação falhou. Tente de novo.'; } setTimeout(() => { $('qaviso').textContent = ''; }, 3500); b.disabled = false; b.textContent = 'Exportar GLB'; };
   $('qfecha').onclick = () => mostra(false); luz();
-  addEventListener('keydown', e => { if ($('quarteirao').hidden || e.target.matches('input')) return; const k = e.key.toLowerCase(); if (k === 'q') gira(-1); else if (k === 'e') gira(1); else if (k === 'escape') S.sel ? escolhe(null) : mostra(false); });
+  addEventListener('keydown', e => { if ($('quarteirao').hidden || e.target.matches('input')) return; const k = e.key.toLowerCase(); if (k === 'q') gira(-1); else if (k === 'e') gira(1); else if (S.dentro && (k === 'pageup' || k === 'arrowup')) { e.preventDefault(); vaiPiso(S.dentro.k + 1); } else if (S.dentro && (k === 'pagedown' || k === 'arrowdown')) { e.preventDefault(); vaiPiso(S.dentro.k - 1); } else if (k === 'escape') S.dentro ? S.dentro.foco ? foca(0) : sai() : S.sel ? escolhe(null) : mostra(false); });
 }
-export async function glb() { const g = new T.Group(); g.name = 'quarteirao'; for (const x of [...S.fixos, ...S.predios.values()]) g.add(x.clone()); return new Uint8Array(await new GLTFExporter().parseAsync(g, { binary: true })); }
+export async function glb() { const g = new T.Group(); g.name = 'quarteirao'; for (const x of [...S.fixos, ...S.predios.values()]) { const c = x.clone(); c.visible = true; g.add(c); } return new Uint8Array(await new GLTFExporter().parseAsync(g, { binary: true })); }
 export function mostra(v = true, editor) {
   if (editor) api = editor; const s = $('quarteirao'); s.hidden = !v; document.body.classList.toggle('noquarteirao', v); if (!v) { $('abrequarteirao').focus({ preventScroll: true }); return; } $('volta').hidden = true;
   if (!S) monta(); S.sujo = true; S.canvas.focus({ preventScroll: true });
 }
-export const estado = () => ({ ...S.e, sel: S.sel, triangulos: Math.round([...S.fixos, ...S.predios.values()].reduce((t, g) => { g.traverse(o => { if (o.isMesh) t += o.geometry.attributes.position.count / 3; }); return t; }, 0)), chamadas: S.render.info.render.calls });
-export const vista = v => { Object.assign(S, v); if (v.pan) S.pan = new T.Vector2(...v.pan); luz(); };
+export const estado = () => ({ ...S.e, sel: S.sel, triangulos: Math.round([...S.fixos, ...S.predios.values()].reduce((t, g) => { g.traverse(o => { if (o.isMesh) t += o.geometry.attributes.position.count / 3; }); return t; }, 0)), chamadas: S.render.info.render.calls, desenhados: S.render.info.render.triangles, dentro: S.dentro && { id: S.dentro.id, k: S.dentro.k, n: S.dentro.n, foco: S.dentro.foco, pronto: S.dentro.aberto === S.dentro.pisos.get(S.dentro.k) && !!S.dentro.aberto, piso: S.dentro.aberto } });
+export const vista = v => { Object.assign(S, v); if (v.pan) S.pan = new T.Vector2(...v.pan); poePiso(); luz(); };
+export const abrePredio = entraPredio;

@@ -4,7 +4,6 @@
 const H = (x0, y0, x1, y1, a, b, r) => [[x0, y0], [x0 + a, y0], [x0 + a, y0 + r], [x1 - b, y0 + r], [x1 - b, y0], [x1, y0], [x1, y1], [x1 - b, y1], [x1 - b, y1 - r], [x0 + a, y1 - r], [x0 + a, y1], [x0, y1]];     // reentrância nas faces de baixo e de cima
 const I = (x0, y0, x1, y1, a, b, r) => [[x0, y0], [x1, y0], [x1, y0 + a], [x1 - r, y0 + a], [x1 - r, y1 - b], [x1, y1 - b], [x1, y1], [x0, y1], [x0, y1 - b], [x0 + r, y1 - b], [x0 + r, y0 + a], [x0, y0 + a]];     // reentrância nas laterais
 const CREME = { parede: '#efe3c4', fundo: '#e3d2a8', detalhe: '#d8c294' }, MARROM = { parede: '#efece6', fundo: '#99705c', detalhe: '#7d5747' }, BRANCA = { parede: '#eeede8', fundo: '#d5d6d3', detalhe: '#b9bcba' };
-const AP = { que: 'predio', variacao: 'iguais', lazer: true, criancas: true, tamanho: 'media', mobilia: 'media' };
 export const QUARTEIRAO = {
   base: [-84, -70, 86, 80],
   guia: [[-65, 66.8], [-65, 14], [-64.5, -30.8], [-63.8, -39.6], [-61.5, -51.6], [72.9, -51.6], [72, 66.8]],           // borda da calçada do quarteirão
@@ -22,14 +21,14 @@ export const QUARTEIRAO = {
     { p: [[-62.5, 39.4], [-32, 39.4], [-32, 64.8], [-62.5, 64.8]], cor: '#c9c2b4' },
     { p: [[-32, 39.4], [-22.4, 39.4], [-22.4, 64.8], [-32, 64.8]], cor: '#d3cbbb' }],
   predios: [
-    { id: 'azul', nome: 'Torre azul', andares: 23, cores: { parede: '#efebe1', fundo: '#e4dfd2', detalhe: '#3f62a8' }, p: [[-5.9, -25.8], [-1, -25.8], [-1, -37.9], [6.9, -37.9], [7, -31.3], [9.7, -25.3], [9.7, -18.1], [6.8, -11.4], [6.8, -5.8], [-.8, -5.8], [-.8, -17], [-5.9, -17]], varandas: [[2, .5, 6.4, 1.7], [4, .5, 5.6, 1.5], [6, .5, 6, 1.5]], arco: true, cegas: [3], entrada: [2.9, -37.9, 7.5, 4.5, 0], gera: { ...AP, aptosDe: 2, aptosAte: 2, quartosDe: 3, quartosAte: 4, suitesApto: 2 } },
-    { id: 'esquina', nome: 'Torre da esquina', andares: 13, cores: MARROM, bordas: true, p: H(-58.8, -41.8, -39.4, -22, 5.8, 5.8, 1.7), entrada: [-49.1, -40.1, 5, 4, 0], gera: { ...AP, aptosDe: 4, aptosAte: 4, quartosDe: 2, quartosAte: 3, suitesApto: 1 } },
-    { id: 'marrom', nome: 'Torre marrom', andares: 13, cores: MARROM, bordas: true, p: H(-34.2, -42, -14.9, -22.3, 5.8, 5.8, 1.7), entrada: [-24.5, -40.3, 5, 4, 0], gera: { ...AP, aptosDe: 4, aptosAte: 4, quartosDe: 2, quartosAte: 3, suitesApto: 1 } },
-    { id: 'creme1', nome: 'Torre creme de baixo', andares: 13, cores: CREME, p: I(-56.5, -8, -36.7, 11.2, 5.7, 5.7, 1.8), entrada: [-54.7, 1.6, 5, 3.5, 270], gera: { ...AP, aptosDe: 4, aptosAte: 4, quartosDe: 2, quartosAte: 3, suitesApto: 1 } },
-    { id: 'creme2', nome: 'Torre creme de cima', andares: 13, cores: CREME, p: I(-56.3, 17.8, -36.4, 37, 5.7, 5.7, 1.8), entrada: [-54.5, 27.4, 5, 3.5, 270], gera: { ...AP, aptosDe: 4, aptosAte: 4, quartosDe: 2, quartosAte: 3, suitesApto: 1 } },
-    { id: 'branca1', nome: 'Torre branca de baixo', andares: 12, cores: BRANCA, faixas: true, p: H(2.3, 12.8, 22, 32, 7.2, 7.2, .9), entrada: [12.1, 31.1, 5, 3.5, 180], gera: { ...AP, aptosDe: 4, aptosAte: 4, quartosDe: 2, quartosAte: 3, suitesApto: 1 } },
-    { id: 'branca2', nome: 'Torre branca de cima', andares: 12, cores: BRANCA, faixas: true, p: H(2.2, 40.4, 22, 59.6, 7.2, 7.2, .9), entrada: [12.1, 58.7, 5, 3.5, 180], gera: { ...AP, aptosDe: 4, aptosAte: 4, quartosDe: 2, quartosAte: 3, suitesApto: 1 } },
-    { id: 'bege', nome: 'Prédio bege baixo', andares: 4, baixo: true, telhado: 'quatro', cores: { parede: '#d9c8a6', fundo: '#d9c8a6', detalhe: '#8b5a48' }, pilares: true, p: [[50.5, -21], [65.5, -21], [65.5, -2.5], [50.5, -2.5]], gera: { ...AP, aptosDe: 3, aptosAte: 3, quartosDe: 1, quartosAte: 2, suitesApto: 0, lazer: false } }],
+    { id: 'azul', nome: 'Torre azul', andares: 23, cores: { parede: '#efebe1', fundo: '#e4dfd2', detalhe: '#3f62a8' }, p: [[-5.9, -25.8], [-1, -25.8], [-1, -37.9], [6.9, -37.9], [7, -31.3], [9.7, -25.3], [9.7, -18.1], [6.8, -11.4], [6.8, -5.8], [-.8, -5.8], [-.8, -17], [-5.9, -17]], varandas: [[2, .5, 6.4, 1.7], [4, .5, 5.6, 1.5], [6, .5, 6, 1.5]], arco: true, cegas: [3], semJanela: [0, 10], entrada: [2.9, -37.9, 7.5, 4.5, 0], planta: { tipo: 'azul' } },
+    { id: 'esquina', nome: 'Torre da esquina', andares: 13, cores: MARROM, bordas: true, p: H(-58.8, -41.8, -39.4, -22, 5.8, 5.8, 1.7), entrada: [-49.1, -40.1, 5, 4, 0], planta: { c: 580, r: 170 } },
+    { id: 'marrom', nome: 'Torre marrom', andares: 13, cores: MARROM, bordas: true, p: H(-34.2, -42, -14.9, -22.3, 5.8, 5.8, 1.7), entrada: [-24.5, -40.3, 5, 4, 0], planta: { c: 580, r: 170 } },
+    { id: 'creme1', nome: 'Torre creme de baixo', andares: 13, cores: CREME, p: I(-56.5, -8, -36.7, 11.2, 5.7, 5.7, 1.8), entrada: [-54.7, 1.6, 5, 3.5, 270], planta: { c: 570, r: 180, deitada: true } },
+    { id: 'creme2', nome: 'Torre creme de cima', andares: 13, cores: CREME, p: I(-56.3, 17.8, -36.4, 37, 5.7, 5.7, 1.8), entrada: [-54.5, 27.4, 5, 3.5, 270], planta: { c: 570, r: 180, deitada: true } },
+    { id: 'branca1', nome: 'Torre branca de baixo', andares: 12, cores: BRANCA, faixas: true, p: H(2.3, 12.8, 22, 32, 7.2, 7.2, .9), entrada: [12.1, 31.1, 5, 3.5, 180], planta: { c: 720, r: 90, virada: true } },
+    { id: 'branca2', nome: 'Torre branca de cima', andares: 12, cores: BRANCA, faixas: true, p: H(2.2, 40.4, 22, 59.6, 7.2, 7.2, .9), entrada: [12.1, 58.7, 5, 3.5, 180], planta: { c: 720, r: 90, virada: true } },
+    { id: 'bege', nome: 'Prédio bege baixo', andares: 4, baixo: true, telhado: 'quatro', cores: { parede: '#d9c8a6', fundo: '#d9c8a6', detalhe: '#8b5a48' }, pilares: true, p: [[50.5, -21], [65.5, -21], [65.5, -2.5], [50.5, -2.5]], planta: { tipo: 'baixo' } }],
   baixos: [   // x0, y0, x1, y1, altura, telhado, cores
     { id: 'loja', nome: 'Loja', c: [24.7, -48.7, 40.1, -37.2], h: 6.6, telhado: 'quatro', parede: '#7079b4', vitrine: true },
     { id: 'galpao', nome: 'Galpão', c: [25, -37.2, 34, 2], h: 6, telhado: 'duasY', parede: '#e5d9c2' },

@@ -658,9 +658,22 @@ function painelGerar() {
 function mostraGerador(v) { $('gerar').hidden = !v; $('abregerar').ariaExpanded = String(v); if (v) painelGerar(); pintar(); }
 $('gerar').onsubmit = e => { e.preventDefault(); geraAgora(); }; $('abregerar').onclick = () => mostraGerador($('gerar').hidden);
 /* ---------- Quarteirão ---------- */
+// Confere um andar gerado e espera os modelos 3D dele chegarem
+async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.garante(n.objetos.map(o => o.modulo)); return n; }
+// Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
+function desenhaPiso(e, q) {
+  const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo);
+  try {
+    const g = new T.Group(), w = criarTudo(), usados = [];
+    for (const c of w.children) { const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
+    g.add(w); for (const o of estado.objetos) { if (!aparece(o)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; g.add(x); }
+    const r = compacta(g, true); usados.forEach(larga); return r;
+  } finally { [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
+}
+function abrePiso(e, nome) { const a = JSON.stringify(estado); foco = apto = sel = null; pan.set(0, 0); zoom = 1; troca(JSON.stringify({ ...e, nome })); registra(a); botoes(); if (innerWidth <= 640) mostraGerador(false); }
 async function abreQuarteirao() {
   cancela(); const b = $('abrequarteirao'); b.disabled = true; fala('Montando o quarteirão…');
-  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip }); $('aviso').textContent = ''; }
+  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, desenhaPiso, abrePiso }); $('aviso').textContent = ''; }
   catch (x) { console.error(x); fala('Não consegui abrir o quarteirão. Tente de novo.'); } b.disabled = false;
 }
 $('abrequarteirao').onclick = $('volta').onclick = abreQuarteirao;

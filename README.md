@@ -46,7 +46,8 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `predios.js`, `blocos.js` | Prédios prontos, andares e apartamentos |
 | `casas.js`, `comodos.js`, `prontos.js` | Casas e cômodos prontos |
 | `modelos.js` | Carrega os `.glb` de `site/modelos/` |
-| `quarteirao.js` | Quarteirão visto por fora: ruas, torres com fachada, árvores e carros. Cada prédio abre por dentro no gerador |
+| `quarteirao.js` | Quarteirão: ruas, torres com fachada, árvores e carros. Cada prédio abre por dentro, andar por andar |
+| `plantas-torre.js` | Plantas que seguem o contorno de cada torre do quarteirão, mobiliadas pelo gerador |
 | `quarteirao-dados.js` | Contornos, alturas, cores e paisagismo do quarteirão. Para outro quarteirão, troque só este arquivo |
 | `atlas.js`, `atlas.json`, `atlas-malhas.json` | Móveis do Atlas |
 

@@ -172,3 +172,5 @@ export async function geraPredio(par, aviso = async () => { }) {
   const todos = [T, ...tipos.map(({ largura, rel, ...t }) => t)], k = pilha.length - 1, at = todos[pilha[k]], { salas, objetos } = at; todos[pilha[k]] = { nome: at.nome, terreo: false };
   return { rel, estado: { versao: 3, estilo: 'atlas', nome: `Prédio gerado: ${par.andares} ${par.andares === 1 ? 'andar' : 'andares'}`, comodo: { largura: 1000, profundidade: 1000, altura: 270, piso: 'carvalho', parede: 'claro' }, salas, objetos, predio: { tipos: todos, pilha, andar: k } } };
 }
+// Usados também pelas plantas das torres do quarteirão
+export { FALTA, sala, ajustes, melhor, troca, gira, pisoDe, paredeDe };
