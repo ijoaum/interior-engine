@@ -1,0 +1,1 @@
+const v=require('gltf-validator'),fs=require('fs');(async()=>{for(const f of (process.argv.length>2?process.argv.slice(2):fs.readdirSync('saida').filter(f=>f.endsWith('.glb')).map(f=>'saida/'+f))){const r=await v.validateBytes(new Uint8Array(fs.readFileSync(f)));console.log(f,r.issues.numErrors,r.issues.numWarnings,r.issues.messages.slice(0,3),r.info.totalTriangleCount)}})()

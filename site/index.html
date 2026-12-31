@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor de interiores</title>
+<meta name="claude:search" content="Editor isométrico de interiores em 3D, no navegador. Traz mais de 150 móveis de sala, jantar, cozinha, quarto, infantil, banheiro, lavanderia, escritório, varanda, lazer, iluminação e decoração, com busca e uma galeria de 27 cômodos prontos, 9 casas completas, de 1 a 4 quartos, com e sem suíte, e 9 prédios de vários andares, com escada, elevadores, corredores, portaria e de 1 a 9 apartamentos por andar. Tem também um gerador procedural: escolha o tipo, os quartos, os andares e o estilo, e ele desenha e mobilia cômodos, casas e prédios. Abre no gerador, com uma casa nova, e traz também o escritório Atlas, com cada móvel do Atlas como objeto separado: bancadas, aéreos, nicho, mesa, cadeira, monitores, cidade em blocos, portas e janela. A pessoa arrasta, gira, troca acabamentos, salva o cômodo e exporta em GLB para jogos.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+#abregerar{background:var(--led);color:#08262d;font-weight:600}#abregerar:hover{background:#c0f8f8!important}
+#gerar{position:absolute;left:12px;top:12px;width:300px;max-height:calc(100% - 88px);overflow:auto;background:var(--painel);border-radius:14px;padding:14px 14px 0;z-index:2}#gerar[hidden]{display:none}
+#gerar h2{font-size:18px;margin:0}#gerar .cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#gerar .cab button{background:var(--painel2)}
+#gerar label,#gerar .rot{display:flex;justify-content:space-between;gap:8px;margin-top:12px;color:var(--suave)}#gerar output{color:var(--tinta);font-variant-numeric:tabular-nums}
+#gerar select,#gerar input[type=text]{width:100%;margin-top:4px;min-height:40px;background:var(--painel2);border:0;border-radius:8px;padding:0 10px;font-size:16px}
+.seg{display:flex;gap:4px;margin-top:4px;background:var(--painel2);border-radius:10px;padding:3px}.seg button{flex:1;min-height:34px;padding:0 4px;border-radius:7px}.seg [aria-pressed=true]{background:var(--led);color:#08262d;font-weight:600}
+#gerar label.marca{justify-content:flex-start;align-items:center;gap:10px;min-height:34px;margin-top:0;color:var(--tinta);cursor:pointer}.marca input{width:20px;height:20px;accent-color:var(--led);margin:0;flex:none}.marcas{margin-top:10px;display:grid;grid-template-columns:1fr 1fr}
+#gerar .pe{position:sticky;bottom:0;background:var(--painel);padding:12px 0 14px}#gerar .pe button{width:100%;min-height:46px;background:var(--led);color:#08262d;font-weight:600}#gerar .pe button:hover:not(:disabled){background:#c0f8f8}
+@media(max-width:640px){#gerar{left:8px;right:8px;top:8px;width:auto;max-height:calc(100% - 16px);z-index:3}}
+:root{--painel:#0d2a32;--painel2:#163c46;--linha:#2b5660;--tinta:#eef5f3;--suave:#a9c4c6;--led:#8deff0;--fundo:#17424c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{color-scheme:dark;background:var(--fundo);color:var(--tinta);font:15px/1.4 Figtree,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:8px;background:none;min-height:36px;padding:0 12px;touch-action:manipulation}
+button:hover:not(:disabled){background:var(--painel2)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--led);outline-offset:1px}
+claude-header,header{display:flex;flex-wrap:wrap;align-items:center;gap:2px;background:var(--painel);padding:6px 10px;height:auto;--claude-background:#0d2a32;--claude-color:#eef5f3}
+h1{font-size:17px;font-weight:700;margin:0 10px 0 6px}
+.vao{flex:1}
+#forte{background:var(--led);color:#08262d;font-weight:600}#forte:hover{background:#c0f8f8}
+#area{position:relative;overflow:hidden}
+canvas#cena{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline-offset:-3px}
+#cam{position:absolute;left:12px;bottom:12px;display:flex;gap:4px;background:var(--painel);border-radius:12px;padding:4px}
+#cam button{min-width:40px;min-height:44px;padding:0 8px}
+#cam [aria-pressed=true]{background:var(--painel2);color:var(--led)}
+#aviso{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--painel);border-radius:10px;padding:8px 14px;max-width:90%;text-align:center;pointer-events:none}
+#aviso:empty{display:none}
+#ficha{position:absolute;right:12px;top:12px;width:264px;max-height:calc(100% - 24px);overflow:auto;background:var(--painel);border-radius:14px;padding:14px}
+#ficha h2{font-size:18px;margin:0 0 4px}
+#ficha label,#ficha .t{display:flex;justify-content:space-between;margin-top:10px;color:var(--suave)}
+#ficha output{color:var(--tinta);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:28px;accent-color:var(--led);margin:0}
+.cores{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cores button{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;border:2px solid var(--linha);background:var(--c)!important}
+.cores [aria-pressed=true]{border-color:var(--led);box-shadow:0 0 0 2px var(--led)}
+.acoes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:14px}.acoes button{background:var(--painel2);min-height:40px}
+footer{background:var(--painel);padding:8px 12px 10px}
+#lista{display:flex;gap:8px;overflow-x:auto}
+#lista button{flex:0 0 116px;background:var(--painel2);border-radius:12px;padding:4px 6px 8px;touch-action:pan-x;user-select:none;-webkit-user-select:none}
+#lista button:hover,#lista [aria-pressed=true]{background:#245561}
+#lista img{display:block;width:100%;height:72px;object-fit:contain;pointer-events:none}
+#lista [hidden]{display:none}
+#topo{display:flex;gap:8px;align-items:center;margin-bottom:6px}#busca{flex:0 0 170px;background:var(--painel2);border:0;border-radius:8px;min-height:36px;padding:0 10px;font-size:16px}#busca::placeholder{color:var(--suave)}#expandir{flex:none;background:var(--painel2)}#nada{color:var(--suave);margin:0 0 8px}#nada[hidden]{display:none}
+#grupos{flex:1;display:flex;gap:4px;overflow-x:auto}.grande #lista{flex-wrap:wrap;overflow:hidden auto;height:min(46vh,440px);align-content:flex-start}.grande #lista button{min-height:120px}
+#grupos button{flex:none;min-height:32px;color:var(--suave)}#grupos [aria-pressed=true]{background:var(--painel2);color:var(--led)}
+.med{color:var(--suave);font-size:13px;font-variant-numeric:tabular-nums}
+#pe{color:var(--suave);font-size:13px;margin-top:6px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px}
+select{background:var(--painel2);border:0;border-radius:8px;min-height:36px;padding:0 8px;font-size:16px}
+@media(max-width:640px){#topo{flex-wrap:wrap}#busca{flex:1}#grupos{order:3;flex:0 0 100%}#cam{left:8px;right:8px;gap:0;justify-content:space-between;flex-wrap:wrap}#cam button{min-width:36px;padding:0 6px;font-size:14px}#ficha{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-height:46%}#dica{display:none}h1{width:100%}#lista button{flex-basis:92px}#lista img{height:54px}button{padding:0 9px}}
+@media(min-width:641px){#sala{display:none}}@media(max-width:640px){body:not(.sel):not(.sala) #ficha{display:none}#ficha{bottom:68px}}
+#prontos{background:var(--painel2)}
+#galeria{width:min(1080px,calc(100vw - 24px));max-height:calc(100dvh - 32px);border:0;border-radius:16px;padding:0 18px 18px;background:var(--painel);color:var(--tinta);overflow:auto}#galeria::backdrop{background:#06171ccc}
+#gtopo{position:sticky;top:0;background:var(--painel);display:flex;align-items:center;justify-content:space-between;padding:14px 0 6px;z-index:1}#galeria h2{font-size:20px;margin:0}#galeria p{margin:0;color:var(--suave)}#galeria h3{font-size:15px;margin:18px 0 8px}#fechar{background:var(--painel2)}
+.fileira{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.fileira button{background:var(--fundo);border-radius:12px;padding:0 0 10px;overflow:hidden}.fileira button:hover{background:#245561}.fileira img{display:block;width:100%;height:auto}.fileira span{display:block;padding:0 8px;line-height:1.3}
+@media(max-width:760px){.fileira{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#nomes{position:absolute;inset:0;overflow:hidden;pointer-events:none}#nomes button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-height:26px;padding:0 9px;border-radius:13px;background:#0d2a32d9;font-size:13px;white-space:nowrap}#nomes button:hover{background:#245561}
+#casa{background:var(--led);color:#08262d}#casa:hover{background:#c0f8f8!important}.volta{background:var(--painel2);width:100%;min-height:40px;margin-bottom:12px}
+#ficha h3{font-size:16px;margin:16px 0 2px}.andares{max-height:190px;overflow:auto}.salas [aria-pressed=true]{background:#245561;box-shadow:inset 3px 0 var(--led)}.largo{grid-column:1/-1}#ficha select{width:100%;margin-top:6px;min-height:40px}#ficha button:disabled{opacity:.4}
+.salas{display:grid;gap:4px;margin-top:6px}.salas button{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--painel2);min-height:38px;text-align:left}.salas button:hover{background:#245561}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script></head>
+<body>
+<claude-header>
+<h1>Editor de interiores</h1>
+<button id="desfazer" title="Ctrl+Z">Desfazer</button><button id="refazer" title="Ctrl+Shift+Z">Refazer</button>
+<span class="vao"></span>
+<button id="abregerar" aria-expanded="false" aria-controls="gerar">Gerar</button><button id="prontos" aria-haspopup="dialog">Prédios, casas e cômodos</button><button id="novo">Esvaziar</button><button id="abrir">Abrir</button><button id="salvar">Salvar</button><button id="forte">Exportar GLB</button>
+<input id="arquivo" type="file" accept=".json,application/json" hidden>
+</claude-header>
+<main id="area">
+<canvas id="cena" tabindex="0" aria-label="Cômodo em visão isométrica"></canvas>
+<div id="cam"><button id="desce" hidden title="Andar de baixo" aria-label="Andar de baixo">▼</button><button id="sobe" hidden title="Andar de cima" aria-label="Andar de cima">▲</button><button id="sozinho" hidden aria-pressed="false" title="Mostra só este andar, sem os de baixo">Só o andar</button><button id="gira1" aria-label="Girar a câmera para a esquerda" title="Q">⟲</button><button id="gira2" aria-label="Girar a câmera para a direita" title="E">⟳</button><button id="menos" aria-label="Afastar">−</button><button id="mais" aria-label="Aproximar">+</button><button id="grade" aria-pressed="true">Grade</button><button id="sobrepor" aria-pressed="false" title="Deixa um objeto atravessar o outro">Sobrepor</button><button id="rotulos" aria-pressed="true" hidden>Nomes</button><button id="casa" hidden>Casa toda</button><button id="sala" aria-pressed="false">Cômodo</button></div>
+<form id="gerar" aria-label="Gerar interiores" hidden></form>
+<div id="nomes"></div>
+<section id="ficha" aria-label="Ajustes"></section>
+<div id="aviso" role="status">Carregando o editor…</div>
+</main>
+<dialog id="galeria" aria-labelledby="gt"><div id="gtopo"><h2 id="gt">Prédios, casas e cômodos prontos</h2><button id="fechar">Fechar</button></div><p>Escolher um substitui o que está aberto. Desfazer traz o seu de volta.</p><div id="salas"></div></dialog>
+<footer><div id="topo"><input id="busca" type="search" placeholder="Buscar móvel" aria-label="Buscar móvel no catálogo"><div id="grupos" aria-label="Ambientes do catálogo"></div><button id="expandir" aria-pressed="false">Expandir</button></div><p id="nada" hidden>Nenhum móvel com esse nome.</p><div id="lista"></div><div id="pe"><span id="dica">Arraste para mover. R gira, Ctrl+D duplica, Delete apaga e Alt solta da grade.</span><span id="conta"></span></div></footer>
+<script type="module" src="./editor.js"></script>
+</body></html>

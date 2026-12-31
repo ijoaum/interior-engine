@@ -1,0 +1,66 @@
+# Editor de interiores
+
+Editor isométrico no navegador, no estilo The Sims, para montar interiores com objetos modulares e exportar em GLB. Traz um gerador procedural que desenha a planta e mobilia cômodos, casas e prédios.
+
+## Rodar
+
+O editor é HTML e JavaScript puro, sem etapa de build. Ele precisa ser servido por HTTP, porque abrir o `index.html` direto do disco não funciona.
+
+```sh
+npm start        # ou: python3 -m http.server 8123 -d site
+```
+
+Depois, abra http://127.0.0.1:8123.
+
+## Pastas
+
+| Pasta | O que tem |
+|---|---|
+| `site/` | O editor completo, que pode ser hospedado em qualquer servidor estático |
+| `ferramentas/` | Plantas das casas e dos prédios prontos, e os scripts que geram `casas.js`, `blocos.js` e as miniaturas |
+| `testes/` | Testes automáticos no navegador, com Playwright |
+| `atlas/original/` | Arquivos 3D da versão 86 do Atlas |
+| `atlas/extracao/` | Scripts em Python que separam o Atlas em móveis |
+| `saida/` | Fotos e arquivos GLB criados pelos testes (fora do Git) |
+
+## Arquivos principais de `site/`
+
+| Arquivo | Função |
+|---|---|
+| `editor.js` | Cena, câmera, arraste, colisão, histórico, painéis e exportação |
+| `procedural.js` | Desenha as plantas a partir dos parâmetros e do código |
+| `gerador.js` | Mobilia cada cômodo, sem bloquear portas nem caminhos |
+| `moveis.js` | Os móveis, desenhados por código |
+| `modulos.js` | Catálogo, paredes e pisos |
+| `estilo.js` | Materiais e cores |
+| `predios.js`, `blocos.js` | Prédios prontos, andares e apartamentos |
+| `casas.js`, `comodos.js`, `prontos.js` | Casas e cômodos prontos |
+| `atlas.js`, `atlas.json`, `atlas-malhas.json` | Móveis do Atlas |
+
+As medidas são em centímetros. O mesmo código, com os mesmos parâmetros, gera sempre o mesmo interior.
+
+## Testes
+
+Rode a partir da raiz, com o editor servido na porta 8123 em outro terminal.
+
+```sh
+npm install
+npx playwright install chromium
+npm run teste:sorteios   # gera combinações aleatórias e procura defeitos
+npm run teste:telas      # testa a interface e valida os GLB
+```
+
+## Refazer os dados
+
+```sh
+npm run gerar:casas      # reescreve site/casas.js
+npm run gerar:predios    # reescreve site/blocos.js
+
+# Atlas: reescreve site/atlas.json e site/atlas-malhas.json
+pip install numpy scipy shapely pillow meshoptimizer
+cd atlas/extracao && python3 comp.py && python3 empacotar.py
+```
+
+## Licenças de terceiros
+
+`site/vendor/` contém o three.js r170, sob licença MIT (veja `site/vendor/LICENSE`).
