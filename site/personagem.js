@@ -58,7 +58,7 @@ export class Personagem {
     }
     const k = Math.min(1, dt * (v > .15 ? 18 : 10)), a = this.a; for (const i in alvo) a[i] += (alvo[i] - a[i]) * k;
     this.quadril.position.y = QUADRIL + a.y; this.tronco.rotation.x = g(a.t); this.cabeca.rotation.x = g(a.k); const [E, D] = this.br, [e, d] = this.pe; E.o.rotation.set(g(a.bE), 0, g(-a.oE)); D.o.rotation.set(g(a.bD), 0, g(a.oD)); E.c.rotation.x = g(a.cE); D.c.rotation.x = g(a.cD); e.o.rotation.x = g(a.pE); d.o.rotation.x = g(a.pD); e.j.rotation.x = g(a.jE); d.j.rotation.x = g(a.jD);
-    const anda = ['parado', 'nada'].includes(this.pose); for (const f of this.sombras) f.visible = anda;
+    const anda = ['parado', 'nada'].includes(this.pose); this.fantasma.polygonOffsetUnits = anda ? -15000 : -23000;      // sentado ou deitado, o próprio móvel não conta como coisa na frente
   }
 }
 export const ALTURA_QUADRIL = QUADRIL;
