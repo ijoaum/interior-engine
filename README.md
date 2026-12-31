@@ -47,11 +47,31 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `casas.js`, `comodos.js`, `prontos.js` | Casas e cômodos prontos |
 | `modelos.js` | Carrega os `.glb` de `site/modelos/` |
 | `quarteirao.js` | Quarteirão: ruas, torres com fachada, árvores e carros. Cada prédio abre por dentro, andar por andar |
+| `jogo.js` | Modo de jogo do quarteirão: mapa do chão, câmera, portas, elevador, escada, teclado e mouse |
+| `personagem.js` | O personagem: corpo, roupas e poses |
+| `acoes.js` | O que cada móvel faz no clique, com os efeitos e os sons |
+| `andares/` | Os 103 andares do quarteirão, já mobiliados. Se o catálogo mudar e eles não forem refeitos, o editor volta a gerar cada andar na hora |
 | `plantas-torre.js` | Plantas que seguem o contorno de cada torre do quarteirão, mobiliadas pelo gerador |
 | `quarteirao-dados.js` | Contornos, alturas, cores e paisagismo do quarteirão. Para outro quarteirão, troque só este arquivo |
 | `atlas.js`, `atlas.json`, `atlas-malhas.json` | Móveis do Atlas |
 
 As medidas são em centímetros. O mesmo código, com os mesmos parâmetros, gera sempre o mesmo interior.
+
+## Jogar
+
+Abra **Quarteirão** e depois **Jogar**.
+
+| Tecla | O que faz |
+| --- | --- |
+| W A S D ou setas | Anda (com Shift, corre) |
+| Clique | Usa o móvel ou objeto, ou anda até o ponto |
+| Espaço | Usa o que está mais perto, ou levanta |
+| Q e E | Gira a câmera |
+| Roda do mouse | Aproxima e afasta |
+| N, L e M | Noite, luz do cômodo e som |
+| Esc | Fecha o painel, para a ação ou sai do jogo |
+
+Para um móvel novo reagir ao clique, ele só precisa de um `papel` no catálogo. A lista de papéis e ações fica no começo de `site/acoes.js`.
 
 ## Testes
 
@@ -69,6 +89,7 @@ npm run teste:telas      # testa a interface e valida os GLB
 ```sh
 npm run gerar:casas      # reescreve site/casas.js
 npm run gerar:predios    # reescreve site/blocos.js
+npm run gerar:andares    # reescreve site/andares/, com o editor servido na porta 8123
 
 # Atlas: reescreve site/atlas.json e site/atlas-malhas.json
 pip install numpy scipy shapely pillow meshoptimizer
