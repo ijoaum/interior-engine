@@ -137,16 +137,16 @@ function semaforo(K, s) {
 
 export function cria(F) {
   const { S, Q, PISO } = F, ids = ['', ...Q.predios.map(b => b.id), ...Q.baixos.filter(b => b.id).map(b => b.id)], tudo = new T.Group(), miudos = new T.Group(); tudo.name = 'cenario'; tudo.add(miudos); F.grupo.add(tudo);
-  const u = { uCenLim: { value: new Float32Array(16).fill(1e4) }, uCenLimS: { value: new Float32Array(16).fill(1e4) }, uCenFrente: { value: new T.Vector4(0, 0, 0, 1) }, uCenAlto: { value: 1e4 }, uCenAltura: { value: 760 }, uCenT: F.u.uTempo, uCenNoite: F.u.uNoite }, geos = new Map();
+  const u = { uCenLim: { value: new Float32Array(16).fill(1e4) }, uCenLimS: { value: new Float32Array(16).fill(1e4) }, uCenFrente: { value: new T.Vector4(0, 0, 0, 1) }, uCenAlto: { value: 1e4 }, uCenAltura: { value: 760 }, uCenMin: { value: 1 }, uCenT: F.u.uTempo, uCenNoite: F.u.uNoite }, geos = new Map();
 
   /* ---------- Materiais ---------- */
-  const VERT = 'attribute vec4 aInst;\nuniform float uCenAltura;\nvarying vec3 vCen;\nvarying vec2 vCenS;\n', MUNDO = 'vec4 cenM = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncenM = instanceMatrix * cenM;\n#endif\n';
+  const VERT = 'attribute vec4 aInst;\nuniform float uCenAltura, uCenMin;\nvarying vec3 vCen;\nvarying vec2 vCenS;\n', MUNDO = 'vec4 cenM = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\ncenM = instanceMatrix * cenM;\n#endif\n';
   function patch(sh) {
     F.injeta(sh); Object.assign(sh.uniforms, u);
     sh.vertexShader = 'attribute vec4 aSup;\nattribute vec3 aCor;\nvarying vec4 vSup;\nvarying float vCenF;\nuniform float uCenLim[16];\n' + VERT + sh.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb *= mix(vec3(1.0), aCor, aSup.w); vSup = aSup; vCenF = aInst.z;')
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + MUNDO + `vCen = (modelMatrix * cenM).xyz;
         // tamanho da peça na tela, em pixels; vale para câmera ortográfica (w = 1) e de perspectiva
-        float cenP = projectionMatrix[1][1] * uCenAltura * .5 / max(gl_Position.w, .01) * aInst.w; vCenS = vec2(smoothstep(2.4, 3.9, cenP), aInst.x < .5 ? 1.0 : 0.0);
+        float cenP = projectionMatrix[1][1] * uCenAltura * .5 / max(gl_Position.w, .01) * aInst.w; vCenS = vec2(smoothstep(2.4, 3.9, cenP * uCenMin), aInst.x < .5 ? 1.0 : 0.0);
         if (aInst.y > uCenLim[int(aInst.x + .5)] || vCenS.x <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
     sh.fragmentShader = 'uniform vec4 uCenFrente;\nuniform float uCenAlto, uCenT, uCenNoite;\nvarying vec3 vCen;\nvarying vec2 vCenS;\nvarying vec4 vSup;\nvarying float vCenF;\n' + sh.fragmentShader
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
@@ -243,11 +243,11 @@ export function cria(F) {
 
   /* ---------- Malhas ---------- */
   function monta() {
-    for (const g of [tudo, miudos]) for (const m of [...g.children]) if (m.isMesh) { g.remove(m); m.geometry.dispose(); m.dispose?.(); } const juntos = new Map();
+    enxutas.length = 0; for (const g of [tudo, miudos]) for (const m of [...g.children]) if (m.isMesh) { g.remove(m); m.geometry.dispose(); m.dispose?.(); } const juntos = new Map();
     for (const [nome, l] of copias) {
       const G = peca(nome), D = PECAS[nome], pai = D.tam < .5 ? miudos : tudo, sombra = D.tam > 50 || !!D.sombra;
       for (const k of ['o', 'v', 'd']) { if (!G[k]) continue; if (k !== 'o' || l.length <= 3) { const c = `${k}${pai === miudos ? 'm' : ''}${k === 'o' && sombra ? 's' : ''}`; if (!juntos.has(c)) juntos.set(c, { k, pai, sombra: k === 'o' && sombra, l: [] }); for (const x of l) juntos.get(c).l.push([G[k], x]); continue; }
-        const g = new T.BufferGeometry(); g.setIndex(G.o.index); for (const a in G.o.attributes) g.setAttribute(a, G.o.attributes[a]); const A = new Float32Array(l.length * 4), C = new Float32Array(l.length * 3), m = new T.InstancedMesh(g, M.o, l.length); l.forEach((x, i) => { m.setMatrixAt(i, x.m); A.set(x.i, i * 4); x.cor.toArray(C, i * 3); }); g.setAttribute('aInst', new T.InstancedBufferAttribute(A, 4)); g.setAttribute('aCor', new T.InstancedBufferAttribute(C, 3)); poeMalha(m, 'cenario_' + nome, sombra, pai); }
+        const g = new T.BufferGeometry(); g.setIndex(G.o.index); for (const a in G.o.attributes) g.setAttribute(a, G.o.attributes[a]); const A = new Float32Array(l.length * 4), C = new Float32Array(l.length * 3), m = new T.InstancedMesh(g, M.o, l.length); l.forEach((x, i) => { m.setMatrixAt(i, x.m); A.set(x.i, i * 4); x.cor.toArray(C, i * 3); }); g.setAttribute('aInst', new T.InstancedBufferAttribute(A, 4)); g.setAttribute('aCor', new T.InstancedBufferAttribute(C, 3)); poeMalha(m, 'cenario_' + nome, sombra, pai); enxuga(m, l, D.tam, ['jardineira', 'arcond', 'toldo'].includes(nome)); }
     }
     for (const [c, { k, pai, sombra, l }] of juntos) {
       const nv = l.reduce((s, [g]) => s + g.attributes.position.count, 0), ni = l.reduce((s, [g]) => s + g.index.count, 0), at = { position: 3, normal: 3, color: 3, aSup: 4, aInst: 4, aCor: 3, ...(k === 'd' && { uv: 2 }) }, B = {}, I = new Uint32Array(ni), p = new T.Vector3(), N = new T.Matrix3(); for (const a in at) B[a] = new Float32Array(nv * at[a]); let v = 0, j = 0;
@@ -255,6 +255,22 @@ export function cria(F) {
       const g = new T.BufferGeometry(); for (const a in at) g.setAttribute(a, new T.BufferAttribute(B[a], at[a])); g.setIndex(new T.BufferAttribute(I, 1)); poeMalha(new T.Mesh(g, M[k]), 'cenario_juntos_' + c, sombra, pai);
     }
   }
+  /* As cópias fora do quadro ou pequenas demais vão para o fim da lista e não são desenhadas; na sombra entram todas.
+     A conta usa o mesmo tamanho em pixels que o shader usa para sumir com a peça. */
+  const enxutas = [], tronco = new T.Frustum(), PV = new T.Matrix4();
+  function enxuga(m, l, tam, parede) {      // parede: presa em fachada; vista de costas, o prédio a esconde
+    m.geometry.computeBoundingSphere(); const s = m.geometry.boundingSphere, e = { m, l, tam, vis: new Uint8Array(l.length).fill(1), bolas: l.map(x => s.clone().applyMatrix4(x.m)), A: m.geometry.attributes.aInst, C: m.geometry.attributes.aCor, frente: parede && l.map(x => new T.Vector3(0, 0, 1).transformDirection(x.m)) }; m.computeBoundingSphere(); enxutas.push(e);
+    let n = 0; if (m.castShadow) { m.onBeforeShadow = () => { n = m.count; m.count = l.length; }; m.onAfterShadow = () => { m.count = n; }; }
+  }
+  function escolhe(cam) {
+    PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); tronco.setFromProjectionMatrix(PV); const k = cam.projectionMatrix.elements[5] * u.uCenAltura.value * .5 * u.uCenMin.value, e = PV.elements, C = cam.matrixWorld.elements, orto = e[15] === 1 && !cam.isPerspectiveCamera;
+    for (const x of enxutas) {
+      if (!x.m.parent.visible) continue; let n = 0, mudou = false; for (let i = 0; i < x.l.length; i++) { const b = x.bolas[i], c = b.center, w = Math.max(.01, e[3] * c.x + e[7] * c.y + e[11] * c.z + e[15] - (orto ? 0 : b.radius)); let v = k / w * x.tam > 2.4 && tronco.intersectsSphere(b) ? 1 : 0;
+        if (v && x.frente) { const f = x.frente[i], X = orto ? C[8] : C[12] - c.x, Y = orto ? C[9] : C[13] - c.y, Z = orto ? C[10] : C[14] - c.z; if (f.x * X + f.y * Y + f.z * Z < -.3 * Math.hypot(X, Y, Z)) v = 0; } n += v; if (v !== x.vis[i]) { x.vis[i] = v; mudou = true; } }
+      x.m.count = n; if (!mudou) continue; let a = 0, z = n; for (let i = 0; i < x.l.length; i++) { const j = x.vis[i] ? a++ : z++, q = x.l[i]; x.m.setMatrixAt(j, q.m); x.A.set(q.i, j * 4); q.cor.toArray(x.C.array, j * 3); } x.m.instanceMatrix.needsUpdate = x.A.needsUpdate = x.C.needsUpdate = true;
+    }
+  }
+  const antes = S.cena.onBeforeRender; S.cena.onBeforeRender = function (r, c, cam, alvo) { antes.call(this, r, c, cam, alvo); if (F.nivel && cam === S.cam) escolhe(cam); else for (const x of enxutas) x.m.count = x.l.length; };
   function poeMalha(m, nome, sombra, pai) { m.name = nome; m.castShadow = sombra; m.receiveShadow = true; if (sombra) m.customDepthMaterial = mSombra; m.matrixAutoUpdate = false; m.raycast = () => { }; pai.add(m); }
   // Os obstáculos só existem quando o cenário aparece. S.solidos é refeito a cada sorteio, mas não quando mudam os andares.
   function obstaculos(n) { if (!S.solidos) return; const l = S.solidos.filter(s => s.que !== 'cenario'); S.solidos.length = 0; S.solidos.push(...l, ...(n ? meus : [])); }
@@ -264,7 +280,7 @@ export function cria(F) {
       const c = S.e.codigo, k = c + Q.predios.map(b => S.predios.get(b.id)?.userData.topo).join(); if (k === chave && S.solidos === solidosDe) return; chave = k; solidosDe = S.solidos;
       copias = new Map(); novos = []; ocupado = S.solidos.filter(s => s.que !== 'cenario'); rua(c); for (const B of Q.predios) torre(B, c); Q.baixos.forEach((b, i) => casa(b, i, c)); meus = novos; obstaculos(F.nivel); monta(); F.sombra();
     },
-    nivel(n) { miudos.visible = n > 1; tudo.visible = n > 0; obstaculos(n); },
+    nivel(n) { u.uCenMin.value = [.36, .6, 1][n < 2 ? 0 : F.q?.vegetacao ?? 2]; miudos.visible = n > 1; tudo.visible = n > 0; obstaculos(n); },
     passo() {
       const D = S.dentro, L = u.uCenLim.value, LS = u.uCenLimS.value; let mudou = false; u.uCenAltura.value = S.canvas.clientHeight || 760;
       for (let i = 1; i < ids.length; i++) { const g = S.predios.get(ids[i]), eu = D?.id === ids[i], v = !g || !g.visible ? -99 : eu ? D.h - .3 : g.children[0]?.userData.inteiro ? 1 : 1e4, s = v === 1 ? 1e4 : v; L[i] = v; if (LS[i] !== s) { LS[i] = s; mudou = true; } }

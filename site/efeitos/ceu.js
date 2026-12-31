@@ -48,6 +48,7 @@ const VERTICE_PARS = `#ifdef USE_FOG
 	uniform vec4 ceuNevoa;
 	uniform vec4 ceuNuvem;
 	uniform vec4 ceuPerto;
+	uniform ivec2 ceuTomadas;
 	uniform vec3 ceuLuz;
 	uniform vec3 ceuNevoaCor;
 	uniform vec3 ceuNevoaSol;
@@ -79,20 +80,23 @@ const VERTICE_PARS = `#ifdef USE_FOG
 #if defined( USE_FOG ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
 	// Procura quem faz a sombra e abre a penumbra com a distância: contato nítido, ponta macia. abre: texels por unidade de profundidade
 	float ceuPCF( sampler2D mapa, vec2 tam, vec3 q, float abre, float maxR, float inclina ) {
-		float g = 6.2832 * fract( 52.9829 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), soma = 0., n = 0., R = maxR * .7;
-		for ( int i = 0; i < 6; i ++ ) {
-			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / 6. ) * R, z = unpackRGBAToDepth( textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ) );
+		int A = ceuTomadas.x, B = ceuTomadas.y; float g = 6.2832 * fract( 52.9829 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), soma = 0., n = 0., R = maxR * .7;
+		for ( int i = 0; i < A; i ++ ) {
+			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / float( A ) ) * R, z = unpackRGBAToDepth( textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ) );
 			if ( z < q.z - d * inclina ) { soma += z; n += 1.; }
 		}
 		if ( n < .5 ) return 1.;
-		float r = clamp( ( q.z - soma / n ) * abre, 1.1, maxR ), l = 0.;
-		for ( int i = 0; i < 14; i ++ ) {
-			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / 14. ) * r; l += step( q.z - d * inclina, unpackRGBAToDepth( textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ) ) );
+		float r = clamp( ( q.z - soma / n ) * abre, 1.1, maxR ), l = 0.; if ( n > float( A ) - .5 && r <= R ) return 0.;      // miolo da sombra: não precisa das outras tomadas
+		for ( int i = 0; i < B; i ++ ) {
+			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / float( B ) ) * r; l += step( q.z - d * inclina, unpackRGBAToDepth( textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ) ) );
 		}
-		return l / 14.;
+		return l / float( B );
 	}
 	// ceuPerto: liga o mapa próximo, abertura no próximo, abertura no distante, faixa de transição
 	float ceuSombra( float nl ) {
+		#ifdef STANDARD
+		if ( nl <= 0. ) return 0.;      // de costas para o astro a luz direta já é zero
+		#endif
 		float tg = min( 5., sqrt( max( 0., 1. - nl * nl ) ) / max( nl, .05 ) ) * .022;      // desnível por texel, na mesma escala de abre
 		vec3 a = vDirectionalShadowCoord[ 1 ].xyz / vDirectionalShadowCoord[ 1 ].w, b = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
 		vec2 e = min( a.xy, 1. - a.xy ); float k = a.z > 0. && a.z < 1. ? ceuPerto.x * smoothstep( 0., ceuPerto.w, min( e.x, e.y ) ) : 0., s = 1., t = 1.;
@@ -193,7 +197,7 @@ export function cria(F) {
   const { S, u } = F, v = () => ({ value: new T.Vector3() }), v4 = (...a) => ({ value: new T.Vector4(...a) }), k = () => ({ value: new T.Color() });
   remenda();
   Object.assign(u, {
-    uNuvemMapa: { value: mapaRuido() }, ceuNevoa: v4(.001, .05, .5, 420), ceuNuvem: v4(0, 0, .45, .5), ceuPerto: v4(0, 0, 0, .12), ceuLuz: v(), ceuNevoaCor: k(), ceuNevoaSol: k(),
+    uNuvemMapa: { value: mapaRuido() }, ceuNevoa: v4(.001, .05, .5, 420), ceuNuvem: v4(0, 0, .45, .5), ceuPerto: v4(0, 0, 0, .12), ceuTomadas: { value: new T.Vector2(6, 14) }, ceuLuz: v(), ceuNevoaCor: k(), ceuNevoaSol: k(),
     ceuAstro: v(), ceuLua: v(), ceuZen: k(), ceuHor: k(), ceuBrilho: k(), ceuChao: k(), ceuCinza: { value: 0 }, ceuNuvemLuz: k(), ceuNuvemSombra: k(), ceuRumo: { value: new T.Vector2() }, ceuAspecto: { value: 1.7 }
   });
   const { sol, ceu, cena, render } = S, som = sol.shadow, fog = new T.Fog('#d8dfe6', 1, 1000);
@@ -214,7 +218,7 @@ void main() { vN = uv; vD = vec3( ( uv.x + projectionMatrix[2][0] ) / projection
   const refazEnv = () => { const n = pm.fromScene(cenaEnv, .02, .1, 50); cena.environment = n.texture; env?.dispose(); env = n; };
 
   const dir = new T.Vector3(), astro = new T.Vector3(), dado = new T.Vector3(0, -1, 0), foco = new T.Vector3(), ultimo = new T.Vector3(1e9, 0, 0), centro = new T.Vector3(1e9, 0, 0), x = new T.Vector3(), y = new T.Vector3(), t = new T.Vector3(), CIMA = new T.Vector3(0, 1, 0), P = k().value, NUV = k().value, cinza = new T.Color();
-  let R0 = 0, R1 = 0, tSol = 0, tPerto = 0, pa = [], ligado = false;
+  let R0 = 0, R1 = 0, tSol = 0, tPerto = 0, pa = [], ligado = false, q = 2, deve = false;
   function paleta(alt) { let i = 0; while (i < PALETA.length - 2 && PALETA[i + 1].g < alt) i++; const a = PALETA[i], b = PALETA[i + 1], q = lim((alt - a.g) / (b.g - a.g)); pa = a.c.map((c, j) => (pa[j] || new T.Color()).copy(c).lerp(b.c[j], q)); return a.n.map((n, j) => n + (b.n[j] - n) * q); }
   // Encaixa o centro do mapa em um texel inteiro, visto da luz, para a borda da sombra não tremer
   function encaixa(c, passo) { x.crossVectors(CIMA, dado).normalize(); y.crossVectors(dado, x); const a = c.dot(x), b = c.dot(y); return c.addScaledVector(x, Math.round(a / passo) * passo - a).addScaledVector(y, Math.round(b / passo) * passo - b); }
@@ -250,25 +254,27 @@ void main() { vN = uv; vD = vec3( ( uv.x + projectionMatrix[2][0] ) / projection
     const lx = e[0] * dir.x + e[1] * dir.y + e[2] * dir.z, ly = e[4] * dir.x + e[5] * dir.y + e[6] * dir.z, ll = hypot(lx, ly) || 1; u.ceuRumo.value.set(lx / ll, ly / ll); u.ceuAspecto.value = S.canvas.clientWidth / (S.canvas.clientHeight || 1); u.ceuLuz.value.copy(dir);
 
     // Sombras. Mapa distante: quadra inteira ou o prédio aberto. Só refaz quando o astro anda ou o foco muda.
-    som.autoUpdate = true; const R = D ? D.raio + (J ? D.k ? 5 : 22 : 3) : 128; t.set(D ? D.centro[0] : 0, D ? D.h : 0, D ? -D.centro[1] : 0);
+    som.autoUpdate = sp.autoUpdate = true; const R = D ? D.raio + (J ? D.k ? 5 : 22 : 3) : 128; t.set(D ? D.centro[0] : 0, D ? D.h : 0, D ? -D.centro[1] : 0);
     const andou = dado.distanceToSquared(dir) > 2e-6 && agora - tSol > 200 || R !== R0 || t.distanceToSquared(centro) > .01;
     if (andou) { dado.copy(dir); tSol = agora; R0 = R; centro.copy(t); som.normalBias = D ? .03 : .1; }
     poe(sol, centro, R0, 240);
     // Mapa próximo: em volta do personagem ou do centro da vista
-    if (F.nivel > 1) {
+    if (perto.castShadow) {
       const meio = orto ? max(cam.right - cam.left, cam.top - cam.bottom) / 2 / (cam.zoom || 1) : 0, r = J ? 24 : lim(Math.ceil(meio / 8) * 8, 16, 64), usa = J || D || meio < 85;
       if (J) foco.copy(J.pos); else { foco.copy(cam.position).addScaledVector(t.set(-e[8], -e[9], -e[10]), n.w); } if (J && !orto) foco.addScaledVector(t.set(-e[8], 0, -e[10]).normalize(), 12);
-      const mexeu = foco.distanceToSquared(ultimo) > (J ? 4e-4 : r * r * .004) && agora - tPerto > (J ? 45 : 120) || r !== R1;
-      if (usa && (andou || mexeu)) { tPerto = agora; ultimo.copy(foco); R1 = r; poe(perto, encaixa(t.copy(foco), 2 * r / 2048), r, 240); sp.normalBias = .02 + r * .0009; if (!andou && !render.shadowMap.needsUpdate) { som.autoUpdate = false; som.needsUpdate = false; } andou || F.sombra(); }
+      const mexeu = foco.distanceToSquared(ultimo) > (J ? 4e-4 : r * r * .004) && agora - tPerto > (J ? q > 1 ? 45 : 90 : 120) || r !== R1;
+      // Quando o astro anda, o distante sai num quadro e o próximo no seguinte, para não pesar tudo de uma vez
+      if (usa && andou && r === R1 && !render.shadowMap.needsUpdate) { deve = true; sp.autoUpdate = sp.needsUpdate = false; }
+      else if (usa && (andou || mexeu || deve)) { deve = false; tPerto = agora; ultimo.copy(foco); R1 = r; poe(perto, encaixa(t.copy(foco), 2 * r / sp.mapSize.x), r, 240); sp.normalBias = (.02 + r * .0009) * (q > 1 ? 1 : 1.6); if (!andou && !render.shadowMap.needsUpdate) { som.autoUpdate = false; som.needsUpdate = false; } andou || F.sombra(); }
       // Abertura: profundidade do mapa (459 m) x tamanho aparente do sol / texel
-      u.ceuPerto.value.set(usa ? 1 : 0, 459 * .022 / (2 * R1 / 2048), 459 * .022 / (2 * R0 / som.mapSize.x), .1);
+      u.ceuPerto.value.set(usa ? 1 : 0, 459 * .022 / (2 * R1 / sp.mapSize.x), 459 * .022 / (2 * R0 / som.mapSize.x), .1);
     }
     if (andou) F.sombra();
   }
   return {
     passo, refez() { R0 = 0; },
     nivel(n) {
-      const tam = n === 1 ? 2048 : 4096; if (som.mapSize.x !== tam) { som.mapSize.set(tam, tam); som.map?.dispose(); som.map = null; } perto.visible = perto.castShadow = n > 1; R0 = R1 = 0; envEm = -9; som.autoUpdate = true; Object.assign(som.camera, { near: 1, far: 460 }); som.camera.updateProjectionMatrix();
+      q = n < 2 ? 0 : F.q?.sombra ?? 2; const mapa = (s, tam) => { if (s.mapSize.x !== tam) { s.mapSize.set(tam, tam); s.map?.dispose(); s.map = null; } }; mapa(som, n && q < 2 ? 2048 : 4096); mapa(sp, q > 1 ? 2048 : 1024); u.ceuTomadas.value.set(...q > 1 ? [6, 14] : [5, 10]); perto.visible = perto.castShadow = q > 0; if (!q) { sp.map?.dispose(); sp.map = null; } deve = false; R0 = R1 = 0; envEm = -9; som.autoUpdate = true; Object.assign(som.camera, { near: 1, far: 460 }); som.camera.updateProjectionMatrix();
       if (!n) { ligado = false; cena.fog = null; cena.environment = null; env?.dispose(); env = null; cena.environmentIntensity = 1; som.camera.right = 0; }      // right 0 faz luz() refazer o enquadramento original
     }
   };

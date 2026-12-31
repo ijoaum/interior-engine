@@ -85,15 +85,15 @@ export function cria(F) {
     else { const p = nasce(M_FU, b.x, b.y, b.z); p.vx = v.x * .5 + ale(-.1, .1); p.vz = v.y * .5 + ale(-.1, .1); p.vy = ale(1.3, 1.75); p.vida = p.tempo = ale(4, 5.6); p.t0 = .45; p.t1 = ale(2, 2.9); p.r = p.g = .82; p.b = .84; p.a = .5; p.piso = b.y - .4; p.vg = ale(-.3, .3); }
   };
 
-  const conta = n => { const k = n === 2 ? 1 : 1 / 3; gPo.instanceCount = N_PO * k; gFo.instanceCount = N_FO * k; gVa.instanceCount = N_VA * k; limite = Math.floor(MAX * k); for (const p of P) p.tempo = 0; };
+  let q = 2; const conta = n => { q = n < 2 ? 0 : F.q?.vida ?? 2; const k = [1 / 3, .6, 1][q]; gPo.instanceCount = N_PO * k; gFo.instanceCount = N_FO * k; gVa.instanceCount = N_VA * k; limite = Math.floor(MAX * k); for (const p of P) p.tempo = 0; };
   const sino = (h, c, l) => Math.exp(-(((h - c) / l) ** 2));
   return {
     nivel(n) { grupo.visible = n > 0; conta(n || 1); },
     passo(dt) {
       const J = F.jogo(), alto = !!S.dentro && S.dentro.k > 0, dentro = !!(J && S.dentro && J.sala), noite = u.uNoite.value; fora.visible = !alto; lumes.visible = noite > .5; folhas.visible = !S.dentro || !!J;
       const luz = pLuz.value.setRGB(0, 0, 0); luz.r = S.sol.color.r * S.sol.intensity * .2 + S.ceu.color.r * S.ceu.intensity * .16; luz.g = S.sol.color.g * S.sol.intensity * .2 + S.ceu.color.g * S.ceu.intensity * .16; luz.b = S.sol.color.b * S.sol.intensity * .2 + S.ceu.color.b * S.ceu.intensity * .16; const m = Math.max(luz.r, luz.g, luz.b); if (m > 1.1) luz.multiplyScalar(1.1 / m);
-      po.visible = !!J; pOuro.value = Math.min(1, sino(F.hora, 17.4, 1.5) + sino(F.hora, 6.6, 1.2)); pLume.value = (dentro ? .5 : .3 * (1 - noite)) + .6 * pOuro.value * (1 - noite); pLume.value *= 1 - (dentro ? 0 : u.uChuva.value); if (J) pCentro.value.copy(J.pos);
-      if (!alto) for (const b of bocas) if ((b.falta -= dt) < 0) { b.falta = (b.que ? .5 : .36) * ale(.7, 1.3) * (F.nivel === 2 ? 1 : 2.4); solta(b); }
+      pOuro.value = Math.min(1, sino(F.hora, 17.4, 1.5) + sino(F.hora, 6.6, 1.2)); pLume.value = (dentro ? .5 : .3 * (1 - noite)) + .6 * pOuro.value * (1 - noite); pLume.value *= 1 - (dentro ? 0 : u.uChuva.value); po.visible = !!J && pLume.value > .01; if (J) pCentro.value.copy(J.pos);
+      if (!alto) for (const b of bocas) if ((b.falta -= dt) < 0) { b.falta = (b.que ? .5 : .36) * ale(.7, 1.3) * [2.4, 1.5, 1][q]; solta(b); }
       let n = 0; const A = aPos.array, C = aCor.array, E = aExt.array, v = u.uVento.value;
       for (let i = 0; i < limite; i++) {
         const p = P[i]; if (p.tempo <= 0) continue; p.tempo -= dt; if (p.tempo <= 0) continue; const k = 1 - p.tempo / p.vida, r = Math.exp(-p.arrasto * dt); p.vx *= r; p.vz *= r; p.vy = p.vy * r - p.peso * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (!p.tipo) { p.x += v.x * .12 * k * dt; p.z += v.y * .12 * k * dt; } else if (p.y < p.piso) { p.y = p.piso; p.vy *= -.3; } p.giro += p.vg * dt;

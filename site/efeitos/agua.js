@@ -191,7 +191,7 @@ export function cria(F) {
 
   /* Chuva */
   const inst = (n, quads) => { const g = new T.InstancedBufferGeometry(), p = [], u = [], t = [], i = []; for (let q = 0; q < quads; q++) { const a = q * 4; for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push(0, 0, 0); u.push(x, y); t.push(q); } i.push(a, a + 1, a + 2, a, a + 2, a + 3); } g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('aTipo', new T.Float32BufferAttribute(t, 1)); g.setIndex(i); g.instanceCount = n; return g; };
-  const acasos = n => new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, R), 4), GOTAS = [0, 1300, 5200], COROAS = [0, 220, 900];
+  const acasos = n => new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, R), 4), GOTAS = [1300, 3000, 5200], COROAS = [220, 500, 900]; let q = 2;      // q: quantidades pela opção de vida
   const gC = inst(GOTAS[2], 1), gK = inst(COROAS[2], 2); gC.setAttribute('aR', acasos(GOTAS[2])); gK.setAttribute('aR', acasos(COROAS[2]));
   const riscos = malha('chuva', gC, faz('chuva', CHUVA_V, CHUVA_F, chuva, VEU), 8), coroas = malha('coroas', gK, faz('coroas', COROA_V, COROA_F, chuva, VEU), 7); riscos.visible = coroas.visible = false;
 
@@ -199,7 +199,7 @@ export function cria(F) {
   const camAlto = new T.OrthographicCamera((B[0] - B[2]) / 2, (B[2] - B[0]) / 2, (B[3] - B[1]) / 2, (B[1] - B[3]) / 2, 1, 260); camAlto.position.set((B[0] + B[2]) / 2, 200, -(B[1] + B[3]) / 2); camAlto.up.set(0, 0, -1); camAlto.lookAt(camAlto.position.x, 0, camAlto.position.z); camAlto.updateMatrixWorld();
   const matAlto = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: 'varying float vY;void main(){vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\np=modelMatrix*p;vY=p.y;gl_Position=projectionMatrix*viewMatrix*p;}', fragmentShader: 'varying float vY;void main(){gl_FragColor=vec4(vY,0.,0.,1.);}' }); let velho = true;
   function medeAlturas() {
-    velho = false; const r = S.render, c = S.cena, some = [F.grupo, S.jogo && F.jogo()?.p?.g, S.jogo && F.jogo()?.camada].filter(Boolean), antes = some.map(o => o.visible), torres = [...S.predios.values(), ...S.fixos], tv = torres.map(o => o.visible), fundo = c.background, fog = c.fog, sm = r.shadowMap.needsUpdate, alvo = r.getRenderTarget(), cc = r.getClearColor(new T.Color()), ca = r.getClearAlpha(), ce = r.localClippingEnabled;
+    velho = false; const r = S.render, c = S.cena, some = [...F.grupo.children.filter(o => o.name !== 'fundidos'), S.jogo && F.jogo()?.p?.g, S.jogo && F.jogo()?.camada].filter(Boolean), antes = some.map(o => o.visible), torres = [...S.predios.values(), ...S.fixos], tv = torres.map(o => o.visible), fundo = c.background, fog = c.fog, sm = r.shadowMap.needsUpdate, alvo = r.getRenderTarget(), cc = r.getClearColor(new T.Color()), ca = r.getClearAlpha(), ce = r.localClippingEnabled;
     some.forEach(o => { o.visible = false; }); torres.forEach(o => { o.visible = true; }); c.background = null; c.fog = null; c.overrideMaterial = matAlto; r.shadowMap.needsUpdate = false; r.localClippingEnabled = false; r.setRenderTarget(alvoAlto); r.setClearColor('#000', 1); r.clear();
     try { r.render(c, camAlto); } finally { r.setRenderTarget(alvo); r.setClearColor(cc, ca); r.localClippingEnabled = ce; r.shadowMap.needsUpdate = sm; c.overrideMaterial = null; c.background = fundo; c.fog = fog; some.forEach((o, i) => { o.visible = antes[i]; }); torres.forEach((o, i) => { o.visible = tv[i]; }); }
   }
@@ -209,7 +209,7 @@ export function cria(F) {
   const gotas = malha('gotas', gG, faz('gotas', GOTA_V, GOTA_F, { uPx }, VEU), 7); gotas.visible = false;
   const naPiscina = (x, z) => cx.some(q => x > q[0] && x < q[2] && z > q[1] && z < q[3]), ondula = (x, z, f) => { aneis[anel++ % 12].set(x, z, F.u.uTempo.value, f); };
   function respinga(x, y, z, f = 1) {
-    if (F.calmo || !F.nivel) return; const t = F.u.uTempo.value, n = Math.round(Math.min(60, 7 + 26 * f) * (F.nivel > 1 ? 1 : .5)); for (let i = 0; i < n; i++, prox = (prox + 1) % MAX) { const a = R() * 6.283, h = (.35 + R() * 1.1) * Math.sqrt(f), r = .1 + R() * .16; aP.setXYZW(prox, x + Math.cos(a) * r, y, z + Math.sin(a) * r, t + R() * .05); aVel.setXYZW(prox, Math.cos(a) * h, (1.3 + R() * 2.2) * Math.sqrt(f), Math.sin(a) * h, .009 + R() * .016); }
+    if (F.calmo || !F.nivel) return; const t = F.u.uTempo.value, n = Math.round(Math.min(60, 7 + 26 * f) * [.5, .75, 1][q]); for (let i = 0; i < n; i++, prox = (prox + 1) % MAX) { const a = R() * 6.283, h = (.35 + R() * 1.1) * Math.sqrt(f), r = .1 + R() * .16; aP.setXYZW(prox, x + Math.cos(a) * r, y, z + Math.sin(a) * r, t + R() * .05); aVel.setXYZW(prox, Math.cos(a) * h, (1.3 + R() * 2.2) * Math.sqrt(f), Math.sin(a) * h, .009 + R() * .016); }
     aP.needsUpdate = aVel.needsUpdate = true; ultimo = t; if (naPiscina(x, z)) ondula(x, z, Math.min(1.6, .5 + f * .6));
   }
 
@@ -217,7 +217,7 @@ export function cria(F) {
   const azuis = () => { for (const o of S.fixos[0]?.children || []) if (AZUIS.includes((o.userData.inteiro || o.material)?.name)) o.visible = !F.nivel; };
   return {
     refez() { azuis(); fazSarjeta(); velho = true; },
-    nivel(n) { azuis(); gC.instanceCount = GOTAS[n]; gK.instanceCount = COROAS[n]; velho = true; },
+    nivel(n) { q = n < 2 ? 0 : F.q?.vida ?? 2; azuis(); gC.instanceCount = n ? GOTAS[q] : 0; gK.instanceCount = n ? COROAS[q] : 0; velho = true; },
     evento(nome, d) { if (nome === 'respingo') respinga(d.x, d.y ?? .05, d.z, d.forca ?? 1); },
     passo(dt, t) {
       const u = F.u, J = F.jogo(), c = S.cam, h = F.hora, fora = !S.dentro, sobe = (a, b, v) => T.MathUtils.smoothstep(v, a, b); piscinas.visible = S.fixos[0]?.visible !== false; uCeuVivo.value = F.modulos.ceu?.passo ? 1 : .3;
