@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 
 const qualityModule = import('../../site/src/rendering/effects/quality.js');
+const advancedModule = import('../../site/src/rendering/effects/advanced-quality.js');
 
 function provideStorage(context, entries = {}) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -43,6 +44,7 @@ test('standalone starts with effects off on both hardware and software renderers
 
 test('standalone and editor read their own saved visual preferences', async (context) => {
   const { readVisualPreferences } = await qualityModule;
+  const { advancedDefaults } = await advancedModule;
   const desktop = { predef: 'baixa', ciclo: true, fps: false, movel: true };
   const mobile = {
     predef: 'personalizada',
@@ -56,7 +58,7 @@ test('standalone and editor read their own saved visual preferences', async (con
 
   assert.deepEqual(readVisualPreferences(url, false, true), {
     initialPreset: 'personalizada',
-    preferences: mobile,
+    preferences: { ...mobile, q: { ...advancedDefaults, ...mobile.q } },
   });
   assert.deepEqual(readVisualPreferences(url, false), {
     initialPreset: 'baixa',

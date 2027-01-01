@@ -178,14 +178,25 @@ const ok = (n, v, x = '') => {
             resolucao: 0.5,
             auto: false,
           });
-          const deadline = performance.now() + 15000;
           const firstFrame = frame();
-          let previousFrame = firstFrame,
-            hadFloorReflection = false,
+          const initializationDeadline = performance.now() + 60000;
+          while (
+            !floorReflectionWorks() &&
+            performance.now() < initializationDeadline &&
+            postProcessingWorks() &&
+            reflectionsWork()
+          )
+            await new Promise(requestAnimationFrame);
+
+          const reflectionStarted = floorReflectionWorks();
+          const measurementDeadline = performance.now() + 15000;
+          let previousFrame = frame(),
+            hadFloorReflection = reflectionStarted,
             consecutiveFrames = 0;
           while (
+            reflectionStarted &&
             consecutiveFrames < 3 &&
-            performance.now() < deadline &&
+            performance.now() < measurementDeadline &&
             postProcessingWorks() &&
             reflectionsWork()
           ) {
@@ -201,6 +212,7 @@ const ok = (n, v, x = '') => {
           }
           return {
             consecutiveFrames,
+            reflectionStarted,
             renderCountDelta: frame() - firstFrame,
             postProcessing: postProcessingWorks(),
             reflections: reflectionsWork(),

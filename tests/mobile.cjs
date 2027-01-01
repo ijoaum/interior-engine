@@ -642,6 +642,44 @@ async function testMobileVisuals(page) {
     }, desktopPreferences),
   );
 
+  const advanced = panel.locator('#fxadvanced summary');
+  const waterMirror = panel.locator('[data-quality="waterMirror"]').getByRole('button');
+  const mirrorOff = waterMirror.first();
+  const mirrorHigh = waterMirror.last();
+  await advanced.tap();
+  await mirrorOff.tap();
+  check(
+    'Advanced water mirror can be turned off',
+    (await mirrorOff.getAttribute('aria-pressed')) === 'true' &&
+      (await page.evaluate(() => window.fx.q.waterMirror)) === 0,
+  );
+  await mirrorHigh.tap();
+  check(
+    'Advanced water mirror can be enabled again',
+    (await mirrorHigh.getAttribute('aria-pressed')) === 'true' &&
+      (await page.evaluate(() => window.fx.q.waterMirror)) === 2,
+  );
+  await panel
+    .locator('#fxadvanced [data-quality]')
+    .last()
+    .getByRole('button')
+    .last()
+    .scrollIntoViewIfNeeded();
+  check(
+    'Advanced controls scroll within the small viewport',
+    await panel.evaluate((element) => {
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return (
+        left >= 0 &&
+        top >= 0 &&
+        right <= innerWidth &&
+        bottom <= innerHeight &&
+        element.scrollTop > 0 &&
+        element.scrollWidth <= element.clientWidth + 1
+      );
+    }),
+  );
+
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#fxqual')?.textContent, null, {
     timeout: 60000,
@@ -672,6 +710,19 @@ async function testMobileVisuals(page) {
   check(
     'The FPS toggle hides the counter again',
     (await fpsToggle.getAttribute('aria-checked')) === 'false' && !(await fps.isVisible()),
+  );
+  await advanced.tap();
+  check(
+    'Reload restores the advanced choice and preserves desktop preferences',
+    (await mirrorHigh.getAttribute('aria-pressed')) === 'true' &&
+      (await page.evaluate((desktop) => {
+        const standalone = JSON.parse(localStorage.getItem('bairro-visual-v1'));
+        return (
+          window.fx.q.waterMirror === 2 &&
+          standalone?.q?.waterMirror === 2 &&
+          localStorage.getItem('editor-visual-v1') === desktop
+        );
+      }, desktopPreferences)),
   );
 }
 
