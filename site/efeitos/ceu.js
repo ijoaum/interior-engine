@@ -82,13 +82,13 @@ const VERTICE_PARS = `#ifdef USE_FOG
 	float ceuPCF( sampler2D mapa, vec2 tam, vec3 q, float abre, float maxR, float inclina ) {
 		int A = ceuTomadas.x, B = ceuTomadas.y; float g = 6.2832 * fract( 52.9829 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ), soma = 0., n = 0., R = maxR * .7;
 		for ( int i = 0; i < A; i ++ ) {
-			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / float( A ) ) * R, z = unpackRGBAToDepth( textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ) );
+			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / float( A ) ) * R, z = textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ).r;
 			if ( z < q.z - d * inclina ) { soma += z; n += 1.; }
 		}
 		if ( n < .5 ) return 1.;
 		float r = clamp( ( q.z - soma / n ) * abre, 1.1, maxR ), l = 0.; if ( n > float( A ) - .5 && r <= R ) return 0.;      // miolo da sombra: não precisa das outras tomadas
 		for ( int i = 0; i < B; i ++ ) {
-			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / float( B ) ) * r; l += step( q.z - d * inclina, unpackRGBAToDepth( textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ) ) );
+			float a = float( i ) * 2.39996 + g; float d = sqrt( ( float( i ) + .5 ) / float( B ) ) * r; l += step( q.z - d * inclina, textureLod( mapa, q.xy + vec2( cos( a ), sin( a ) ) * d / tam, 0. ).r );
 		}
 		return l / float( B );
 	}
@@ -274,7 +274,7 @@ void main() { vN = uv; vD = vec3( ( uv.x + projectionMatrix[2][0] ) / projection
   return {
     passo, refez() { R0 = 0; },
     nivel(n) {
-      q = n < 2 ? 0 : F.q?.sombra ?? 2; const mapa = (s, tam) => { if (s.mapSize.x !== tam) { s.mapSize.set(tam, tam); s.map?.dispose(); s.map = null; } }; mapa(som, n && q < 2 ? 2048 : 4096); mapa(sp, q > 1 ? 2048 : 1024); u.ceuTomadas.value.set(...q > 1 ? [6, 14] : [5, 10]); perto.visible = perto.castShadow = q > 0; if (!q) { sp.map?.dispose(); sp.map = null; } deve = false; R0 = R1 = 0; envEm = -9; som.autoUpdate = true; Object.assign(som.camera, { near: 1, far: 460 }); som.camera.updateProjectionMatrix();
+      q = n < 2 ? 0 : F.q?.sombra ?? 2; const mapa = (s, tam) => { if (s.mapSize.x !== tam) { s.mapSize.set(tam, tam); s.map?.dispose(); s.map = null; } }; mapa(som, n && q < 2 ? 2048 : 4096); mapa(sp, q > 1 ? 2048 : 1024); u.ceuTomadas.value.set(...q > 1 ? [6, 14] : [5, 10]); perto.visible = perto.castShadow = q > 0; { const tipo = q ? T.BasicShadowMap : T.PCFShadowMap; if (render.shadowMap.type !== tipo) { render.shadowMap.type = tipo; for (const x of [som, sp]) { x.map?.dispose(); x.map = null; } } }      /* com duas cascatas, o filtro é o ceuPCF, que precisa ler a profundidade crua */ if (!q) { sp.map?.dispose(); sp.map = null; } deve = false; R0 = R1 = 0; envEm = -9; som.autoUpdate = true; Object.assign(som.camera, { near: 1, far: 460 }); som.camera.updateProjectionMatrix();
       if (!n) { ligado = false; cena.fog = null; cena.environment = null; env?.dispose(); env = null; cena.environmentIntensity = 1; som.camera.right = 0; }      // right 0 faz luz() refazer o enquadramento original
     }
   };

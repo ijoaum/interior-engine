@@ -173,7 +173,7 @@ function naParede(o, x, y, livre, C = salaEm(x, y), giros = girosVistos(C)) {
 const canvas = $('cena'), cena = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 400);
 let render;
 try { render = new T.WebGLRenderer({ canvas, antialias: true }); } catch { $('aviso').textContent = 'Este navegador não conseguiu abrir o 3D. Ative a aceleração gráfica e recarregue.'; throw Error('sem WebGL'); }
-render.shadowMap.enabled = true; render.shadowMap.autoUpdate = false; render.shadowMap.type = T.PCFSoftShadowMap; 
+render.shadowMap.enabled = true; render.shadowMap.autoUpdate = false; render.shadowMap.type = T.PCFShadowMap; 
 const ceu = new T.HemisphereLight('#ffffff', '#b9b2a8', 2.1), sol = new T.DirectionalLight('#fff4e6', 1.7);
 sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0004; sol.shadow.normalBias = .015; sol.shadow.radius = 4;
 Object.assign(sol.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: .1, far: 30 });

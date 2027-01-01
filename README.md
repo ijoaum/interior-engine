@@ -128,6 +128,16 @@ O site pode ser instalado como app, com ícone e tela cheia, e abre sem internet
 
 `site/sw.js` guarda os arquivos e `site/app.js` faz a oferta. Um módulo novo carregado só depois, com `import()`, precisa entrar na lista `DEPOIS` do `sw.js`. Em localhost isso tudo fica desligado, a não ser com `?app` no endereço. Os ícones saem de `ferramentas/icones.cjs`, e o teste é `node testes/app.cjs`, que não precisa do servidor.
 
+## three.js
+
+A versão é a r188, em `site/vendor/`. O pacote do npm não traz mais o arquivo minificado, então ele é gerado uma vez, dentro da pasta do pacote:
+
+```sh
+npx esbuild@0.25 build/three.module.js --bundle --format=esm --minify --legal-comments=inline --outfile=three.module.min.js
+```
+
+`GLTFLoader`, `GLTFExporter`, `BufferGeometryUtils`, `SkeletonUtils`, `RoundedBoxGeometry` e `meshopt_decoder` são cópias de `examples/jsm/`, com os caminhos dos `import` ajustados para a mesma pasta. Ao trocar de versão, confira os trechos de shader que `site/efeitos/` remenda: `?depura=1` no endereço mostra os erros de compilação.
+
 ## Testes
 
 Rode a partir da raiz, com o editor servido na porta 8123 em outro terminal.

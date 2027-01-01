@@ -31,7 +31,7 @@ vec3 refVolta( vec3 P, vec3 R, float lod, vec3 c ) {
 const PISO_LISO = `
 #if defined( TEM_REFLEXO ) && defined( STANDARD )
 	if ( refPlano.y > 2.5 && abs( vCeuP.y - refPlano.x ) < .03 ) {
-		vec3 refN = inverseTransformDirection( normal, viewMatrix ), refV = isOrthographic ? - vec3( viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2] ) : normalize( vCeuP - cameraPosition );
+		vec3 refN = transformNormalByInverseViewMatrix( normal, viewMatrix ), refV = isOrthographic ? - vec3( viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2] ) : normalize( vCeuP - cameraPosition );
 		float refK = 1. - smoothstep( .3, .75, material.roughness );
 		if ( refN.y > .95 && refK > .01 ) { vec4 c = refLe( vCeuP, reflect( refV, vec3( 0., 1., 0. ) ), material.roughness * material.roughness * .5 ); refK *= ( .05 + .6 * pow( 1. - max( - refV.y, 0. ), 4. ) ) * c.a; reflectedLight.indirectSpecular += c.rgb * refK; reflectedLight.indirectDiffuse *= 1. - refK; }
 	}

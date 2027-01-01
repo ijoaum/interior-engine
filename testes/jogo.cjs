@@ -5,7 +5,7 @@ const { chromium } = require('playwright'), fs = require('fs'); let falhas = 0; 
   // cego: não desenha, só simula, porque o desenho por software é lento
   const abre = async v => {
     const p = await (await b.newContext({ viewport: v })).newPage(); p.on('pageerror', e => ok('sem erro de script', false, e.stack)); p.on('console', m => m.type() === 'error' && ok('sem erro no console', false, m.text()));
-    await p.addInitScript(() => { for (const n of ['drawElements', 'drawArrays']) { const f = WebGL2RenderingContext.prototype[n]; WebGL2RenderingContext.prototype[n] = function (...a) { if (!window.cego) return f.apply(this, a); }; } });
+    await p.addInitScript(() => { const ge = WebGL2RenderingContext.prototype.getExtension; WebGL2RenderingContext.prototype.getExtension = function (n) { const e = ge.call(this, n); if (n === 'WEBGL_multi_draw' && e && !e.cega) { e.cega = true; for (const k of ['multiDrawElementsWEBGL', 'multiDrawArraysWEBGL', 'multiDrawElementsInstancedWEBGL', 'multiDrawArraysInstancedWEBGL']) { const f = e[k]; e[k] = function (...a) { if (!window.cego) return f.apply(e, a); }; } } return e; }; for (const n of ['drawElements', 'drawArrays']) { const f = WebGL2RenderingContext.prototype[n]; WebGL2RenderingContext.prototype[n] = function (...a) { if (!window.cego) return f.apply(this, a); }; } });
     await p.goto('http://127.0.0.1:8123/'); await p.waitForFunction('window.editor', null, { timeout: 60000 }); await p.click('#abrequarteirao'); await p.waitForSelector('#qnomes button', { timeout: 60000 }); return p;
   };
   const joga = async p => { await p.click('#qjoga'); await p.waitForFunction('window.jogo?.terreos.size === 8', null, { timeout: 60000 }); await p.evaluate(() => { window.cego = true; jogo.rapido = 4; }); };

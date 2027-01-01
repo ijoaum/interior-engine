@@ -256,7 +256,7 @@ function lido() { let e = {}; try { e = JSON.parse(localStorage.getItem(CHAVE)) 
 const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S.e)); } catch { } };
 function monta() {
   const canvas = $('qcena'), render = new T.WebGLRenderer({ canvas, antialias: true }), cena = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 2600); cena.background = new T.Color('#bcd9e2');
-  render.shadowMap.enabled = true; render.shadowMap.autoUpdate = false; render.shadowMap.type = T.PCFSoftShadowMap;
+  render.shadowMap.enabled = true; render.shadowMap.autoUpdate = false; render.shadowMap.type = T.PCFShadowMap;
   const ceu = new T.HemisphereLight('#f7fbff', '#d2c8b8', 2.45), sol = new T.DirectionalLight('#fff1da', 2.35); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096); sol.shadow.bias = -.0006; sol.shadow.normalBias = .12; Object.assign(sol.shadow.camera, { left: -128, right: 128, top: 128, bottom: -128, near: 1, far: 460 }); const mundo = new T.Group(); cena.add(ceu, sol, sol.target, mundo);
   S = { mundo, quadro: null, bairro: null, luzEm: null, canvas, render, cena, cam, ceu, sol, e: lido(), predios: new Map(), fixos: [], az: Math.PI / 4, quarto: 0, zoom: 1, pan: new T.Vector2(), sel: null, sujo: true };
   refaz(); controles(); new ResizeObserver(() => { S.sujo = true; }).observe(canvas); requestAnimationFrame(quadro); S.luz = luz;
