@@ -30,6 +30,25 @@ const { chromium } = require('playwright'), V = require('gltf-validator'), fs = 
   // Liga só a fusão, mesmo com WebGL por software, para verificar os buffers entre visitas.
   const p = await abre({ width: 640, height: 480 }, '?qualidade=baixa&so=materiais'); await quadra(p);
   await p.waitForFunction('window.fx?.predef === "baixa"');
+  const otimizacao = await p.evaluate(async () => {
+    const { Vista } = await import('./efeitos/visibilidade.js'), v = new Vista();
+    const cam = new fx.T.OrthographicCamera(-2, 2, 2, -2, .1, 100);
+    const mundo = new fx.T.Group(), dentro = { id: 'azul', k: 22 };
+    const itens = [0, 5, 15].map(x => ({ x0: x, x1: x + 1, y0: 0, y1: 1, z0: -3, z1: -2 }));
+    function lista(x) {
+      cam.position.x = x; cam.updateMatrixWorld(); v.poe(cam, mundo, 300);
+      return v.estaticos(itens, dentro);
+    }
+    const a = lista(0), b = lista(4), c = lista(15);
+    const janela = a === b && a.length === 2 && c.length === 1 && c[0] === itens[2] && v.estaticos(itens, null) === itens;
+    const modo = document.querySelector('#fxmovel'), antes = fx.movel, resolucao = fx.q.resolucao;
+    modo.click();
+    const ligou = fx.movel !== antes && modo.ariaChecked === String(!antes) && fx.q.resolucao === resolucao;
+    modo.click();
+    return { janela, alterna: ligou && fx.movel === antes && fx.q.resolucao === resolucao };
+  });
+  ok('o recorte acompanha a câmera e some na rua', otimizacao.janela);
+  ok('a otimização para celular é reversível sem mudar a resolução', otimizacao.alterna);
   const cache = await p.evaluate(async () => {
     const { abrePredio } = await import('./quarteirao.js');
     const abre = async k => { await abrePredio('azul', k); return fx.S.dentro.malhas.get(k + '/muros'); };

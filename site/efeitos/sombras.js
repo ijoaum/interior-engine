@@ -11,6 +11,13 @@
 import * as T from 'three';
 
 const { min, max, floor, ceil, abs } = Math, BUSCA = [4, 5], FILTRO = [8, 12];      // tomadas por ponto na qualidade 1 e na 2; cada quadradinho de 2 x 2 soma as dos quatro
+// Os quatro pixels de cada quadrado intercalam as amostras da mesma
+// espiral. A CPU prepara os deslocamentos uma vez, até o maior filtro.
+// O raio final só depende do número de tomadas e da penumbra local.
+const disco = Array.from({ length: 4 * max(...BUSCA, ...FILTRO, 4) }, (_, i) => {
+  const a = i * 2.39996, r = Math.sqrt((i + .5) / 4);
+  return 'vec2(' + (Math.cos(a) * r).toFixed(9) + ',' + (Math.sin(a) * r).toFixed(9) + ')';
+});
 export const SOMBRA = `
 #if defined( USE_FOG ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
 	uniform highp sampler2DShadow ceuMapa; uniform highp usampler2D ceuBloco, ceuBlocao;
@@ -18,7 +25,8 @@ export const SOMBRA = `
 	// 0 é o mapa próximo e 1 o distante. ceuInfo: lado em texels, metros por texel, metros de profundidade, faixa da borda. ceuCanto: onde cada um começa em ceuBlocao (1/32)
 	// ceuSom: tomadas da busca, do filtro, raio máximo em metros, abertura do sol. ceuLugar: 1 / tamanho do atlas, canto da lâmpada em texels
 	float ceuQuina() { ivec2 p = ivec2( gl_FragCoord.xy ) & 1; return float( p.x + p.y * 2 ); }
-	vec2 ceuDisco( int k, float quina, float n ) { float i = float( k ) * 4. + quina, a = i * 2.39996; return vec2( cos( a ), sin( a ) ) * sqrt( ( i + .5 ) / ( n * 4. ) ); }
+	const vec2 ceuAmostras[ ${disco.length} ] = vec2[ ${disco.length} ]( ${disco.join(', ')} );
+	vec2 ceuDisco( int k, float quina, float n ) { return ceuAmostras[ k * 4 + int( quina ) ] * inversesqrt( n ); }
 	// Média do quadradinho de 2 x 2 pontos, para valores positivos. A derivada pode ser fina (cada linha tem a sua) ou grossa (uma só para os quatro):
 	// dos dois jeitos os quatro pontos chegam ao mesmo resultado, senão sobra um xadrez
 	vec2 ceuMediaX( vec2 v ) { return ( abs( dFdx( fract( gl_FragCoord.x * .5 ) < .5 ? v : vec2( 0. ) ) ) + abs( dFdx( fract( gl_FragCoord.x * .5 ) < .5 ? vec2( 0. ) : v ) ) ) * .5; }
@@ -30,7 +38,7 @@ export const SOMBRA = `
 		float sen = sqrt( max( 0., 1. - c * c ) ), raio = 0., e; vec4 P = vec4( vCeuP + N * .003, 1. ), F = vec4( N * .9 * sen, 0. );
 		// Na borda do próximo, os quatro pontos do quadradinho se dividem entre ele e o distante, e a média faz a passagem
 		int i = 0; vec4 I = ceuInfo[ 0 ]; vec3 q = ( ceuM[ 0 ] * ( P + F * I.y ) ).xyz; vec2 b = min( q.xy, 1. - q.xy ); float w = ceuTemPerto * smoothstep( 0., I.w, min( b.x, b.y ) ), faixa = w * ( 1. - w ) * 99.;
-		if ( w * 4. <= quina + .5 ) { i = 1; I = ceuInfo[ 1 ]; q = ( ceuM[ 1 ] * ( P + F * I.y ) ).xyz; b = min( q.xy, 1. - q.xy ); w = smoothstep( 0., I.w, min( b.x, b.y ) ); } else w = 1.;
+		if ( ceuTemPerto < .5 || w * 4. <= quina + .5 ) { i = 1; I = ceuInfo[ 1 ]; q = ( ceuM[ 1 ] * ( P + F * I.y ) ).xyz; b = min( q.xy, 1. - q.xy ); w = smoothstep( 0., I.w, min( b.x, b.y ) ); if ( ceuTemPerto < .5 ) faixa = 0.; } else w = 1.;
 		#ifdef DOUBLE_SIDED
 		q.z -= ( .05 + I.y * .25 ) / I.z;      // folhas e panos balançam, e a sombra guardada não
 		#else
@@ -87,8 +95,9 @@ export function criaSombras(F) {
   const usa = (uniforme, x) => { const p = R.properties.get(uniforme.value); p.__webglTexture = x.t; p.__webglInit = true; };
   // est: onde o guardado é desenhado, na coluna col; no atlas, o mapa começa em (x, 0). alvo: 0 próximo, 1 distante
   const cascata = (est, tam, col, alvo) => ({ est, tam, col, alvo, x: alvo ? 0 : G.l, cam: new T.OrthographicCamera(-1, 1, 1, -1, 1, 460), M: m4(), info: v4(), frente: new T.Frustum(), dir: new T.Vector3(), foco: new T.Vector3(), r: 0, versao: -1, ok: false, cheio: false, sujos: [] });
+  const tamanho = n => min(n > 1 && !F.movel ? 4096 : 2048, R.capabilities.maxTextureSize >> 1);
   function abre() {
-    fecha(); const grande = q > 1, l = min(grande ? 4096 : 2048, R.capabilities.maxTextureSize >> 1), p = l / 2, alvoAntes = R.getRenderTarget();
+    fecha(); const l = tamanho(q), p = l / 2, alvoAntes = R.getRenderTarget();
     if (!pCopia) { pCopia = programa(COPIA); pReduz = programa(REDUZ); pReduz2 = programa(REDUZ2); uDe = gl.getUniformLocation(pReduz, 'de'); uDeC = gl.getUniformLocation(pCopia, 'de'); vao = gl.createVertexArray(); cru = gl.createSampler(); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.samplerParameteri(cru, k, gl.NEAREST); }
     const D16 = gl.DEPTH_COMPONENT16; G = { l, p, longeE: [faz(D16, l, l), faz(D16, l, l)], pertoE: faz(D16, l, p), mapa: faz(D16, l + p, l, true), bloco: faz(gl.RG16UI, (l + p) / 4, l / 4), blocao: faz(gl.RG16UI, (l + p) / 32, l / 32) };
     usa(u.ceuMapa, G.mapa); usa(u.ceuBloco, G.bloco); usa(u.ceuBlocao, G.blocao); P = [0, 1].map(i => cascata(G.pertoE, p, i, 0)); L = [0, 1].map(i => cascata(G.longeE[i], l, 0, 1));
@@ -184,6 +193,7 @@ export function criaSombras(F) {
   const longeDe = (c, p, giro, andar) => !c.ok || c.r !== p.r || c.versao !== versao || c.dir.distanceToSquared(p.dir) > giro * giro || c.foco.distanceTo(p.foco) > andar;
   // O mapa novo passa a valer: as matrizes trocam no mesmo quadro em que ele é copiado para o atlas
   function troca(c) { if (c.alvo) distante = L.indexOf(c); else atual = P.indexOf(c); u.ceuM.value[c.alvo].copy(c.M); u.ceuInfo.value[c.alvo].copy(c.info); }
+  const ultimoPonto = new T.Vector3(Infinity, Infinity, Infinity);
   function quadro() {
     const { perto, longe, chave } = quer, agora = performance.now();
     if (mapa.needsUpdate) { mapa.needsUpdate = false; versao++; } const A = mundo.elements, B = S.mundo.matrixWorld.elements; let girou = false; for (let i = 0; i < 16; i++) if (abs(A[i] - B[i]) > 1e-7) girou = true; if (girou) { mundo.copy(S.mundo.matrixWorld); versao++; }
@@ -200,9 +210,25 @@ export function criaSombras(F) {
 
     // Móveis: no mapa próximo a cada quadro (ou a cada dois, na qualidade 1), no distante com menos pressa
     const J = F.jogo(), chaveM = `${J?.camada.children.length}|${J?.lotesPortas?.[0]?.id}|${J?.p?.item?.uuid}|${!!J}|${J?.bolas?.[0]?.g.id}`; if (chaveM !== chaveMoveis) { chaveMoveis = chaveM; junta(); } if (J) { J.p.chao.material.opacity = .5 + .3 * u.uNoite.value; }
-    const jaP = perto && (agora - tPerto > (q > 1 ? 6 : 24) || P[atual].cheio), jaL = agora - tLonge > (q > 1 ? 24 : 45) || L[distante].cheio; if (!jaP && !jaL) return lampada.passo(J, false);
+    // Com um mapa só, preserve a sombra de contato enquanto o personagem
+    // anda. Parado, a animação de repouso pode esperar até o próximo décimo.
+    const interior = F.movel && J?.lotesPortas && S.dentro?.k && !perto;
+    const parado = interior && !J.tarefa && !J.sumido && !J.efeitos.size &&
+      ultimoPonto.distanceToSquared(J.pos) < .0001 && !J.lotesPortas.some(o => o.instanceMatrix.version !== o.versaoSombra);
+    const intervalo = q > 1 ? 6 : 24, distanteMs = perto ? (q > 1 ? 24 : 45) : parado ? 100 : intervalo;
+    const jaP = perto && (agora - tPerto > intervalo || P[atual].cheio);
+    const jaL = agora - tLonge > distanteMs || L[distante].cheio;
+    if (!jaP && !jaL) return lampada.passo(J, false);
     for (const x of moveis) if (x.vivo = naCena(x.o) && !!(x.o.count ?? 1)) esferas(x);
-    if (jaP) { tPerto = agora; if (a) poeMoveis(P[atual]); } if (jaL) { tLonge = agora; poeMoveis(L[distante]); } lampada.passo(J, jaP);
+    if (jaP) { tPerto = agora; if (a) poeMoveis(P[atual]); }
+    if (jaL) {
+      tLonge = agora; poeMoveis(L[distante]);
+      if (interior) {
+        ultimoPonto.copy(J.pos);
+        for (const o of J.lotesPortas) o.versaoSombra = o.instanceMatrix.version;
+      }
+    }
+    lampada.passo(J, perto ? jaP : jaL);
   }
 
   /* ---------- Lâmpada mais próxima do personagem, só com os móveis ---------- */
@@ -222,7 +248,7 @@ export function criaSombras(F) {
   return {
     // perto e longe: { dir, foco, r, prof }; perto pode ser nulo. chave: muda quando o lugar é outro
     pede(x) { quer = x; },
-    nivel(n) { if (n === q) return; q = n; if (q) { S.sol.shadow.map?.dispose(); S.sol.shadow.map = null; chaveMoveis = ''; abre(); } else { fecha(); for (const o of ligados) o.castShadow = false; ligados.clear(); moveis = []; quer = null; const J = F.jogo(); if (J) J.p.chao.material.opacity = 1; mapa.needsUpdate = true; } },
+    nivel(n) { if (n === q && (!n || G?.l === tamanho(n))) return; q = n; if (q) { S.sol.shadow.map?.dispose(); S.sol.shadow.map = null; chaveMoveis = ''; abre(); } else { fecha(); for (const o of ligados) o.castShadow = false; ligados.clear(); moveis = []; quer = null; const J = F.jogo(); if (J) J.p.chao.material.opacity = 1; mapa.needsUpdate = true; } },
     estado: () => ({ refeitos: conta, versao, atual, distante, obra: !!obra, moveis: moveis.length })
   };
 }

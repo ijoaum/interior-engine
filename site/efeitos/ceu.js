@@ -238,9 +238,13 @@ void main() { vN = uv; vD = vec3( ( uv.x + projectionMatrix[2][0] ) / projection
     const meio = orto ? max(cam.right - cam.left, cam.top - cam.bottom) / 2 / (cam.zoom || 1) : 0; if (J) foco.copy(J.pos); else foco.copy(cam.position).addScaledVector(t.set(-e[8], -e[9], -e[10]), n.w); if (J && !orto) foco.addScaledVector(t.set(-e[8], 0, -e[10]).normalize(), 12);
     // Em andares que cabem no mapa próximo, o centro é fixo. Andar entre
     // cômodos não invalida a sombra estática. Luz e paredes ainda a invalidam.
-    if (J && orto && D?.k && R <= 24) foco.copy(longe.foco);
+    const cabe = J && orto && D?.k && R <= 24;
+    if (cabe) foco.copy(longe.foco);
+    // No celular o mapa de 2048 já cobre o andar com a densidade do antigo
+    // mapa próximo (48 m). Não desenhe o personagem e os móveis duas vezes.
+    const unico = F.movel && cabe;
     proximo.r = J ? 24 : lim(Math.ceil(meio / 8) * 8, 16, 64); proximo.foco.copy(foco); proximo.dir.copy(dir); const usa = J || D || meio < 85;
-    sombras.pede({ longe, perto: usa ? proximo : null, chave: `${!!J}|${D ? D.id + D.k : ''}|${!!S.bairro}` });
+    sombras.pede({ longe, perto: usa && !unico ? proximo : null, chave: `${!!J}|${D ? D.id + D.k : ''}|${!!S.bairro}` });
   }
   return {
     passo, sombras, refez() { R0 = 0; },

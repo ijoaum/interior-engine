@@ -42,6 +42,18 @@ export class Vista {
     this.olho.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(this.inv.copy(mundo.matrixWorld).invert());
     for (let i = 0; i < 6; i++) { const s = i & 1 ? 1 : -1, c = i >> 1, a = e[3] + s * e[c], b = e[7] + s * e[4 + c], d = e[11] + s * e[8 + c], w = e[15] + s * e[12 + c], l = Math.sqrt(a * a + b * b + d * d); p[i * 4] = a / l; p[i * 4 + 1] = b / l; p[i * 4 + 2] = d / l; p[i * 4 + 3] = w / l; }
   }
+  // Os blocos fixos do quarteirão também entram no Bairro. No interior
+  // isométrico, selecione uma vizinhança e teste só ela a cada passo.
+  estaticos(itens, dentro, dono = this) {
+    if (this.campo || !dentro) { dono.recorte = null; return itens; }
+    const c = dono.recorte, e = this.pv.elements;
+    if (c && c.itens === itens && c.id === dentro.id && c.k === dentro.k &&
+        this.olho.distanceToSquared(c.olho) <= 16 && c.base.every((x, i) => Math.abs(x - e[i]) < 1e-9)) return c.lista;
+    const lista = [];
+    for (const it of itens) { it.visto = false; if (this.caixa(it, 5)) lista.push(it); }
+    dono.recorte = { itens, id: dentro.id, k: dentro.k, base: e.slice(0, 12), olho: this.olho.clone(), lista };
+    return lista;
+  }
   caixa(b, margem = 0) { const p = this.pl; for (let i = 0; i < 24; i += 4) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x * (x > 0 ? b.x1 : b.x0) + y * (y > 0 ? b.y1 : b.y0) + z * (z > 0 ? b.z1 : b.z0) + p[i + 3] < -margem) return false; } return true; }
   esfera(x, y, z, r) { const p = this.pl; for (let i = 0; i < 24; i += 4) if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -r) return false; return true; }
   // A esfera arrastada de a até b: fora só se as duas pontas estão do lado de fora do mesmo plano
@@ -116,7 +128,7 @@ export function cria(F) {
   }
   // Fora do bairro, a mesma conta que bairro.js faz antes de desenhar
   function confere(cam) {
-    const V = propria, l = V.itens, f = V.fila; V.poe(cam, mundo, S.canvas.clientHeight || 1); let n = 0; for (const e of l) { e.visto = false; if (V.caixa(e)) f[n++] = e; } if (V.campo) V.tapa(f, n); else for (let i = 0; i < n; i++) f[i].visto = true;
+    const V = propria, f = V.fila; V.poe(cam, mundo, S.canvas.clientHeight || 1); let n = 0; for (const e of V.estaticos(V.itens, S.dentro)) { e.visto = false; if (V.caixa(e)) f[n++] = e; } if (V.campo) V.tapa(f, n); else for (let i = 0; i < n; i++) f[i].visto = true;
   }
   // Quem está tapado sai só da vista da câmera: a camada volta antes de o mapa de sombra ser desenhado, e .visible continua com quem já o usa
   function cobre() { descobre(); for (const e of itens) if (!e.visto) { e.mascara = e.o.layers.mask; e.o.layers.mask = 0; } postas = true; }
@@ -131,6 +143,7 @@ export function cria(F) {
     antes.call(this, r, c, cam, ...alvo); if (nossa && alvo.length && F.nivel) cobre(); else descobre();      // sem alvo é só a compilação dos shaders
   };
   return {
+    atualizaCaixas() { velho = true; },
     refez() { velho = true; S.bairro?.veste(); }, nivel() { velho = true; S.bairro?.veste(); },
     passo() { if (velho || dona !== vista()) refaz(); const id = S.dentro?.id; for (const t of tapumes) t.oculto = t.id !== undefined && t.id === id; }      // o prédio aberto está cortado: não tapa nada
   };

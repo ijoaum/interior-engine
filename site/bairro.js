@@ -242,17 +242,8 @@ export class Bairro {
     // No interior isométrico, guarda uma seleção maior que o quadro. A margem
     // de 5 m permite andar sem varrer o bairro. Visibilidade e cortes continuam
     // sendo conferidos em cada quadro, inclusive depois de um reflexo.
-    let itens = this.itens;
-    if (S.dentro && !campo) {
-      const e = V.pv.elements, c = this.recorte;
-      if (!c || c.andar !== S.dentro || c.k !== S.dentro.k || c.alto !== S.canvas.clientHeight ||
-          c.m.some((x, i) => i < 12 && Math.abs(x - e[i]) > 1e-9) || c.olho.distanceToSquared(V.olho) > 16) {
-        const lista = itens.filter(it => V.caixa(it, 5));
-        this.recorte = { andar: S.dentro, k: S.dentro.k, alto: S.canvas.clientHeight, m: e.slice(), olho: V.olho.clone(), lista };
-      }
-      itens = this.recorte.lista;
-    } else this.recorte = null;
-    if (this.itens.length + this.extras.length > V.cap) V.cresce(this.itens.length * 2); let n = 0; for (const it of itens) { it.visto = false; if (this.aceso(it) && V.caixa(it) && (it.tam > 9 || it.tam * V.ponto(it) > .2)) l[n++] = it; } for (const e of this.extras) { e.visto = false; if (V.caixa(e)) l[n++] = e; }
+    const itens = V.estaticos(this.itens, S.dentro, this);
+    if (this.itens.length + this.extras.length > V.cap) V.cresce(this.itens.length * 2); let n = 0; for (const it of itens) { it.visto = false; if (this.aceso(it) && V.caixa(it) && (it.tam > 9 || it.tam * V.ponto(it) > .2)) l[n++] = it; } for (const e of V.estaticos(this.extras, S.dentro)) { e.visto = false; if (V.caixa(e)) l[n++] = e; }
     const ordem = campo ? V.tapa(l, n) : null; for (const x of this.lotes.values()) { x.cabe(); x.vista.n = 0; }
     for (let i = 0; i < n; i++) { const it = ordem ? l[ordem[i] % 16384] : l[i]; if (ordem ? !it.visto : !(it.visto = true)) continue; if (it.partes) for (const p of it.partes) junta(p.l.vista, p); }
     for (const x of this.lotes.values()) this.troca(x, x.vista); for (const o of this.grupo.aberta.children) o.geometry = o.userData.lote.o.geometry; const t = this.aberta && this.torres.get(this.aberta); this.grupo.aberta.visible = !!t && t.g.visible;

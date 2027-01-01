@@ -6,7 +6,7 @@
 export const COPAS = ['#4f7f45', '#5f9150', '#40703c', '#5a8a4a', '#6d9c55', '#497a42', '#47764a', '#568758', '#3a6640', '#c9607a'], FRONDES = ['#5c9150/folha', '#4c8047/folha'];
 const FLOR = '#c9607a';
 const VERDE_CHAO = { '#86a76a': .25, '#88a36d': .19, '#86a06c': .2 };        // cor do terreno com grama → altura do chão
-const BLOCO = 14, LADO = 36, PASSO = .125;       // blocos da grama e das folhas, malha do mapa de chão, em metros
+const BLOCO = 7, LADO = 18, PASSO = .125;       // blocos da grama e das folhas, malha do mapa de chão, em metros
 export function sorteio(txt) {
   let h = 2166136261; for (const c of txt) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const n = () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -69,7 +69,7 @@ export function* calcula(T, D) {
   }
   function* folhagem(R, v) {
     const dens = [.27, .55, 1][v];
-    const blocos = novo(['aNormal', 4], ['aLado', 1]), mp = [], mn = [], mc = [], frondes = novo(['aNormal', 4]);
+    const blocos = novo(['aNormal', 4], ['aLado', 1]), miolos = new Map(), frondes = novo(['aNormal', 4]);
     const cartao = (x, y, z, n, dir, ao, tam, c) => { qt.setFromUnitVectors(Z, dir).multiply(qg.setFromAxisAngle(Z, R.n() * 6.283)); poe(blocos, LADO, x, z, matriz(x, y, z, qt, tam, tam, tam), c, undefined, n.x, n.y, n.z, ao, R.n() < .5 ? 0 : 1); };
     for (const { nome, pos } of D.plantas) {
       const p = new T.BufferAttribute(pos, 3); yield;
@@ -82,7 +82,12 @@ export function* calcula(T, D) {
         }
       }
     }
-    for (const { x, y, z, nome, i, p } of copas) { const k = pinta(nome === FLOR ? '#4f7f45' : nome, 0, .04, 0).map(v => v * .36); for (let j = i; j < i + 240; j++) { const a = p.getX(j) - x, b = p.getY(j) - y, d = p.getZ(j) - z, l = Math.hypot(a, b, d) || 1; mp.push(x + a * .84, y + b * .84, z + d * .84); mn.push(a / l, b / l, d / l); mc.push(...k); }
+    // Agrupa copas vizinhas no Worker. Uma árvore visível não deve trazer
+    // os vértices de todas as árvores do quarteirão para a GPU.
+    for (const { x, y, z, nome, i, p } of copas) {
+      const id = Math.floor(x / 32) * 8192 + Math.floor(z / 32);
+      if (!miolos.has(id)) miolos.set(id, { mp: [], mn: [], mc: [] });
+      const { mp, mn, mc } = miolos.get(id), k = pinta(nome === FLOR ? '#4f7f45' : nome, 0, .04, 0).map(v => v * .36); for (let j = i; j < i + 240; j++) { const a = p.getX(j) - x, b = p.getY(j) - y, d = p.getZ(j) - z, l = Math.hypot(a, b, d) || 1; mp.push(x + a * .84, y + b * .84, z + d * .84); mn.push(a / l, b / l, d / l); mc.push(...k); }
     }
     for (const c of copas) {
       yield;
@@ -100,7 +105,11 @@ export function* calcula(T, D) {
       const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L; for (let i = 0, n = L * [20, 42, 75][v]; i < n; i++) { const u = R.n() * L, topo = R.n() < .3, l = R.n() < .5 ? 1 : -1, w = topo ? R.de(-.45, .45) : l * R.de(.42, .52), y = topo ? R.de(2.24, 2.36) : R.de(.35, 2.3), x = a[0] + ux * u - uy * w, z = -(a[1] + uy * u + ux * w); N.set(topo ? 0 : -uy * l, topo ? 1 : .25, topo ? 0 : -ux * l).normalize(); const dir = N.clone().add(new T.Vector3(R.de(-.6, .6), R.de(-.5, .6), R.de(-.6, .6))).normalize(); cartao(x, y, z, N, dir, .25 + y / 3.2, R.de(.36, .5), pinta('#4f7d47', R.de(-.02, .015), .06, R.de(-.03, .04))); }
     }
     // O miolo é a copa original, menor e escura. A original sai da vista por camada, e não por `visible`, para continuar no GLB
-    saida.miolo = { position: new Float32Array(mp), normal: new Float32Array(mn), color: new Float32Array(mc) }; yield;
+    saida.miolos = [];
+    for (const { mp, mn, mc } of miolos.values()) {
+      saida.miolos.push({ position: new Float32Array(mp), normal: new Float32Array(mn), color: new Float32Array(mc) });
+      yield;
+    }
     saida.folhas = yield* junta(G.folha, blocos, mistura(sorteio(D.codigo + 'folhasordem')), true); saida.frondes = yield* junta(G.fronde, frondes);
    
   }

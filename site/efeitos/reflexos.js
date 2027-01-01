@@ -141,7 +141,16 @@ export function cria(F) {
     if (++face < 6) return; face = -1; const M = u.refMeio.value, X = u.refCaixa.value; M[0].copy(M[1]); X[0].copy(X[2]); X[1].copy(X[3]); M[1].copy(cubica.position); mede(M[1], X[2], X[3]); u.refCubo0.value = u.refCubo1.value; u.refCubo1.value = cubos[novo].texture; k.y = u.refCubo0.value ? 0 : 1; novo = 1 - novo;
   }
 
-  let ativo = null, dentro = false, dt = .016; const antes = S.cena.onBeforeRender;
+  let ativo = null, dentro = false, dt = .016, escala = 0, piso = null;
+  // A projeção guardada (refVP) acompanha os passos entre atualizações.
+  // Ao trocar de andar, girar ou dar zoom, o recorte precisa ser novo.
+  function atualizaPiso(cam, agora) {
+    const e = cam.matrixWorld.elements, l = ultima.elements, z = cam.projectionMatrix.elements[5];
+    const andou = Math.hypot(e[12] - l[12], e[13] - l[13], e[14] - l[14]);
+    if (piso !== S.dentro?.aberto || Math.abs(z - escala) > .025 * z || andou > .35) return true;
+    return agora - quando >= (andou > .01 ? 60 : 200);
+  }
+  const antes = S.cena.onBeforeRender;
   S.cena.onBeforeRender = function (...x) {
     if (dentro) return; antes.apply(this, x); if (x.length < 4 || x[2] !== S.cam || !nivel || !F.q.pos || F.nivel < 2) return;      // 3 argumentos: é F.aquece, que só compila
     dentro = true; try {
@@ -149,13 +158,20 @@ export function cria(F) {
       const quer = escolhe(), mesmo = quer && ativo && quer.modo === ativo.modo && quer.y === ativo.y; if (mesmo) ativo = quer; else if (plano.z <= 0 || !ativo) ativo = quer;
       // No máximo um quadro sim, outro não, e a cada 12 ms: refVP guarda de onde o reflexo foi visto, e a leitura acerta a diferença. Girando depressa, todo quadro.
       const e = S.cam.matrixWorld.elements, l = ultima.elements, girou = Math.abs(e[8] - l[8]) + Math.abs(e[9] - l[9]) + Math.abs(e[10] - l[10]) > .02; volta++;
-      if (ativo && (quer || plano.z > 0)) { if (!feito || girou || volta > 1 && performance.now() - quando > 12) { feito = espelha(this, ativo); ultima.copy(S.cam.matrixWorld); volta = 0; quando = performance.now(); } plano.y = feito ? ativo.modo : 0; } else feito = false;
+      if (ativo && (quer || plano.z > 0)) {
+        const agora = performance.now(), pisoMovel = F.movel && ativo.modo === 3 && S.cam.isOrthographicCamera;
+        if (!feito || girou || (pisoMovel ? atualizaPiso(S.cam, agora) : volta > 1 && agora - quando > 12)) {
+          feito = espelha(this, ativo); ultima.copy(S.cam.matrixWorld); volta = 0; quando = agora;
+          escala = S.cam.projectionMatrix.elements[5]; piso = S.dentro?.aberto;
+        }
+        plano.y = feito ? ativo.modo : 0;
+      } else { feito = false; piso = null; }
       const sobe = mesmo || ativo === quer && quer; plano.z = Math.min(1, Math.max(0, plano.z + (sobe && feito ? dt : -dt) * 4)); if (!plano.z && !sobe) { plano.y = 0; ativo = null; feito = false; }
     } finally { dentro = false; }
   };
   return {
     refez() { vigia(); velha = 0; },
-    nivel(n) { nivel = n ? F.q.reflexos ?? 0 : 0; vigia(); if (nivel) return; plano.set(0, 0, 0); ativo = null; feito = false; refMapa.value = null; bruto.dispose(); mapa.dispose(); W = H = 0; u.refCubo0.value = u.refCubo1.value = null; u.refCubo.value.set(0, 1); cubos.forEach(c => c.dispose()); face = -1; foco.x = 1e9; },
+    nivel(n) { nivel = n ? F.q.reflexos ?? 0 : 0; vigia(); if (nivel) return; plano.set(0, 0, 0); ativo = piso = null; feito = false; refMapa.value = null; bruto.dispose(); mapa.dispose(); W = H = 0; u.refCubo0.value = u.refCubo1.value = null; u.refCubo.value.set(0, 1); cubos.forEach(c => c.dispose()); face = -1; foco.x = 1e9; },
     passo(d) { dt = d; if (pendente && gl.getQueryParameter(consulta, gl.QUERY_RESULT_AVAILABLE)) { vista = !!gl.getQueryParameter(consulta, gl.QUERY_RESULT); pendente = false; } }
   };
 }

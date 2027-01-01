@@ -108,7 +108,13 @@ export function cria(F) {
   });
   function arma(r) {
     // O miolo é a copa original, menor e escura. A original sai da vista por camada, e não por `visible`, para continuar no GLB
-    const g = new T.BufferGeometry(); for (const k in r.miolo) g.setAttribute(k, new T.BufferAttribute(r.miolo[k], 3)); poe(new T.Mesh(g, mMiolo)).castShadow = true;
+    for (const miolo of r.miolos) {
+      const g = new T.BufferGeometry();
+      for (const k in miolo) g.setAttribute(k, new T.BufferAttribute(miolo[k], 3));
+      g.computeBoundingBox(); g.boundingBox.expandByScalar(.6);
+      g.computeBoundingSphere(); g.boundingSphere.radius += .6;
+      poe(new T.Mesh(g, mMiolo)).castShadow = true;
+    }
     folhas = malhas(G.folha, mFolha, r.folhas, m => {
       let n = 0, d = 0; m.castShadow = true; m.customDepthMaterial = mSombra;
       m.onBeforeShadow = () => { n = m.count; d = m.geometry.drawRange.start; m.count = Math.ceil(m.userData.total * .55); faixa(m, 1); }; m.onAfterShadow = () => { m.count = n; faixa(m, d ? 1 : 0); };
@@ -133,7 +139,9 @@ export function cria(F) {
   function monta() {
     const [n, v] = escolhida(); miolos(); uVeg.value.set(...[[.012, .11, 1.55, .035], [.014, .12, 1.24, .03], [.018, .15, 1, .035]][v]); for (const o of S.fixos.find(g => g.name === 'plantas')?.children || []) if (o.isMesh && COPAS.includes(nomeDe(o))) o.layers.mask = n ? 0 : 1;
     if (!n || chave === S.fixos && nivelFeito === v || !F.predef && !adianta(v)) return; chave = S.fixos; nivelFeito = v; if (!querPlantas()) { pedido = null; return limpa(); } const meu = busca(v);
-    F.segura?.(meu.r.then(r => { if (pedido !== meu) return; pedido = null; limpa(); planos = undefined; arma(r); cortes(); F.sombra(); return F.aquece?.(); }, x => { console.error('vegetação', x); if (pedido === meu) pedido = chave = null; }));
+    F.segura?.(meu.r.then(r => { if (pedido !== meu) return; pedido = null; limpa(); planos = undefined; arma(r); cortes();
+      // A primeira lista de caixas pode ser anterior à resposta do Worker.
+      F.modulos.visibilidade?.atualizaCaixas(); F.sombra(); return F.aquece?.(); }, x => { console.error('vegetação', x); if (pedido === meu) pedido = chave = null; }));
   }
   // As folhas são cortadas pelos mesmos planos que a cena usa nas árvores quando um prédio está aberto
   function cortes() {

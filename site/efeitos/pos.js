@@ -14,7 +14,14 @@ float luz(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
 // Meia resolução. R: oclusão do ambiente. G: sombra de contato na direção do sol.
+// A espiral é fixa. A CPU calcula os vetores uma vez e o shader só gira
+// o conjunto pelo ângulo aleatório do pixel, inclusive no desfoque.
+const espiral = (n, foco) => Array.from({ length: n }, (_, i) => {
+  const a = i * 2.39996, r = foco ? Math.sqrt((i + .5) / n) : 1;
+  return 'vec3(' + [Math.cos(a) * r, Math.sin(a) * r, r].map(x => x.toFixed(9)).join(',') + ')';
+}).join(', ');
 const OCLUSAO = `
+const vec3 disco[12] = vec3[12](${espiral(12, false)});
 uniform vec3 uSolV; uniform float uContato; uniform vec2 uTomadas;      // amostras da oclusão e da sombra de contato
 vec3 em(ivec2 p) { return lugar((vec2(p) + .5) / uTam, prof(p)); }
 void main() {
@@ -22,8 +29,9 @@ void main() {
   vec3 P = em(q), e = P - em(q - ivec2(1, 0)), d = em(q + ivec2(1, 0)) - P, b = P - em(q - ivec2(0, 1)), c = em(q + ivec2(0, 1)) - P;
   vec3 N = normalize(cross(abs(e.z) < abs(d.z) ? e : d, abs(b.z) < abs(c.z) ? b : c));
   float m = metro(-P.z), R = clamp(m * 70., .45, 2.6), px = min(R / m, 90.), gira = grade(gl_FragCoord.xy), soma = 0., folga = .015 + m * .35;
+  float a = gira * 6.28318; mat2 giro = mat2(cos(a), sin(a), -sin(a), cos(a));
   for (int i = 0; i < int(uTomadas.x); i++) {
-    float r = (float(i) + .5 + gira * .5) / (uTomadas.x + .5), a = float(i) * 2.39996 + gira * 6.28318; ivec2 o = q + ivec2(vec2(cos(a), sin(a)) * max(1.5, r * px));
+    float r = (float(i) + .5 + gira * .5) / (uTomadas.x + .5); ivec2 o = q + ivec2(giro * disco[i].xy * max(1.5, r * px));
     vec3 v = em(o) - P; float vv = dot(v, v), f = max(0., 1. - vv / (R * R)); soma += f * f * max(0., dot(v, N) - folga) / sqrt(vv + .0004) ;
   }
   float ao = clamp(1. - soma * 2.6 / uTomadas.x, 0., 1.), ns = dot(N, uSolV), sombra = 0.;
@@ -65,11 +73,15 @@ float coc(vec2 uv, float z) { float b = smoothstep(.56, 1.05, abs(uv.y * 2. - 1.
 `;
 const FOCO = COC + `
 uniform sampler2D tCor; uniform float uRaio;
+const vec3 disco[18] = vec3[18](${espiral(18, true)});
 void main() {
   float z = prof(ivec2(vUv * uTam)), c0 = coc(vUv, z), g = grade(gl_FragCoord.xy) * 6.28318, w = 1.; vec3 s = min(texture2D(tCor, vUv).rgb, 12.);
-  if (c0 > .01) for (int i = 0; i < 18; i++) {
-    float r = sqrt((float(i) + .5) / 18.), a = float(i) * 2.39996 + g; vec2 u = vUv + vec2(cos(a), sin(a)) * r * c0 * uRaio / uTam; float c = coc(u, prof(ivec2(u * uTam))), k = smoothstep(r * c0 * .35, r * c0 * .8 + .001, c);
-    s += min(textureLod(tCor, u, 0.).rgb, 12.) * k; w += k;
+  if (c0 > .01) {
+    mat2 giro = mat2(cos(g), sin(g), -sin(g), cos(g));
+    for (int i = 0; i < 18; i++) {
+      float r = disco[i].z; vec2 u = vUv + giro * disco[i].xy * c0 * uRaio / uTam; float c = coc(u, prof(ivec2(u * uTam))), k = smoothstep(r * c0 * .35, r * c0 * .8 + .001, c);
+      s += min(textureLod(tCor, u, 0.).rgb, 12.) * k; w += k;
+    }
   }
   gl_FragColor = vec4(s / w, 1.);
 }`;
@@ -97,7 +109,11 @@ void main() {
   if (uFeixes > .001) { float s = dot((uMundo * vec4(lugar(vUv, z), 1.)).xyz, uEixo), f = onda(s * .085 + uTempo * .012) * .65 + onda(s * .23 - uTempo * .02) * .35; c += uSolCor * smoothstep(.42, .85, f) * uFeixes * smoothstep(-.9, 1., dot(vUv * 2. - 1., uSolD)); }
   c = neutro(c * uExp * uBal); vec2 v = (vUv - .5) * vec2(mix(1., uTam.x / uTam.y, .35), 1.); c *= 1. - uVinheta * smoothstep(.12, .75, dot(v, v) * 1.6);
   c = clamp(c, 0., 1.); c = mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c));
-  vec3 t = c * (31. / 32.) + .5 / 32.; c = texture(tDia, t).rgb * uHoras.x + texture(tOuro, t).rgb * uHoras.y + texture(tNoite, t).rgb * uHoras.z;
+  vec3 t = c * (31. / 32.) + .5 / 32.; c = vec3(0.);
+  // O peso é igual na tela toda. Só misture tabelas durante as transições.
+  if (uHoras.x > 0.) c += texture(tDia, t).rgb * uHoras.x;
+  if (uHoras.y > 0.) c += texture(tOuro, t).rgb * uHoras.y;
+  if (uHoras.z > 0.) c += texture(tNoite, t).rgb * uHoras.z;
   gl_FragColor = vec4(c, 1.);
 }`;
 const FINAL = `
@@ -134,7 +150,7 @@ export function cria(F) {
     return Object.assign(new T.Data3DTexture(d, n, n, n), { format: T.RGBAFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter, wrapS: T.ClampToEdgeWrapping, wrapT: T.ClampToEdgeWrapping, wrapR: T.ClampToEdgeWrapping, needsUpdate: true });
   };
   const alvo = (tipo = T.HalfFloatType, mais = {}) => new T.WebGLRenderTarget(1, 1, { type: tipo, depthBuffer: false, generateMipmaps: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, ...mais });
-  const cena = alvo(T.HalfFloatType, { samples: 2, depthBuffer: true, depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType) }), RG = { format: T.RGFormat }, ao = alvo(T.UnsignedByteType, RG), ao2 = alvo(T.UnsignedByteType, RG), foco = alvo(), raios = alvo(T.HalfFloatType, { format: T.RedFormat }),
+  const cena = alvo(T.HalfFloatType, { samples: F.movel ? 0 : 2, depthBuffer: true, depthTexture: new T.DepthTexture(1, 1, T.UnsignedIntType) }), RG = { format: T.RGFormat }, ao = alvo(T.UnsignedByteType, RG), ao2 = alvo(T.UnsignedByteType, RG), foco = alvo(), raios = alvo(T.HalfFloatType, { format: T.RedFormat }),
     // Metade dos bytes onde não há alfa: 10 bits por canal na imagem já em sRGB, R11F no brilho
     pronta = alvo('UNSIGNED_INT_2_10_10_10_REV', { internalFormat: 'RGB10_A2' }), F11 = gl.getExtension('EXT_color_buffer_float') ? { internalFormat: 'R11F_G11F_B10F', format: T.RGBFormat } : {}, mips = Array.from({ length: 6 }, () => alvo(T.HalfFloatType, F11));
   const todos = [cena, ao, ao2, foco, raios, pronta, ...mips];
@@ -152,7 +168,7 @@ export function cria(F) {
   const tam = new T.Vector2(), sol = new T.Vector3(), solV = new T.Vector3(), p = new T.Vector3(), eixo = new T.Vector3(); let W = 0, H = 0, q = -1, nm = 6;
   const mede = () => {
     R.getDrawingBufferSize(tam); if (tam.x === W && tam.y === H) return; W = tam.x; H = tam.y; geral.uTam.value.copy(tam);
-    const s = (rt, k) => rt.setSize(Math.max(1, Math.ceil(W / k)), Math.max(1, Math.ceil(H / k))); s(cena, 1); s(pronta, 1); s(ao, 2); s(ao2, 2); s(foco, 2); s(raios, 4); mips.forEach((m, i) => s(m, (q > 1 ? 2 : 4) << i));
+    const s = (rt, k) => rt.setSize(Math.max(1, Math.ceil(W / k)), Math.max(1, Math.ceil(H / k))); s(cena, 1); s(pronta, 1); s(ao, 2); s(ao2, 2); s(foco, F.movel ? 4 : 2); s(raios, 4); mips.forEach((m, i) => s(m, (q > 1 && !F.movel ? 2 : 4) << i));
   };
 
   function desenha() {
@@ -198,8 +214,12 @@ export function cria(F) {
     } finally { R.autoClear = limpava; R.setRenderTarget(null); Object.assign(info, { calls, triangles, points, lines }); }
   }
   return { desenha, alvoCena: cena, nivel(n) {
-    const novo = n < 2 ? 0 : F.q?.pos ?? 2; if (novo === q) return; q = novo; todos.forEach(t => t.dispose()); W = H = 0; if (!q) return;
-    // Médio: brilho a partir de 1/4 e menos amostras
-    nm = q > 1 ? 6 : 5; M.ao.uniforms.uTomadas.value.set(...q > 1 ? [12, 9] : [7, 5]);
+    const novo = n < 2 ? 0 : F.q?.pos ?? 2, amostras = F.movel ? 0 : 2;
+    // O FXAA continua na saída. Evita reservar e resolver outra cópia HDR multiamostrada.
+    if (novo === q && cena.samples === amostras) return;
+    q = novo; todos.forEach(t => t.dispose()); cena.samples = amostras; W = H = 0; if (!q) return;
+    // O brilho e o desfoque são difusos. No celular, faça-os a 1/4 de cada
+    // dimensão sem diminuir a resolução da cena, da cor ou da imagem final.
+    nm = q > 1 && !F.movel ? 6 : 5; M.ao.uniforms.uTomadas.value.set(...q > 1 ? [12, 9] : [7, 5]);
   } };
 }

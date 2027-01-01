@@ -41,11 +41,12 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   const valida = (q, base) => { const r = { ...base }; if (!q || typeof q !== 'object') return r; for (const k of ITENS) if ([0, 1, 2].includes(q[k])) r[k] = q[k]; if (Number.isFinite(q.resolucao)) r.resolucao = Math.min(1, Math.max(.5, q.resolucao)); if (typeof q.auto === 'boolean') r.auto = q.auto; return r; };
   // Só o que a pessoa escolheu é gravado, para o padrão poder mudar. O formato antigo era { nivel, ciclo }.
   const salvo = { ciclo: lido.ciclo !== false, fps: lido.fps === true };
+  if (typeof lido.movel === 'boolean') salvo.movel = lido.movel;
   if (tem(PREDEF, lido.predef)) salvo.predef = lido.predef; else if (lido.predef === 'personalizada') { salvo.predef = lido.predef; /* gravado antes de existir a opção: vale a da predefinição com o mesmo pós */ const q = { ...lido.q }; if (!('reflexos' in q)) q.reflexos = q.pos; salvo.q = valida(q, PREDEF.maxima); } else if ([0, 1, 2].includes(lido.nivel)) salvo.predef = VISUAL[lido.nivel];
   const pedida = url.get('qualidade')?.toLowerCase(), visual = num(url.get('visual'), 0, 2, null), inicial = tem(PREDEF, pedida) ? pedida : visual !== null ? VISUAL[visual | 0] : salvo.predef || (lento ? 'desligada' : 'maxima');
   const F = {
     T, S, Q, PISO, materiais, sombra, calmo: matchMedia('(prefers-reduced-motion: reduce)').matches, celular,
-    nivel: 2, predef: null, q: { ...PREDEF.maxima },
+    nivel: 2, predef: null, q: { ...PREDEF.maxima }, movel: salvo.movel ?? celular,
     hora: num(url.get('hora'), 0, 24, 17), ciclo: !url.has('hora') && salvo.ciclo, chuva: num(url.get('chuva'), 0, 1, 0), escala: 1,
     grupo: new T.Group(), modulos: {}, jogo: () => S.jogo ? window.jogo : null,
     u: {
@@ -255,12 +256,19 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   const linha = (nome, k, l) => el('div', { className: 'fxo' }, el('span', { textContent: nome }), grupo(nome, ...l.map(([t, v]) => { const b = bot(t, () => muda({ [k]: v })); opcoes.push([b, k, v]); return b; })));
   const chave = (id, nome, f) => { const b = bot('', f, { id, className: 'fxc', role: 'switch' }); b.append(el('span', { textContent: nome }), el('i')); return b; }, tres = ['Baixa', 'Média', 'Alta'].map((t, i) => [t, i]);
   const auto = chave('fxauto', 'Resolução automática', () => muda({ auto: !F.q.auto })), mede = chave('fxmede', 'Mostrar FPS', () => { salvo.fps = !salvo.fps; limpaMedidas(); guarda(); pinta(); }); auto.title = 'Baixa a resolução sozinha quando o desenho fica lento';
-  const ajustes = el('fieldset', { id: 'fxopcoes' }, linha('Resolução', 'resolucao', [['50%', .5], ['75%', .75], ['100%', 1]]), auto, linha('Sombras', 'sombra', tres), linha('Vegetação', 'vegetacao', tres), linha('Pós-processamento', 'pos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]]), linha('Partículas e vida', 'vida', tres), linha('Reflexos', 'reflexos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]])); ajustes.ariaLabel = 'Opções de qualidade';
+  // Independente da resolução e da predefinição. A troca só recria os alvos afetados.
+  const movel = chave('fxmovel', 'Otimizar para celular', () => {
+    salvo.movel = F.movel = !F.movel;
+    for (const k of ['ceu', 'pos']) if (F.modulos[k]) chama(k, F.modulos[k], 'nivel', F.nivel);
+    limpaMedidas(); recomeca(1500); sombra(); S.sujo = true; guarda(); pinta();
+  });
+  movel.title = 'Usa FXAA sem MSAA extra, mapas de sombra menores e reaproveita o reflexo do piso';
+  const ajustes = el('fieldset', { id: 'fxopcoes' }, linha('Resolução', 'resolucao', [['50%', .5], ['75%', .75], ['100%', 1]]), auto, movel, linha('Sombras', 'sombra', tres), linha('Vegetação', 'vegetacao', tres), linha('Pós-processamento', 'pos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]]), linha('Partículas e vida', 'vida', tres), linha('Reflexos', 'reflexos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]])); ajustes.ariaLabel = 'Opções de qualidade';
   const abre = el('button', { type: 'button', id: 'fxabre', textContent: 'Visual' }), caixa = el('section', { id: 'fxpainel', hidden: true }, el('div', { className: 'cab' }, el('h2', { textContent: 'Visual' }), bot('Fechar', () => mostraPainel(false), { id: 'fxfecha' })),
     el('label', { htmlFor: 'fxhora' }, 'Hora do dia ', sai), hora, el('div', { className: 'fxl' }, ciclo, chuva), el('div', { className: 'cab fxq' }, el('h3', { textContent: 'Qualidade gráfica' }), qual), grupo('Predefinição de qualidade', ...pre), ajustes, mede);
   caixa.ariaLabel = 'Visual'; abre.setAttribute('aria-controls', 'fxpainel'); abre.ariaExpanded = 'false'; qual.setAttribute('aria-live', 'polite');
   function mostra() { if (document.activeElement !== hora) hora.value = F.hora; sai.textContent = relogio(F.hora); ciclo.ariaPressed = String(F.ciclo); chuva.ariaPressed = String(F.chuva > 0); const b = $('jnoite'); if (b) b.textContent = S.noite ? 'Dia' : 'Noite'; }
-  function pinta() { qual.textContent = NOMES[F.predef]; for (const b of pre) b.ariaPressed = String(b.value === F.predef); for (const [b, k, v] of opcoes) b.ariaPressed = String(F.q[k] === v); auto.ariaChecked = String(F.q.auto); mede.ariaChecked = String(salvo.fps); ajustes.disabled = !F.nivel; ajustes.title = F.nivel ? '' : 'Escolha outra predefinição para ajustar'; fps.hidden = !salvo.fps; }
+  function pinta() { qual.textContent = NOMES[F.predef]; for (const b of pre) b.ariaPressed = String(b.value === F.predef); for (const [b, k, v] of opcoes) b.ariaPressed = String(F.q[k] === v); auto.ariaChecked = String(F.q.auto); movel.ariaChecked = String(F.movel); mede.ariaChecked = String(salvo.fps); ajustes.disabled = !F.nivel; ajustes.title = F.nivel ? '' : 'Escolha outra predefinição para ajustar'; fps.hidden = !salvo.fps; }
   function mostraPainel(v, teclado) { const dentro = caixa.contains(document.activeElement); caixa.hidden = !v; abre.ariaExpanded = String(v); if (v && teclado) hora.focus(); else if (!v && dentro) (S.jogo ? S.canvas : abre).focus({ preventScroll: true }); }
   abre.onclick = e => { mostraPainel(caixa.hidden, !e.detail); if (e.detail) abre.blur(); };
   let arrasta = false; hora.onpointerdown = () => { arrasta = true; }; hora.oninput = () => { F.hora = +hora.value % 24; mostra(); }; hora.onchange = () => { if (arrasta) hora.blur(); arrasta = false; };
