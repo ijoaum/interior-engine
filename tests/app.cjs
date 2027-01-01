@@ -122,10 +122,16 @@ const preview = process.env.SITE_DIR === 'dist',
     await p.click('#qjoga');
     ok(
       'Game works offline',
-      await p.waitForFunction('window.jogo?.entradas.size > 0', null, { timeout: 60000 }).then(
-        () => true,
-        () => false,
-      ),
+      await p
+        .waitForFunction(
+          () => window.jogo?.entradas.size > 0 && document.querySelector('#qloading').hidden,
+          null,
+          { timeout: 60000 },
+        )
+        .then(
+          () => true,
+          () => false,
+        ),
     );
     await p.screenshot({ path: 'output/app-sem-internet.png' });
     console.log(failures ? failures + ' failures' : 'All checks passed');

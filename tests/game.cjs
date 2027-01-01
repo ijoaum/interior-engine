@@ -22,8 +22,22 @@ const ok = (n, v, x = '') => {
         (m) => m.type() === 'error' && ok('No browser console errors', false, m.text()),
       );
       await p.addInitScript(() => {
+        // Count distinct animation frames that draw to the game canvas during startup.
+        function recordStartupFrame(gl) {
+          const frames = window.startupFrames;
+          if (!frames || frames.size >= 2 || !window.jogo || gl.canvas.id !== 'qcena') return;
+          const time = document.timeline.currentTime;
+          if (
+            !frames.has(time) &&
+            document.querySelector('#quarteirao').inert &&
+            !document.querySelector('#qloading').hidden &&
+            !gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)
+          )
+            frames.add(time);
+        }
         const ge = WebGL2RenderingContext.prototype.getExtension;
         WebGL2RenderingContext.prototype.getExtension = function (n) {
+          const gl = this;
           const e = ge.call(this, n);
           if (n === 'WEBGL_multi_draw' && e && !e.cega) {
             e.cega = true;
@@ -35,7 +49,9 @@ const ok = (n, v, x = '') => {
             ]) {
               const f = e[k];
               e[k] = function (...a) {
-                if (!window.skipTestDrawing) return f.apply(e, a);
+                if (window.skipTestDrawing) return;
+                f.apply(e, a);
+                recordStartupFrame(gl);
               };
             }
           }
@@ -44,7 +60,9 @@ const ok = (n, v, x = '') => {
         for (const n of ['drawElements', 'drawArrays']) {
           const f = WebGL2RenderingContext.prototype[n];
           WebGL2RenderingContext.prototype[n] = function (...a) {
-            if (!window.skipTestDrawing) return f.apply(this, a);
+            if (window.skipTestDrawing) return;
+            f.apply(this, a);
+            recordStartupFrame(this);
           };
         }
       });
@@ -55,8 +73,38 @@ const ok = (n, v, x = '') => {
       return p;
     };
     const startGame = async (p) => {
+      ok('The game loading screen starts hidden', await p.isHidden('#qloading'));
+      await p.evaluate(() => {
+        const loading = document.querySelector('#qloading');
+        const block = document.querySelector('#quarteirao');
+        const stage = document.querySelector('#qstage');
+        window.startupFrames = new Set();
+        window.startupBlocked = false;
+        const observer = new MutationObserver(() => {
+          if (loading.checkVisibility() && block.inert && stage.textContent.trim()) {
+            window.startupBlocked = true;
+            observer.disconnect();
+          }
+        });
+        observer.observe(loading, { attributes: true, attributeFilter: ['hidden'] });
+      });
       await p.click('#qjoga');
-      await p.waitForFunction('window.jogo?.terreos.size === 8', null, { timeout: 60000 });
+      await p.waitForFunction(
+        () =>
+          window.jogo?.terreos.size === 8 &&
+          document.querySelector('#qloading').hidden &&
+          !document.querySelector('#quarteirao').inert,
+        null,
+        { timeout: 60000 },
+      );
+      ok(
+        'Game startup shows a status and makes the neighborhood inert',
+        await p.evaluate(() => window.startupBlocked),
+      );
+      ok(
+        'The loading screen releases the game after at least two canvas frames',
+        await p.evaluate(() => window.startupFrames.size === 2),
+      );
       await p.evaluate(() => {
         window.skipTestDrawing = true;
         jogo.rapido = 4;
@@ -314,11 +362,50 @@ const ok = (n, v, x = '') => {
         const state = window.fx?.S;
         if (!state) return null;
         const uniforms = state.windowLighting?.uniforms;
+        const properties = state.render?.properties;
+        let shaders = null;
+        if (properties) {
+          const floor = state.dentro?.malhas.get(`${state.dentro.k}/jogo`);
+          const walls = floor?.children.filter((object) => object.userData.muro?.startsWith('m:'));
+          const street = state.fixos.filter((object) => /^(terreno|rua)$/.test(object.name));
+          const litMaterials = (roots) => {
+            const materials = new Set();
+            for (const root of roots)
+              root.traverse((object) => {
+                if (!object.isMesh) return;
+                for (const material of [object.material].flat())
+                  if (
+                    material.isMeshStandardMaterial ||
+                    material.isMeshLambertMaterial ||
+                    material.isMeshPhongMaterial ||
+                    material.isMeshToonMaterial
+                  )
+                    materials.add(material);
+              });
+            return materials;
+          };
+          const indoor = litMaterials(walls ?? []);
+          const outdoor = litMaterials(street);
+          const compiled = (materials, otherSide) =>
+            [...materials]
+              .filter((material) => !otherSide.has(material))
+              .map((material) => properties.get(material).uniforms)
+              .filter(Boolean);
+          const indoorShaders = compiled(indoor, outdoor);
+          const outdoorShaders = compiled(outdoor, indoor);
+          shaders = {
+            indoor: indoorShaders.length,
+            indoorWithLayout: indoorShaders.filter((shader) => shader.windowLayout).length,
+            outdoor: outdoorShaders.length,
+            outdoorWithLayout: outdoorShaders.filter((shader) => shader.windowLayout).length,
+          };
+        }
         return {
           active: uniforms?.windowLevel.value.z === 1,
           bound: uniforms?.windowLayout.value?.isDataTexture === true,
           floor: uniforms?.windowLevel.value.x,
           currentFloor: jogo.y,
+          shaders,
         };
       });
       if (windowLighting)
@@ -329,6 +416,14 @@ const ok = (n, v, x = '') => {
             Math.abs(windowLighting.floor - windowLighting.currentFloor) < 0.001,
           JSON.stringify(windowLighting),
         );
+      if (windowLighting?.shaders) {
+        const { shaders } = windowLighting;
+        ok(
+          'Compiled interior wall materials use window lighting and street materials omit it',
+          shaders.indoorWithLayout > 0 && shaders.outdoor > 0 && shaders.outdoorWithLayout === 0,
+          JSON.stringify(shaders),
+        );
+      }
       ok(
         'The electrical panel serves only the apartment',
         (await p.locator('.jcircuitos section').count()) === circuit.total,
@@ -364,6 +459,39 @@ const ok = (n, v, x = '') => {
         'Dimmed lighting persists when returning to the floor',
         await p.evaluate((id) => jogo.iluminacao.salas.get(id).nivel === 0.5, circuit.id),
       );
+      const previousPosition = await p.evaluate(() => [jogo.pos.x, jogo.pos.z]);
+      const otherRoom = await p.evaluate(() => jogo.andar.salas.find((room) => !room.ap).id);
+      const enterRoom = async (id) => {
+        await p.evaluate((id) => {
+          const [left, near, right, far] = jogo.iluminacao.salas.get(id).sala.r;
+          jogo.pos.x = (left + right) / 2;
+          jogo.pos.z = (near + far) / 2;
+        }, id);
+        await p.waitForFunction((id) => jogo.sala?.id === id, id);
+      };
+      const lightMode = p.locator('#jlightmode');
+      const currentLevel = () => p.evaluate(() => jogo.iluminacao.salas.get(jogo.sala.id).nivel);
+      const circuitLevel = () =>
+        p.evaluate((id) => jogo.iluminacao.salas.get(id).nivel, circuit.id);
+      await enterRoom(circuit.id);
+      ok('Room lighting starts in manual mode', (await lightMode.inputValue()) === 'manual');
+      await lightMode.selectOption('auto');
+      ok('Automatic mode lights the occupied room', (await currentLevel()) === 1);
+      await enterRoom(otherRoom);
+      ok('Automatic mode restores the previous dim level on exit', (await circuitLevel()) === 0.5);
+      await enterRoom(circuit.id);
+      ok('Automatic mode lights the room again on entry', (await currentLevel()) === 1);
+      await lightMode.selectOption('always');
+      await enterRoom(otherRoom);
+      ok('Always-on mode lights the room while empty', (await circuitLevel()) === 1);
+      await enterRoom(circuit.id);
+      await lightMode.selectOption('manual');
+      ok('Manual mode restores the previous dim level', (await currentLevel()) === 0.5);
+      await p.evaluate(([x, z]) => {
+        jogo.pos.x = x;
+        jogo.pos.z = z;
+        document.querySelector('#qcena').focus();
+      }, previousPosition);
       // Check that only the front walls disappear and the rest stay full-height at all four camera angles.
       const paredes = await p.evaluate(async () => {
         const l = [];

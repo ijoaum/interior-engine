@@ -25,6 +25,39 @@ async function withPage(browser, options, scenario) {
   }
 }
 
+async function checkLoadingDuring(page, resource, name) {
+  let blocked = false;
+  await page.route(
+    resource,
+    async (route) => {
+      try {
+        blocked =
+          (await page.locator('#abre').isVisible()) &&
+          (await page.locator('#quarteirao').evaluate((block) => block.inert));
+      } finally {
+        await route.continue();
+      }
+    },
+    { times: 1 },
+  );
+  return () => check(name, blocked);
+}
+
+async function waitForMobileStart(page) {
+  await page.waitForFunction(
+    () =>
+      window.jogo &&
+      document.querySelector('#abre').hidden &&
+      !document.querySelector('#quarteirao').inert,
+    null,
+    { timeout: 60000 },
+  );
+  check(
+    'Standalone loading releases the game after at least two canvas frames',
+    await page.evaluate(() => window.startupFrames.size === 2),
+  );
+}
+
 async function openMobile(page, query = '') {
   await page.addInitScript((uploadBudget) => {
     const gl = WebGL2RenderingContext.prototype;
@@ -58,6 +91,31 @@ async function openMobile(page, query = '') {
       return bufferData.call(this, target, data, ...args);
     };
 
+    // Count distinct animation frames that draw to the game canvas during startup.
+    const frames = (window.startupFrames = new Set());
+    const restoresVisuals = localStorage.getItem('bairro-visual-v1') !== null;
+    // Each new startup stage invalidates the frames from the previous preparation stage.
+    document.addEventListener('DOMContentLoaded', () => {
+      const stage = document.querySelector('#etapa');
+      new MutationObserver(() => frames.clear()).observe(stage, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+      });
+    });
+    function recordStartupFrame(context) {
+      if (frames.size >= 2 || !window.jogo || context.canvas.id !== 'qcena') return;
+      const time = document.timeline.currentTime;
+      if (
+        !frames.has(time) &&
+        !window.jogo.preso &&
+        (!restoresVisuals || window.fx?.visualPanel) &&
+        document.querySelector('#quarteirao').inert &&
+        !document.querySelector('#abre').hidden &&
+        !context.getParameter(context.DRAW_FRAMEBUFFER_BINDING)
+      )
+        frames.add(time);
+    }
     // Skip rasterization during interactions while keeping geometry uploads observable.
     for (const name of [
       'drawElements',
@@ -67,12 +125,15 @@ async function openMobile(page, query = '') {
     ]) {
       const draw = gl[name];
       gl[name] = function (...args) {
-        if (!window.skipTestDrawing) return draw.apply(this, args);
+        if (window.skipTestDrawing) return;
+        draw.apply(this, args);
+        recordStartupFrame(this);
       };
     }
     const getExtension = gl.getExtension;
     const wrapped = new WeakSet();
     gl.getExtension = function (name) {
+      const context = this;
       const extension = getExtension.call(this, name);
       if (name !== 'WEBGL_multi_draw' || !extension || wrapped.has(extension)) return extension;
       for (const method of [
@@ -83,17 +144,23 @@ async function openMobile(page, query = '') {
       ]) {
         const draw = extension[method];
         extension[method] = function (...args) {
-          if (!window.skipTestDrawing) return draw.apply(this, args);
+          if (window.skipTestDrawing) return;
+          draw.apply(this, args);
+          recordStartupFrame(context);
         };
       }
       wrapped.add(extension);
       return extension;
     };
   }, floorUploadBudget);
+  const verifyLoading = await checkLoadingDuring(
+    page,
+    '**/data/mobile-floors/terreos.json',
+    'Standalone loading is visible and the neighborhood is inert while floor data is pending',
+  );
   await page.goto(new URL(`celular.html${query}`, baseUrl).href);
-  await page.waitForFunction('window.jogo && document.querySelector("#abre").hidden', null, {
-    timeout: 60000,
-  });
+  await waitForMobileStart(page);
+  verifyLoading();
 }
 
 const distance = (from, to) => Math.hypot(to.x - from.x, to.z - from.z);
@@ -353,7 +420,14 @@ async function testTouch(page) {
     const switchedOn = target.nivel === 1;
     const isolated = others.every((room, index) => room.nivel === before[index]);
     await jogo.usa(wallSwitch);
-    return { found: true, hasGeometry, switchedOn, isolated, restored: target.nivel === 0 };
+    return {
+      found: true,
+      id: target.sala.id,
+      hasGeometry,
+      switchedOn,
+      isolated,
+      restored: target.nivel === 0,
+    };
   });
   check(
     'Standalone switch has local geometry and toggles only its room without model GLB requests',
@@ -365,6 +439,114 @@ async function testTouch(page) {
       modelRequests.length === 0,
     JSON.stringify({ ...lighting, modelRequests }),
   );
+  if (lighting.found) {
+    const previousPosition = await page.evaluate(() => [jogo.pos.x, jogo.pos.z]);
+    const otherRoom = await page.evaluate(() => jogo.andar.salas.find((room) => !room.ap).id);
+    const enterRoom = async (id) => {
+      await page.evaluate((id) => {
+        const [left, near, right, far] = jogo.iluminacao.salas.get(id).sala.r;
+        jogo.pos.x = (left + right) / 2;
+        jogo.pos.z = (near + far) / 2;
+      }, id);
+      await page.waitForFunction((id) => jogo.sala?.id === id, id);
+    };
+    const lightMode = page.locator('#jlightmode');
+    const currentLevel = () => page.evaluate(() => jogo.iluminacao.salas.get(jogo.sala.id).nivel);
+    const circuitLevel = () =>
+      page.evaluate((id) => jogo.iluminacao.salas.get(id).nivel, lighting.id);
+    await enterRoom(lighting.id);
+    await page.tap('#babre');
+    check('Room lighting starts in manual mode', (await lightMode.inputValue()) === 'manual');
+    await lightMode.selectOption('auto');
+    check('Automatic mode lights the occupied room', (await currentLevel()) === 1);
+    await enterRoom(otherRoom);
+    check('Automatic mode restores the room to off on exit', (await circuitLevel()) === 0);
+    await enterRoom(lighting.id);
+    check('Automatic mode lights the room again on entry', (await currentLevel()) === 1);
+    await lightMode.selectOption('always');
+    await enterRoom(otherRoom);
+    check('Always-on mode lights the room while empty', (await circuitLevel()) === 1);
+    await enterRoom(lighting.id);
+    await lightMode.selectOption('manual');
+    check('Manual mode restores the room to off', (await currentLevel()) === 0);
+    await page.tap('#babre');
+    await page.waitForFunction(
+      () => Math.hypot(jogo.alvoCam.x - jogo.pos.x, jogo.alvoCam.z - jogo.pos.z) < 0.02,
+    );
+
+    const fixturePoint = await page.evaluate(() => {
+      const canvas = document.querySelector('#qcena');
+      const bounds = canvas.getBoundingClientRect();
+      const floor = jogo.camada.parent.children.find(
+        (object) => object.visible && object.userData.teto?.visible,
+      );
+      if (!floor) return null;
+      const offsetY = floor.position.y - jogo.andar.y;
+      const room = jogo.iluminacao.salas.get(jogo.sala.id);
+      for (const fixture of room.teto) {
+        if (!fixture.o) continue;
+        for (const box of fixture.caixas) {
+          const point = jogo.pos.clone();
+          const columns = [];
+          const rows = [];
+          for (const x of [box.min.x, box.max.x]) {
+            for (const y of [box.min.y, box.max.y]) {
+              for (const z of [box.min.z, box.max.z]) {
+                point.set(x, y + offsetY, z).project(jogo.iso);
+                columns.push(bounds.left + ((point.x + 1) * bounds.width) / 2);
+                rows.push(bounds.top + ((1 - point.y) * bounds.height) / 2);
+              }
+            }
+          }
+          const left = Math.ceil(Math.max(bounds.left, Math.min(...columns)));
+          const right = Math.floor(Math.min(bounds.right, Math.max(...columns)));
+          const top = Math.ceil(Math.max(bounds.top, Math.min(...rows)));
+          const bottom = Math.floor(Math.min(bounds.bottom, Math.max(...rows)));
+          const centerX = (left + right) / 2;
+          const centerY = (top + bottom) / 2;
+          const candidates = [];
+          for (let y = top; y <= bottom; y++) {
+            for (let x = left; x <= right; x++) {
+              candidates.push({ x, y, distance: (x - centerX) ** 2 + (y - centerY) ** 2 });
+            }
+          }
+          candidates.sort((a, b) => a.distance - b.distance);
+          // Several shades hang around an open center. Require nearby pixels to hit the fixture too.
+          const hitsFixture = (x, y) =>
+            document.elementFromPoint(x, y) === canvas && jogo.sob(x, y, true)?.i === fixture;
+          for (const { x, y } of candidates) {
+            if (
+              hitsFixture(x, y) &&
+              hitsFixture(x - 1, y) &&
+              hitsFixture(x + 1, y) &&
+              hitsFixture(x, y - 1) &&
+              hitsFixture(x, y + 1)
+            )
+              return [x, y];
+          }
+        }
+      }
+      return null;
+    });
+    check('A ceiling fixture can be reached by a screen tap', !!fixturePoint);
+    if (fixturePoint) {
+      await page.touchscreen.tap(...fixturePoint);
+      await waitForIdle();
+      const levelAfterTap = await circuitLevel();
+      check('Tapping the ceiling fixture lights the room', levelAfterTap === 1);
+      if (levelAfterTap === 1) {
+        await page.evaluate(
+          (id) =>
+            jogo.usa(jogo.infos.find((item) => item.acao === 'interruptor' && item.o.sala === id)),
+          lighting.id,
+        );
+      }
+    }
+    await page.evaluate(([x, z]) => {
+      jogo.pos.x = x;
+      jogo.pos.z = z;
+    }, previousPosition);
+  }
 
   const sofaModule = await page.evaluate(() => {
     const sofa = jogo.infos.find((item) => /^sofa/.test(item.o.modulo) && item.acao === 'senta');
@@ -569,13 +751,15 @@ async function testFloorParity(page) {
 async function testMobileVisuals(page) {
   const desktopPreferences = JSON.stringify({ predef: 'baixa', fps: false, movel: false });
   await page.addInitScript((desktop) => {
-    window.skipTestDrawing = true;
     localStorage.setItem('bairro-celular-tutorial', '1');
     if (localStorage.getItem('editor-visual-v1') === null)
       localStorage.setItem('editor-visual-v1', desktop);
   }, desktopPreferences);
   // Keep the real scene and options panel while limiting effects under SwiftShader.
   await openMobile(page, '?so=agua,visibilidade');
+  await page.evaluate(() => {
+    window.skipTestDrawing = true;
+  });
   const menu = page.locator('#jmenu');
   const open = menu.locator('#fxabre');
   const panel = page.locator('#fxpainel');
@@ -726,9 +910,16 @@ async function testMobileVisuals(page) {
     }),
   );
 
+  const verifyRestoredLoading = await checkLoadingDuring(
+    page,
+    '**/effects/registry.js',
+    'Standalone loading stays visible and the game stays inert while saved graphics load',
+  );
   await page.reload();
-  await page.waitForFunction(() => document.querySelector('#fxqual')?.textContent, null, {
-    timeout: 60000,
+  await waitForMobileStart(page);
+  verifyRestoredLoading();
+  await page.evaluate(() => {
+    window.skipTestDrawing = true;
   });
   check(
     'Reload restores custom settings and FPS without opening Visual',

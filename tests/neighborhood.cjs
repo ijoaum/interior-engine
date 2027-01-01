@@ -75,7 +75,11 @@ const ok = (n, v, x = '') => {
     };
     const startGame = async (p) => {
       await p.click('#qjoga');
-      await p.waitForFunction('window.jogo?.casa.terreos.size === 8', null, { timeout: 60000 });
+      await p.waitForFunction(
+        () => window.jogo?.casa.terreos.size === 8 && document.querySelector('#qloading').hidden,
+        null,
+        { timeout: 60000 },
+      );
       await p.evaluate(() => {
         jogo.rapido = 4;
         document.querySelector('#jajuda').hidden = true;
