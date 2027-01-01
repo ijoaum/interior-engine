@@ -30,6 +30,16 @@ const RAIZ = path.join(__dirname, '../site');
   const lod = async () => (await chaves(p)).filter(c => c.startsWith('lod/')).length;
   ok('versões leves persistem entre Workers', await niveis(1) === 4 && await niveis(1) === 4 && await lod() === 1);
   ok('mesmo id com outros vértices não reutiliza o lote anterior', await niveis(2) === 4 && await lod() === 2);
+  const indices = await p.evaluate(async () => {
+    const w = new Worker('./lod-worker.js', { type: 'module' });
+    try {
+      const velha = Uint16Array.of(1, 2, 0), bloco = { velha, partes: [[{ k: null, i0: 0, v0: 0, n: 3 }]], ini: Uint32Array.of(0), qtd: Uint32Array.of(3) };
+      const retorno = new Promise((ok, erro) => { w.onmessage = e => ok(e.data.resultado); w.onerror = erro; });
+      w.postMessage({ vez: 2, bloco }); const r = await retorno;
+      return velha.length === 3 && r.niveis === 5 && !r.I && r.ini.every(i => !i) && r.qtd.every(n => n === 3);
+    } finally { w.terminate(); }
+  });
+  ok('Worker reaproveita os índices intactos nos cinco níveis', indices);
   await p.close(); p = await abre(() => { IDBFactory.prototype.open = () => { throw new DOMException('negado', 'SecurityError'); }; }); r = await conta(p, 3); ok('sem IndexedDB calcula e segue', r.n === 1 && r.certo); await p.close();
   p = await abre(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('cheio', 'QuotaExceededError'); }; }); r = await conta(p, 4); ok('disco cheio não atrapalha', r.n === 1 && r.certo);
   r = await p.evaluate(async () => { const { guardado } = await import('./efeitos/cache.js'); return guardado('teste/0/erro', () => { throw Error('da conta'); }).then(() => '', e => e.message); }); ok('erro da conta chega a quem pediu', r === 'da conta');

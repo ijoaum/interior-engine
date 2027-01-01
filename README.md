@@ -99,7 +99,9 @@ Para um móvel novo reagir ao clique, ele só precisa de um `papel` no catálogo
 
 No quarteirão e dentro do jogo, o botão **Visual** muda a hora do dia, a chuva e a qualidade gráfica. As predefinições são Desligada, Baixa, Média, Alta e Máxima. Também dá para mudar uma por uma a resolução, as sombras, a vegetação, o pós-processamento e as partículas e vida (carros, gatos, aves), e a predefinição vira Personalizada. Quem nunca escolheu começa na Máxima, inclusive no celular; só computadores sem placa de vídeo começam na Desligada. A escolha fica gravada no navegador.
 
-Com **Resolução automática**, a resolução cai quando o desenho fica lento e volta aos poucos quando sobra tempo, sem passar da resolução escolhida. **Mostrar FPS** põe num canto os quadros por segundo, o tempo de cada quadro e a resolução atual.
+Com **Resolução automática**, a resolução cai quando o desenho fica lento e volta aos poucos quando sobra tempo, sem passar da resolução escolhida. **Mostrar FPS** exibe os quadros por segundo, o intervalo médio entre eles e a escala atual. A segunda linha mostra o tempo de CPU do quadro (lógica e envio do desenho) e amostras assíncronas do tempo de GPU. Os dois podem se sobrepor. Se o navegador não expõe o temporizador WebGL, aparece **GPU indisponível**. O **1% low** converte em FPS a média dos 1% de intervalos mais lentos dos últimos cinco segundos. A leitura começa com 30 intervalos e recomeça ao trocar de aba.
+
+No jogo, escada e elevador preparam apenas o destino. A montagem divide os cômodos e móveis entre quadros, e o Worker monta os índices dos cinco níveis de detalhe. Na câmera isométrica, só se descarta um móvel por oclusão quando a projeção de toda a sua caixa cabe em uma parede em pé, sem cruzar uma abertura. O objeto continua projetando sombra.
 
 Pelo endereço dá para fixar tudo isso, sem gravar: `?qualidade=alta&hora=17&chuva=1`. A qualidade aceita `desligada`, `baixa`, `media`, `alta` e `maxima`, e `?visual=0`, `1` ou `2` equivalem a Desligada, Baixa e Máxima. Com `so=ceu,pos`, só esses módulos são carregados, o que ajuda a achar um defeito.
 

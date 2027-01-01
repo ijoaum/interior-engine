@@ -116,9 +116,41 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
 
   // Contador: quadros desenhados de verdade, duas vezes por segundo
   let tFps = 0, voltasFps = 0, feitos = 0; const fps = el('div', { id: 'fxfps', hidden: true }); fps.ariaHidden = 'true';
+  // O painel mede só quadros desenhados. Não esperamos respostas da GPU.
+  const tempos = [], msTexto = n => n == null ? '—' : n.toFixed(1).replace('.', ',') + ' ms';
+  let ext, consulta, inicio, ultimo = 0, cpu = 0, amostras = 0, gpu = 0, medidas = 0, desenhou;
+  function limpaMedidas() {
+    if (consulta) gl.deleteQuery(consulta);
+    consulta = null; tempos.length = 0; ultimo = cpu = gpu = amostras = medidas = 0;
+  }
+  document.addEventListener('visibilitychange', limpaMedidas);
+  F.medeInicio = () => {
+    if (fps.hidden || document.hidden) return;
+    if (ext === undefined) ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+    if (consulta && gl.getQueryParameter(consulta, gl.QUERY_RESULT_AVAILABLE)) {
+      if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) { gpu += gl.getQueryParameter(consulta, gl.QUERY_RESULT) / 1e6; medidas++; }
+      gl.deleteQuery(consulta); consulta = null;
+    }
+    inicio = performance.now(); desenhou = false;
+  };
+  F.medeFim = () => {
+    if (fps.hidden || document.hidden || !desenhou) return;
+    cpu += performance.now() - inicio; amostras++;
+    if (ultimo) tempos.push({ t: inicio, ms: inicio - ultimo });
+    ultimo = inicio;
+  };
+  function linhas(agora) {
+    while (tempos.length && agora - tempos[0].t > 5000) tempos.shift();
+    const l = tempos.map(x => x.ms).sort((a, b) => b - a), n = Math.ceil(l.length / 100);
+    const baixo = l.length < 30 ? '—' : Math.round(1000 * n / l.slice(0, n).reduce((a, b) => a + b, 0));
+    const texto = '1% low ' + baixo + ' FPS\nCPU ' + msTexto(amostras ? cpu / amostras : null) +
+      ' · GPU ' + (ext ? msTexto(medidas ? gpu / medidas : null) : 'indisponível');
+    cpu = amostras = gpu = medidas = 0;
+    return texto;
+  }
   const conta = agora => {
     if (!tFps || agora - tFps > 2000) { tFps = agora; voltasFps = feitos = 0; return; } voltasFps++; const d = agora - tFps; if (d < 500) return;
-    F.fps = Math.round(feitos * 1000 / d); if (!fps.hidden) fps.textContent = feitos < voltasFps / 2 ? 'Parado' : `${F.fps} FPS · ${(d / feitos).toFixed(1).replace('.', ',')} ms · ${Math.round(F.escala * 100)}%`; tFps = agora; voltasFps = feitos = 0;
+    F.fps = Math.round(feitos * 1000 / d); if (!fps.hidden) fps.textContent = feitos < voltasFps / 2 ? 'Parado' : `${F.fps} FPS · ${(d / feitos).toFixed(1).replace('.', ',')} ms · ${Math.round(F.escala * 100)}% · ${linhas(agora)}`; tFps = agora; voltasFps = feitos = 0;
   };
   // Botão Noite do jogo: pula para o anoitecer ou para o fim da tarde
   F.noite = v => { if (F.nivel) { F.hora = v ? 21 : 17; noite = v; mostra(); } };
@@ -198,7 +230,20 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   }
   // O jogo já preparou os cortes e o andar fora da cena. Entrar ou sair não exige compilar o bairro todo.
   let cara = ''; const passo = F.passo; F.passo = agora => { if (pronto && F.nivel) { const c = [!!S.jogo, !S.jogo && S.dentro?.id, S.cam.id, R.localClippingEnabled].join(); if (c !== cara) { cara = c; frio = true; chama('materiais', F.modulos.materiais || {}, 'passo', 1); } } passo(agora); };
-  F.desenha = () => { if (!pronto || aquecendo) { S.sujo = true; return; } feitos++; if (!simples()) { chama('pos', F.modulos.pos, 'desenha'); if (!F.modulos.pos.quebrou) return; S.render.setRenderTarget(null); S.render.toneMapping = T.NeutralToneMapping; } S.render.render(S.cena, S.cam); };
+  F.desenha = () => {
+    if (!pronto || aquecendo) { S.sujo = true; return; }
+    feitos++; desenhou = true;
+    const medir = !fps.hidden && ext && !consulta && amostras % 6 === 0;
+    if (medir) { consulta = gl.createQuery(); if (consulta) gl.beginQuery(ext.TIME_ELAPSED_EXT, consulta); }
+    try {
+      if (!simples()) {
+        chama('pos', F.modulos.pos, 'desenha');
+        if (!F.modulos.pos.quebrou) return;
+        S.render.setRenderTarget(null); S.render.toneMapping = T.NeutralToneMapping;
+      }
+      S.render.render(S.cena, S.cam);
+    } finally { if (medir && consulta) gl.endQuery(ext.TIME_ELAPSED_EXT); }
+  };
 
   // Painel "Visual". Clique ou toque solta o foco, para as teclas voltarem ao jogo; pelo teclado (detail 0) o foco fica, para seguir navegando.
   const relogio = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
@@ -209,7 +254,7 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   const pre = Object.keys(PREDEF).map(k => bot(NOMES[k], () => muda(k), { value: k })), qual = el('output', { id: 'fxqual' }), opcoes = [];
   const linha = (nome, k, l) => el('div', { className: 'fxo' }, el('span', { textContent: nome }), grupo(nome, ...l.map(([t, v]) => { const b = bot(t, () => muda({ [k]: v })); opcoes.push([b, k, v]); return b; })));
   const chave = (id, nome, f) => { const b = bot('', f, { id, className: 'fxc', role: 'switch' }); b.append(el('span', { textContent: nome }), el('i')); return b; }, tres = ['Baixa', 'Média', 'Alta'].map((t, i) => [t, i]);
-  const auto = chave('fxauto', 'Resolução automática', () => muda({ auto: !F.q.auto })), mede = chave('fxmede', 'Mostrar FPS', () => { salvo.fps = !salvo.fps; guarda(); pinta(); }); auto.title = 'Baixa a resolução sozinha quando o desenho fica lento';
+  const auto = chave('fxauto', 'Resolução automática', () => muda({ auto: !F.q.auto })), mede = chave('fxmede', 'Mostrar FPS', () => { salvo.fps = !salvo.fps; limpaMedidas(); guarda(); pinta(); }); auto.title = 'Baixa a resolução sozinha quando o desenho fica lento';
   const ajustes = el('fieldset', { id: 'fxopcoes' }, linha('Resolução', 'resolucao', [['50%', .5], ['75%', .75], ['100%', 1]]), auto, linha('Sombras', 'sombra', tres), linha('Vegetação', 'vegetacao', tres), linha('Pós-processamento', 'pos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]]), linha('Partículas e vida', 'vida', tres), linha('Reflexos', 'reflexos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]])); ajustes.ariaLabel = 'Opções de qualidade';
   const abre = el('button', { type: 'button', id: 'fxabre', textContent: 'Visual' }), caixa = el('section', { id: 'fxpainel', hidden: true }, el('div', { className: 'cab' }, el('h2', { textContent: 'Visual' }), bot('Fechar', () => mostraPainel(false), { id: 'fxfecha' })),
     el('label', { htmlFor: 'fxhora' }, 'Hora do dia ', sai), hora, el('div', { className: 'fxl' }, ciclo, chuva), el('div', { className: 'cab fxq' }, el('h3', { textContent: 'Qualidade gráfica' }), qual), grupo('Predefinição de qualidade', ...pre), ajustes, mede);

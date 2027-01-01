@@ -266,7 +266,7 @@ function monta() {
   import('./efeitos/index.js').then(m => m.inicia({ S, Q, materiais, anoitece, sombra, PISO })).catch(x => console.error('efeitos', x));
 }
 const limpa = g => { g.removeFromParent(); const l = []; g.traverse(o => { if (o.geometry) l.push(o.geometry); }); l.forEach(x => x.dispose()); };      // junta antes de descartar: quem ouve o descarte pode tirar malhas do grupo
-function poeTorre(id) { const B = achaB(id), v = S.e.mudou[id] || {}, a = S.predios.get(id); if (a) limpa(a); const g = B.mundo ? S.bairro.torre(B, v) : B.p ? torre(B, S.e.codigo, v.andares, { ...B.cores, ...(v.cor && { parede: v.cor }) }) : baixo(B, S.e.codigo, Q.baixos.indexOf(B)); S.predios.set(id, g); S.mundo.add(g); sombra(); if (!S.refazendo) S.fx?.refez?.(); }
+function poeTorre(id) { if (S.dentro) S.dentro.corteTorres = null; const B = achaB(id), v = S.e.mudou[id] || {}, a = S.predios.get(id); if (a) limpa(a); const g = B.mundo ? S.bairro.torre(B, v) : B.p ? torre(B, S.e.codigo, v.andares, { ...B.cores, ...(v.cor && { parede: v.cor }) }) : baixo(B, S.e.codigo, Q.baixos.indexOf(B)); S.predios.set(id, g); S.mundo.add(g); sombra(); if (!S.refazendo) S.fx?.refez?.(); }
 function refaz() { S.refazendo = true; const c = S.e.codigo; S.fixos.forEach(limpa); solidos = []; S.fixos = [chao(c), cercas(c), verde(c), rua(c), ...Q.baixos.map((b, i) => b.id ? null : baixo(b, c, i)).filter(Boolean)]; S.solidos = solidos; S.fixos.forEach(g => S.mundo.add(g)); for (const b of [...TODOS, ...doBairro()]) poeTorre(b.id); S.refazendo = false; S.fx?.refez?.(); nomes(); }
 const sombra = () => { S.render.shadowMap.needsUpdate = true; S.sujo = true; };
 // Liga ou desliga o bairro em volta do quarteirão
@@ -302,8 +302,8 @@ function luz() {
 }
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro(agora) {
-  if (!$('quarteirao').hidden) { if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } S.fx?.passo?.(agora); const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * (S.jogo && S.bairro ? .07 : .18); S.sujo = true; }
-    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); S.bairro?.enquadra(S); if (S.corteNovo) { S.corteNovo = false; if (S.jogo) S.fx?.aquece?.(); } S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
+  if (!$('quarteirao').hidden) { S.fx?.medeInicio?.(); if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } S.fx?.passo?.(agora); const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * (S.jogo && S.bairro ? .07 : .18); S.sujo = true; }
+    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); S.bairro?.enquadra(S); if (S.corteNovo) { S.corteNovo = false; if (S.jogo) S.fx?.aquece?.(); } S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); S.fx?.medeFim?.(); } }
   requestAnimationFrame(quadro);
 }
 function nomes() { if (S.jogo) return $('qnomes').replaceChildren(); if (S.dentro) return nomesDentro(); $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? [...Q.predios, ...doBairro()] : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
@@ -334,6 +334,13 @@ const inteira = g => { g.visible = true; g.traverse(o => { if (o.userData.inteir
 // Esconde os prédios que ficariam na frente do andar aberto; nos andares baixos, também as árvores, os muros e os carros
 function tiraDaFrente() {
   const D = S.dentro, f = [Math.sin(S.az), Math.cos(S.az)], [cx, cy] = D.centro; planoTopo.constant = D.h - .2; S.bairro?.abre(D.id, planoTopo); planoAlto.constant = Math.max(1.1, D.h - .2); planoFrente.normal.set(-f[0], 0, -f[1]); planoFrente.constant = D.h < 13 ? f[0] * cx - f[1] * cy : 1e4;
+  // No jogo o corte parte do centro fixo do prédio. A posição do jogador
+  // não entra na conta. Durante o giro, S.az ainda muda a cada quadro.
+  if (S.jogo) {
+    const a = D.corteTorres;
+    if (a && a.az === S.az && a.h === D.h && a.quadro === S.quadro && a.total === S.predios.size) return;
+    D.corteTorres = { az: S.az, h: D.h, quadro: S.quadro, total: S.predios.size };
+  }
   for (const [id, g] of S.predios) { if (id === D.id) { g.visible = D.h > 1; continue; } const [x, y] = noQuadro(g.userData.centro), dx = x - cx, dz = cy - y, fundo = dx * f[0] + dz * f[1], lado = Math.abs(dx * f[1] - dz * f[0]); g.visible = !(fundo > 0 && lado < D.raio + 15 && g.userData.topo - (fundo - D.raio - 14) * .7 > D.h - 2); }
 }
 function caixaDentro() {

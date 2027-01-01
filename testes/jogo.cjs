@@ -22,6 +22,18 @@ const { chromium } = require('playwright'), fs = require('fs'); let falhas = 0; 
   })(), (async () => {
     const p = await abre({ width: 1000, height: 700 }); await joga(p); await vaiPara(p, 'azul'); ok('entrou no térreo', /Torre azul · Térreo/.test((await est(p)).lugar));
     await p.evaluate(() => jogo.usa(jogo.infos.find(i => i.acao === 'elevador'))); await p.click('.jandares button[title="5º andar"]'); await parado(p); let e = await est(p); ok('elevador até o 5º', /5º andar/.test(e.lugar) && e.livre, e.lugar);
+    ok('placas da rua ficam ocultas no prédio', await p.isHidden('#jnomes'));
+    const recorte = await p.evaluate(async () => {
+      const { tapado } = await import('./lod.js');
+      const caixa = { chao: [1, 0, 2, .5], y0: 0, y1: 1 };
+      const m = { eixo: 0, r: [0, 1, 4, 1.1], deslize: [0, 0], H: 2.7, vaos: [] };
+      const testa = () => tapado(caixa, [m], 1, 1, 1);
+      const parede = testa(), costas = tapado(caixa, [m], -1, 1, -1);
+      m.vaos.push([2.9, 3.5, .8, 2]); const janela = testa();
+      m.vaos = []; caixa.y1 = 1.9; const alto = testa();
+      return parede && !costas && !janela && !alto;
+    });
+    ok('isométrica só descarta a caixa inteira atrás de parede sem vão', recorte);
     const mapa5 = await p.evaluateHandle(() => jogo.mapa);
     await p.evaluate(() => jogo.usa(jogo.infos.find(i => i.acao === 'escada'))); await p.getByText('▲ Subir').click(); await parado(p); await p.waitForTimeout(300); ok('escada para o 6º', /6º andar/.test((await est(p)).lugar)); await p.evaluate(() => jogo.pelaEscada(jogo.infos.find(i => i.acao === 'escada'), false)); await parado(p); await p.waitForTimeout(300); e = await est(p); ok('escada de volta ao 5º', /5º andar/.test(e.lugar) && Math.abs(e.y) < .1, e.lugar);
     ok('reaproveita as colisões do 5º', await p.evaluate(m => m === jogo.mapa, mapa5)); await mapa5.dispose();

@@ -42,7 +42,7 @@ export class Vista {
     this.olho.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(this.inv.copy(mundo.matrixWorld).invert());
     for (let i = 0; i < 6; i++) { const s = i & 1 ? 1 : -1, c = i >> 1, a = e[3] + s * e[c], b = e[7] + s * e[4 + c], d = e[11] + s * e[8 + c], w = e[15] + s * e[12 + c], l = Math.sqrt(a * a + b * b + d * d); p[i * 4] = a / l; p[i * 4 + 1] = b / l; p[i * 4 + 2] = d / l; p[i * 4 + 3] = w / l; }
   }
-  caixa(b) { const p = this.pl; for (let i = 0; i < 24; i += 4) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x * (x > 0 ? b.x1 : b.x0) + y * (y > 0 ? b.y1 : b.y0) + z * (z > 0 ? b.z1 : b.z0) + p[i + 3] < 0) return false; } return true; }
+  caixa(b, margem = 0) { const p = this.pl; for (let i = 0; i < 24; i += 4) { const x = p[i], y = p[i + 1], z = p[i + 2]; if (x * (x > 0 ? b.x1 : b.x0) + y * (y > 0 ? b.y1 : b.y0) + z * (z > 0 ? b.z1 : b.z0) + p[i + 3] < -margem) return false; } return true; }
   esfera(x, y, z, r) { const p = this.pl; for (let i = 0; i < 24; i += 4) if (p[i] * x + p[i + 1] * y + p[i + 2] * z + p[i + 3] < -r) return false; return true; }
   // A esfera arrastada de a até b: fora só se as duas pontas estão do lado de fora do mesmo plano
   rastro(x, y, z, X, Y, Z, r) { const p = this.pl; for (let i = 0; i < 24; i += 4) { const d = p[i + 3] + r; if (p[i] * x + p[i + 1] * y + p[i + 2] * z + d < 0 && p[i] * X + p[i + 1] * Y + p[i + 2] * Z + d < 0) return false; } return true; }

@@ -42,12 +42,27 @@ function indices(geo, mt, I, i, v) {
 
 /* ---------- Versões leves ---------- */
 // Listas de triângulos já simplificadas, por móvel (o mesmo móvel vale para qualquer andar). O Worker só nasce quando um andar é fundido.
-const leves = new Map(), pedidos = new Map(), QTD = 5; let obreiro, vez = 0;
-function pede(malhas) {
-  if (obreiro === null) return Promise.resolve(); const cai = () => { obreiro = null; for (const f of pedidos.values()) f(); pedidos.clear(); };
+const leves = new Set(), pedidos = new Map(); let obreiro, vez = 0;
+function pede(malhas, bloco) {
+  if (obreiro === null) return Promise.resolve();
+  const cai = () => {
+    obreiro?.terminate(); obreiro = null; leves.clear();
+    for (const f of pedidos.values()) f();
+    pedidos.clear();
+  };
   try {
-    obreiro ||= Object.assign(new Worker(new URL('./lod-worker.js', import.meta.url), { type: 'module' }), { onerror: cai, onmessage: ({ data: { vez, r, erro } }) => { if (erro) console.warn('versões leves', erro); for (const { k, n } of r) leves.set(k, n); while (leves.size > 6000) leves.delete(leves.keys().next().value); pedidos.get(vez)?.(); pedidos.delete(vez); } });
-    obreiro.postMessage({ vez: ++vez, malhas }); const n = vez; return new Promise(f => pedidos.set(n, f));
+    obreiro ||= Object.assign(new Worker(new URL('./lod-worker.js', import.meta.url), { type: 'module' }), {
+      onerror: cai, onmessageerror: cai,
+      onmessage({ data: { vez, chaves, resultado, erro } }) {
+        if (erro) console.warn('versões leves', erro);
+        for (const k of chaves || []) leves.add(k);
+        while (leves.size > 6000) leves.delete(leves.values().next().value);
+        pedidos.get(vez)?.(resultado); pedidos.delete(vez);
+      }
+    });
+    const id = ++vez;
+    obreiro.postMessage({ vez: id, malhas, bloco, guardar: true });
+    return new Promise(f => pedidos.set(id, f));
   } catch { cai(); return Promise.resolve(); }
 }
 
@@ -67,6 +82,28 @@ const mFundo = new T.MeshDepthMaterial(); mFundo.onBeforeCompile = semLote; mFun
 export const AJUSTE = { erro: .35, erroSombra: 1, menor: 2, nivel: null };
 const mvp = new T.Matrix4(), mv = new T.Matrix4(), corpo = new T.Frustum();
 
+// Na ortográfica, todos os raios para a câmera são paralelos. Projeta a caixa
+// inteira do móvel no meio da parede. Na dúvida (até um canto no vão), desenha.
+// Coordenadas locais do andar. A posição da câmera e o zoom não mudam o resultado.
+export function tapado(p, paredes, dx, dy, dz) {
+  const [x0, z0, x1, z1] = p.chao;
+  for (const m of paredes) {
+    const eixo = m.eixo, normal = eixo ? dx : dz;
+    if (Math.abs(normal) < .01) continue;
+    const plano = (m.r[1 - eixo] + m.r[3 - eixo]) / 2;
+    const t0 = (plano - (eixo ? x0 : z0)) / normal, t1 = (plano - (eixo ? x1 : z1)) / normal;
+    const perto = Math.min(t0, t1), longe = Math.max(t0, t1);
+    if (perto <= .02 || p.y1 + longe * dy >= m.H - .02 || p.y0 + perto * dy < .02) continue;
+    const d = eixo ? dz : dx;
+    const a = p.chao[eixo] + Math.min(perto * d, longe * d) - .02;
+    const b = p.chao[eixo + 2] + Math.max(perto * d, longe * d) + .02;
+    if (a < m.r[eixo] || b > m.r[eixo + 2]) continue;
+    const s = m.deslize[eixo];
+    if (!m.vaos.some(v => b >= v[0] + s && a <= v[1] + s)) return true;
+  }
+  return false;
+}
+
 export class Faixas extends T.Mesh {
   // partes: [{ muro, cel, sombra, l: [{ k, v0, i0, n }], esfera, chao: [x0, z0, x1, z1] }], já na ordem da lista de triângulos; muros: [{ g: grupo }]
   constructor(geo, mat, partes, muros) {
@@ -76,16 +113,31 @@ export class Faixas extends T.Mesh {
     // trechos vizinhos, para desenhar do mais perto para o mais longe
     this.blocos = []; partes.forEach((p, i) => { const b = this.blocos.at(-1); if (b?.cel === p.cel) b.b = i + 1; else this.blocos.push({ cel: p.cel, a: i, b: i + 1, z: 0 }); });
   }
+  oculta(e) {
+    const M = this.paredes;
+    if (!M || M.pedido || !M.g.visible || e[6] <= 0) return null;
+    const dx = Math.fround(e[2]), dy = Math.fround(e[6]), dz = Math.fround(e[10]), versao = M.capas.instanceMatrix.version;
+    if (this.dx === dx && this.dy === dy && this.dz === dz && this.versao === versao) return this.ocultas;
+    // Durante o giro, desenha tudo até a direção se repetir.
+    if (this.dx !== dx || this.dy !== dy || this.dz !== dz) {
+      this.dx = dx; this.dy = dy; this.dz = dz; this.versao = -1; return null;
+    }
+    this.versao = versao;
+    const paredes = M.fixos.flatMap(w => w.v === 1 && w.objs?.[0]?.o.visible ? w.paredes : []);
+    this.ocultas = Uint8Array.from(this.partes, p => p.muro < 0 && p.y0 >= -.01 && tapado(p, paredes, dx, dy, dz));
+    return this.ocultas;
+  }
   onBeforeRender(R, cena, cam) { this.escolhe(R, cam, false); }
   onBeforeShadow(R, o, cam, luz) { this.escolhe(R, luz, true); }
   escolhe(R, cam, sombra) {
     const { partes, x, nivel, niveis: L, erro, ini, qtd, muro, muros, vivos, fora, _multiDrawStarts: S, _multiDrawCounts: C } = this, n = partes.length, tl = R.getRenderTarget(), pe = cam.projectionMatrix.elements, orto = !!cam.isOrthographicCamera, principal = !sombra && cam === AJUSTE.camera, px = (tl && !principal ? tl.height : R.domElement.height) * pe[5] / 2, vistas = principal ? comodosVistos : null;
     mv.multiplyMatrices(cam.matrixWorldInverse, this.matrixWorld); mvp.multiplyMatrices(cam.projectionMatrix, mv); corpo.setFromProjectionMatrix(mvp, R.coordinateSystem); const e = mv.elements, pl = corpo.planes, tol = (sombra ? AJUSTE.erroSombra : AJUSTE.erro) / px, menor = (sombra ? 1 : AJUSTE.menor) / px, by = this.geometry.index.array.BYTES_PER_ELEMENT;
+    const ocultas = principal && orto ? this.oculta(e) : null;
     vivos[0] = 1; for (let i = 0; i < muros.length; i++) vivos[i + 1] = muros[i].g.visible ? 1 : 0;
     if (vistas && this.emSalas !== salasVistas) { this.emSalas = salasVistas; const w = this.matrixWorld.elements; for (const p of partes) { const [a, b, c, d] = p.chao; p.salas = salasVistas.flatMap(({ r }, j) => c + w[12] > r[0] - .14 && a + w[12] < r[2] + .14 && d + w[14] > r[1] - .14 && b + w[14] < r[3] + .14 ? [j] : []); } }
     for (const b of this.blocos) b.z = -(e[2] * x[b.a * 4] + e[10] * x[b.a * 4 + 2]); if (!sombra) this.blocos.sort((a, b) => a.z - b.z);
     let q = 0, fim = -1; for (const { a, b } of this.blocos) for (let i = a; i < b; i++) {
-      if (!vivos[muro[i] + 1]) continue; const p = partes[i]; if (sombra && !p.sombra) continue; if (vistas && p.salas.length && !p.salas.some(s => vistas[s])) continue;
+      if (!vivos[muro[i] + 1] || ocultas?.[i]) continue; const p = partes[i]; if (sombra && !p.sombra) continue; if (vistas && p.salas.length && !p.salas.some(s => vistas[s])) continue;
       const X = x[i * 4], Y = x[i * 4 + 1], Z = x[i * 4 + 2], r = x[i * 4 + 3]; let dentro = true; for (let k = 0; k < 6; k++) { const t = pl[k], m = t.normal; if (m.x * X + m.y * Y + m.z * Z + t.constant < -r) { dentro = false; break; } } if (!dentro) continue;
       const longe = orto ? 1 : Math.max(cam.near, -(e[2] * X + e[6] * Y + e[10] * Z + e[14]) - r), u = tol * longe, d = r * 2 / (menor * longe);
       if (principal) { if (d < (fora[i] ? 1.15 : 1)) { fora[i] = 1; continue; } fora[i] = 0; } else if (d < 1) continue;
@@ -95,39 +147,17 @@ export class Faixas extends T.Mesh {
     }
     this._multiDrawCount = q;
   }
-  // Refaz só a lista de triângulos, com os níveis que já existem. Aos poucos: cada yield é uma parada possível.
-  *refina() {
-    const { partes } = this, n = partes.length, velha = this.geometry.index.array, erro = new Float32Array(n * QTD), ini = new Uint32Array(n * QTD), qtd = new Uint32Array(n * QTD);
-    ini.set(this.ini); qtd.set(this.qtd); const copias = []; let tot = velha.length;
-    // Se nenhum pedaço do móvel ficou mais leve, o nível aponta para o trecho anterior.
-    for (let l = 1; l < QTD; l++) {
-      for (let i = 0; i < n; i++) {
-        const j = l * n + i, inicio = copias.length; let mudou = false, q = 0;
-        for (const f of partes[i].l) {
-          const v = leves.get(f.k); let I = null;
-          if (v) {
-            erro[j] = Math.max(erro[j], v[l - 1].e);
-            if (v[l - 1].I) mudou = true;
-            for (let k = l - 1; k >= 0 && !I; k--) I = v[k].I;
-          }
-          copias.push(f, I); q += I?.length ?? f.n;
-        }
-        if (!mudou) { copias.length = inicio; ini[j] = ini[j - n]; qtd[j] = qtd[j - n]; }
-        else { ini[j] = tot; qtd[j] = q; tot += q; }
-      }
-      yield;
-    }
-    if (copias.length) {
-      const I = new velha.constructor(tot); I.set(velha); let d = velha.length;
-      for (let i = 0; i < copias.length; i += 2) {
-        const f = copias[i], v = copias[i + 1];
-        if (v) { for (let t = 0; t < v.length; t++) I[d++] = v[t] + f.v0; }
-        else { I.set(velha.subarray(f.i0, f.i0 + f.n), d); d += f.n; }
-        if (i % 128 === 0) yield;
-      }
-      this.geometry.setIndex(new T.BufferAttribute(I, 1));
-    }
-    Object.assign(this, { erro, ini, qtd, niveis: QTD }); this.nivel.fill(0);
+  // O Worker já tem as simplificações. Manda só os trechos e uma cópia
+  // dos índices originais, que continuam sendo desenhados enquanto ele trabalha.
+  refina() {
+    const bloco = { partes: this.partes.map(p => p.l), ini: this.ini, qtd: this.qtd, velha: this.geometry.index.array };
+    return pede(null, bloco);
+  }
+  aplica(r) {
+    if (!r) return;
+    if (r.I) this.geometry.setIndex(new T.BufferAttribute(r.I, 1));
+    Object.assign(this, { erro: r.erro, ini: r.ini, qtd: r.qtd, niveis: r.niveis });
+    this.nivel.fill(0);
   }
 }
 
@@ -159,7 +189,7 @@ export function* fundeAndar(originais, muros, mat) {
           if (uv && camada) U.set(uv, v * 2); i = indices(f.geo, f.mt, I, i, v); v += f.nv; const k = f.k && f.ni > 120 && f.mt.determinant() > 0 ? f.k : null; l.push({ k, v0, i0: ii, n: i - ii });
           if (k && !leves.has(k) && !faltam.has(k)) faltam.set(k, { k, P: q, N: M, U: uv || new Float32Array(f.nv * 2), I: f.geo.index ? f.geo.index.array : Uint32Array.from({ length: f.ni }, (_, j) => j) }); yield;
         }
-        Object.assign(p, { l, i0, n: i - i0, esfera: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2], chao: [x0, z0, x1, z1], salas: [] });
+        Object.assign(p, { l, i0, y0, y1, n: i - i0, esfera: [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2], chao: [x0, z0, x1, z1], salas: [] });
       }
       const geo = new T.BufferGeometry(); for (const [k, x, m, norma] of [['position', P, 3], ['normal', N, 4, true], ['color', c, 4, true], ['aUv', U, 2], ['aCam', a, 4]]) geo.setAttribute(k, new T.BufferAttribute(x, m, !!norma)); geo.setIndex(new T.BufferAttribute(I, 1)); geo.boundingSphere = new T.Sphere(new T.Vector3(...partes[0].esfera), 100);
       const o = new Faixas(geo, mat(lado), partes, muros); o.castShadow = partes.some(p => p.sombra); o.receiveShadow = true; malhas.push(o); yield;

@@ -248,7 +248,7 @@ function fusao(F, familiaDe) {
     const res = f.camadas = cam.pega(f.l.map(({ o }) => o.material.map).filter(Boolean)); yield* res.pinta(); yield 'quadro'; for (const q of f.l) q.camada = q.o.material.map ? res.de(q.o.material.map) : 0;
     const r = yield* fundeAndar(f.l, f.muros, piso);
     f.l = []; f.malhas = r.malhas; // se o andar mudar durante os envios, para() já consegue liberar os buffers
-    for (const o of r.malhas) { o.name = 'fundido_piso'; envia(o.geometry); yield 'quadro'; }
+    for (const o of r.malhas) { o.name = 'fundido_piso'; if (g.userData.soleiras) o.paredes = g.userData.muros; envia(o.geometry); yield 'quadro'; }
     g.add(...r.malhas); g.updateMatrixWorld(true); f.pede = r.pede;
   }
   // O mesmo Worker pode ler o próximo lote do IndexedDB enquanto simplifica o atual.
@@ -260,7 +260,18 @@ function fusao(F, familiaDe) {
       pendentes++; p.then(() => pendentes--);
     }
     while (pendentes) yield 'quadro';
-    for (const o of f.malhas) { yield* o.refina(); yield 'quadro'; }
+    // No máximo dois blocos em voo. Só troca o índice de uma malha viva por quadro.
+    const fila = [];
+    for (let i = 0; i < f.malhas.length || fila.length;) {
+      while (i < f.malhas.length && fila.length < 2) {
+        const o = f.malhas[i++], item = { o, pronto: false };
+        fila.push(item);
+        o.refina().then(r => { item.r = r; item.pronto = true; });
+      }
+      const a = fila.shift();
+      while (!a.pronto) yield 'quadro';
+      a.o.aplica(a.r); yield 'quadro';
+    }
     F.S.sujo = true;
   }
   const roda = (vai, ms) => { for (const ate = performance.now() + ms; performance.now() < ate;) { const r = vai.next(); if (r.done) return true; if (r.value === 'quadro') return false; } return false; };
@@ -315,12 +326,12 @@ function fusao(F, familiaDe) {
       comodos(); this.abre(g); if (!obra && fila.length) { const q = fila.shift(); obra = { g: q, f: separa(q) }; obra.vai = fundePiso(q, obra.f); }
       if (!obra) {
         let f = pisos.get(g); if (!f?.afina) { f = null; for (const p of pisos.values()) if (p.afina) { f = p; break; } }
-        if (f && roda(f.afina, 3)) f.afina = null;
+        if (f && roda(f.afina, S.jogo ? 1.5 : 3)) f.afina = null;
         return;
       }
-      let fim = true; try { fim = !obra.f.l.length && !obra.f.malhas.length || roda(obra.vai, obra.visto ? 14 : 4); } catch (x) { console.error('fusão do andar', x); tira(obra.f); obra.f = { malhas: [], originais: [] }; } if (!fim) return;
+      let fim = true; try { fim = !obra.f.l.length && !obra.f.malhas.length || roda(obra.vai, S.jogo ? 2 : obra.visto ? 14 : 4); } catch (x) { console.error('fusão do andar', x); tira(obra.f); obra.f = { malhas: [], originais: [] }; } if (!fim) return;
       const { g: q, f } = obra; obra = null; pisos.delete(q); pisos.set(q, f); if (f.pede) f.afina = afina(f); avisos.get(q)?.(); avisos.delete(q); for (const [v] of pisos) { if (pisos.size < 5) break; if (v !== g && v !== q) larga(v); }
-      if (frio) { frio = false; if (q === g) F.segura(F.aqueceFora(q)); } S.render.shadowMap.needsUpdate = true;
+      if (frio) { frio = false; if (q === g) F.segura(F.aqueceFora(q)); } if (q === g) S.render.shadowMap.needsUpdate = true;
     },
     // Um andar que acabou de aparecer passa na frente. Chamado também antes do desenho, para as originais nunca chegarem a ser vistas.
     abre(g) { if (!g || pisos.has(g) || obra?.visto && obra.g === g) return; if (obra?.g === g) { obra.visto = true; desde = performance.now(); return; } if (obra) { const q = obra.g; para(); if (avisos.has(q)) fila.unshift(q); } const i = fila.indexOf(g); if (i >= 0) fila.splice(i, 1); desde = performance.now(); obra = { g, visto: true, f: separa(g) }; obra.vai = fundePiso(g, obra.f); },

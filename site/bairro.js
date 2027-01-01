@@ -186,9 +186,9 @@ export class Bairro {
   // Põe uma peça na cena e devolve o item, que liga e desliga sozinho. m: lugar e ângulo, para as torres
   item(tipo, { P, tam }, m, g = null) {
     const por = new Map(), it = { x0: 1e9, y0: 1e9, z0: 1e9, x1: -1e9, y1: -1e9, z1: -1e9, d: 0, visto: false, liga: true, u: null, tam, g, partes: [] }; for (const [cor, l] of coresDe(P)) { const f = familia(cor, tipo === 'torres'); if (!por.has(f)) por.set(f, []); por.get(f).push([cor, l]); }
-    for (const [f, l] of por) { let nv = 0, ni = 0; for (const [, t] of l) { nv += mede(t); ni += t.length / 3; } if (!ni) continue; const p = this.lote(tipo, f).pega(nv, ni); let v = p.v, x = p.i; for (const [cor, t] of l) [v, x] = escreve(p, v, x, t, cor, m, it); p.l.manda(p); it.partes.push(p); } this.itens.push(it); return it;
+    for (const [f, l] of por) { let nv = 0, ni = 0; for (const [, t] of l) { nv += mede(t); ni += t.length / 3; } if (!ni) continue; const p = this.lote(tipo, f).pega(nv, ni); let v = p.v, x = p.i; for (const [cor, t] of l) [v, x] = escreve(p, v, x, t, cor, m, it); p.l.manda(p); it.partes.push(p); } this.recorte = null; this.itens.push(it); return it;
   }
-  tira(it) { for (const p of it.partes) p.l.solta(p); this.itens.splice(this.itens.indexOf(it), 1); }
+  tira(it) { this.recorte = null; for (const p of it.partes) p.l.solta(p); this.itens.splice(this.itens.indexOf(it), 1); }
   // Uma unidade tem a versão simples, sempre pronta, e a detalhada, que só existe de perto
   unidade(tipo, q, caixa, simples, faz, m, g) { const u = { tipo, q, caixa, faz, m, g, simples: simples.map(p => this.item(tipo === 'casas' || tipo === 'torres' ? tipo : 'quadras', p, m, g)), det: null, oculta: false }; for (const it of u.simples) it.u = u; this.unidades.push(u); return u; }
   monta() {
@@ -239,7 +239,20 @@ export class Bairro {
     const V = this.vista, l = V.lista ||= [], campo = !!S.cam.isPerspectiveCamera; this.S = S; uAcesa.value = S.noite ? .85 : 0; V.poe(S.cam, S.mundo, S.canvas.clientHeight || 1);
     // Na terceira pessoa a câmera já desvia dos prédios: nenhum fica escondido
     if (campo && !S.dentro) { if (this.sumidas.size) { this.someCasas(new Map()); this.deve = true; } for (const [id, g] of S.predios) if (!g.visible) { g.visible = true; window.jogo?.cortados?.delete(id); this.deve = true; } }
-    if (this.itens.length + this.extras.length > V.cap) V.cresce(this.itens.length * 2); let n = 0; for (const it of this.itens) { it.visto = false; if (this.aceso(it) && V.caixa(it) && (it.tam > 9 || it.tam * V.ponto(it) > .2)) l[n++] = it; } for (const e of this.extras) { e.visto = false; if (V.caixa(e)) l[n++] = e; }
+    // No interior isométrico, guarda uma seleção maior que o quadro. A margem
+    // de 5 m permite andar sem varrer o bairro. Visibilidade e cortes continuam
+    // sendo conferidos em cada quadro, inclusive depois de um reflexo.
+    let itens = this.itens;
+    if (S.dentro && !campo) {
+      const e = V.pv.elements, c = this.recorte;
+      if (!c || c.andar !== S.dentro || c.k !== S.dentro.k || c.alto !== S.canvas.clientHeight ||
+          c.m.some((x, i) => i < 12 && Math.abs(x - e[i]) > 1e-9) || c.olho.distanceToSquared(V.olho) > 16) {
+        const lista = itens.filter(it => V.caixa(it, 5));
+        this.recorte = { andar: S.dentro, k: S.dentro.k, alto: S.canvas.clientHeight, m: e.slice(), olho: V.olho.clone(), lista };
+      }
+      itens = this.recorte.lista;
+    } else this.recorte = null;
+    if (this.itens.length + this.extras.length > V.cap) V.cresce(this.itens.length * 2); let n = 0; for (const it of itens) { it.visto = false; if (this.aceso(it) && V.caixa(it) && (it.tam > 9 || it.tam * V.ponto(it) > .2)) l[n++] = it; } for (const e of this.extras) { e.visto = false; if (V.caixa(e)) l[n++] = e; }
     const ordem = campo ? V.tapa(l, n) : null; for (const x of this.lotes.values()) { x.cabe(); x.vista.n = 0; }
     for (let i = 0; i < n; i++) { const it = ordem ? l[ordem[i] % 16384] : l[i]; if (ordem ? !it.visto : !(it.visto = true)) continue; if (it.partes) for (const p of it.partes) junta(p.l.vista, p); }
     for (const x of this.lotes.values()) this.troca(x, x.vista); for (const o of this.grupo.aberta.children) o.geometry = o.userData.lote.o.geometry; const t = this.aberta && this.torres.get(this.aberta); this.grupo.aberta.visible = !!t && t.g.visible;

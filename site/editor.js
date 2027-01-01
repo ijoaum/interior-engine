@@ -207,11 +207,15 @@ function poeModelos() {
 }
 const furoDe = S => { if (!estado.predio || (estado.predio.andar === 0 && !semFuro)) return; const o = estado.objetos.find(o => o.modulo === 'escada-predio' && o.sala === S.id); if (!o) return; const l = limites(o); return [l[0] - S.x, l[1] - S.x, l[4] - S.y, l[5] - S.y]; };
 let semFuro = false;
-function criarTudo(soInteiras = false) {
+function* criaSalas(soInteiras) {
   if (!estado.salas) return criarComodo(estado.comodo, vaosDe(unica()));
   const g = new T.Group(), l = aberturas(); g.name = 'casa';
-  for (const S of estado.salas) { const c = criarComodo({ ...S, altura: estado.comodo.altura, furo: furoDe(S), laje: !!estado.predio, soInteiras }, vaosDe(S, l), 5); c.name = 'sala_' + S.id; c.userData.sala = S.id; c.position.set(S.x / 100, 0, S.y / 100); g.add(c); }
+  for (const S of estado.salas) { const c = criarComodo({ ...S, altura: estado.comodo.altura, furo: furoDe(S), laje: !!estado.predio, soInteiras }, vaosDe(S, l), 5); c.name = 'sala_' + S.id; c.userData.sala = S.id; c.position.set(S.x / 100, 0, S.y / 100); g.add(c); yield; }
   return g;
+}
+function criarTudo(soInteiras = false) {
+  const obra = criaSalas(soInteiras);
+  for (;;) { const r = obra.next(); if (r.done) return r.value; }
 }
 function sincroniza() {
   if (foco && !estado.salas?.some(s => s.id === foco)) foco = null; if (apto !== null && !estado.salas?.some(s => s.ap === apto)) apto = null;
@@ -706,9 +710,9 @@ async function preparaPiso(e) {
 }
 // Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
 function* pisoDoJogo() {
-  const g = new T.Group(), w = criarTudo(true), usados = []; yield;
+  const g = new T.Group(), w = yield* criaSalas(true), usados = []; yield;
   const vistos = [], muros = new Map(), donos = new Map(), muro = k => { if (!muros.has(k)) muros.set(k, new T.Group()); return muros.get(k); }; Object.assign(g.userData, { vistos, donos }); const lista = listaParedes(w), soleiras = new T.Group(), altos = new Map();
-  for (const c of w.children) for (const x of [...c.children]) if (x.name.startsWith('parede_')) { const pe = x.clone(); soleiras.add(pe); pe.position.add(c.position); pe.children[0].geometry = new T.BoxGeometry(...(x.userData.nx ? [.1, .09, x.userData.comp / 100] : [x.userData.comp / 100, .09, .1])); pe.children[0].rotation.set(0, 0, 0); pe.children[0].position.set(...x.userData.pe); x.position.add(c.position); muro(`m:${c.userData.sala}:${x.userData.giro}`).add(x); }
+  for (const c of w.children) { yield; for (const x of [...c.children]) if (x.name.startsWith('parede_')) { const pe = x.clone(); soleiras.add(pe); pe.position.add(c.position); pe.children[0].geometry = new T.BoxGeometry(...(x.userData.nx ? [.1, .09, x.userData.comp / 100] : [x.userData.comp / 100, .09, .1])); pe.children[0].rotation.set(0, 0, 0); pe.children[0].position.set(...x.userData.pe); x.position.add(c.position); muro(`m:${c.userData.sala}:${x.userData.giro}`).add(x); } }
   const base = o => o.sobre ? base(acha(o.sobre)) : o, some = o => MODULOS[base(o).modulo].apoio !== 'teto', dono = o => { const b = base(o); return suspenso(b) ? `m:${b.sala || salaDe(b).id}:${b.giro}` : !/^(escada|elevador)/.test(b.modulo) && medidasDe(b).altura > 150 ? 'a:' + b.id : null; };
   g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = dono(o); if (k) { donos.set(o.id, k); if (k[0] === 'a') altos.set(k, medidasDe(base(o)).altura / 100); } if (/^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); yield; }
   const r = compacta(g, true), partes = new Map(); for (const [k, m] of muros) { yield; const f = compacta(m, true); f.name = k; f.userData.muro = k; r.add(f); partes.set(k, [{ o: f, y: 0, b: 0 }]); } usados.forEach(larga);
@@ -723,13 +727,20 @@ let pisoBase = null;
 // Devolve o estado ao editor entre fatias: ele e o jogo podem usar estilos e plantas diferentes.
 async function adiantaPiso(e, q, comJogo) {
   const { cede } = await import('./efeitos/trabalho.js'), obra = comJogo ? pisoDoJogo() : pisoDeVisita(e, true); let g;
-  while (!(g = desenhaPiso(e, q, comJogo, !comJogo, obra))) await cede();
+  // Ceder a fila de tarefas pode executar várias fatias antes de a tela atualizar.
+  // No jogo, só uma por quadro, com pelo menos 1 ms para avançar numa máquina ocupada.
+  do {
+    const inicio = comJogo ? await new Promise(requestAnimationFrame) : performance.now();
+    const verba = comJogo ? Math.max(1, Math.min(3, 15 - (performance.now() - inicio))) : 5;
+    g = desenhaPiso(e, q, comJogo, !comJogo, obra, verba);
+    if (!comJogo && !g) await cede();
+  } while (!g);
   return g;
 }
-function desenhaPiso(e, q, comJogo, comMuros, obra) {
+function desenhaPiso(e, q, comJogo, comMuros, obra, verba = 5) {
   const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo); regraAntiga = true;
   try {
-    const p = obra || (comJogo ? pisoDoJogo() : pisoDeVisita(e, comMuros)), ate = performance.now() + 5;
+    const p = obra || (comJogo ? pisoDoJogo() : pisoDeVisita(e, comMuros)), ate = performance.now() + verba;
     do { const r = p.next(); if (r.done) return r.value; } while (!obra || performance.now() < ate);
     return null;
   } finally { regraAntiga = false; [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }

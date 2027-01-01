@@ -15,11 +15,55 @@ function niveis({ P, N, U, I }) {
     antes = r.length; erro = Math.max(erro, x); return { I: n > 65535 ? r : new Uint16Array(r), e: erro };
   });
 }
-onmessage = async ({ data: { vez, malhas } }) => {
+// Os cinco níveis compartilham os intervalos sem alteração.
+const leves = new Map(), QTD = NIVEIS.length + 1;
+function montaIndices(base) {
+  const { partes, velha } = base, n = partes.length;
+  const erro = new Float32Array(n * QTD), ini = new Uint32Array(n * QTD), qtd = new Uint32Array(n * QTD);
+  let I = null;
+  ini.set(base.ini); qtd.set(base.qtd); const copias = []; let tot = velha.length;
+  // Se nenhum pedaço do móvel ficou mais leve, o nível aponta para o trecho anterior.
+  for (let l = 1; l < QTD; l++) {
+    for (let i = 0; i < n; i++) {
+      const j = l * n + i, inicio = copias.length; let mudou = false, q = 0;
+      for (const f of partes[i]) {
+        const v = leves.get(f.k); let I = null;
+        if (v) {
+          erro[j] = Math.max(erro[j], v[l - 1].e);
+          if (v[l - 1].I) mudou = true;
+          for (let k = l - 1; k >= 0 && !I; k--) I = v[k].I;
+        }
+        copias.push(f, I); q += I?.length ?? f.n;
+      }
+      if (!mudou) { copias.length = inicio; ini[j] = ini[j - n]; qtd[j] = qtd[j - n]; }
+      else { ini[j] = tot; qtd[j] = q; tot += q; }
+    }
+  }
+  if (copias.length) {
+    I = new velha.constructor(tot); I.set(velha); let d = velha.length;
+    for (let i = 0; i < copias.length; i += 2) {
+      const f = copias[i], v = copias[i + 1];
+      if (v) { for (let t = 0; t < v.length; t++) I[d++] = v[t] + f.v0; }
+      else { I.set(velha.subarray(f.i0, f.i0 + f.n), d); d += f.n; }
+    }
+  }
+  return { I, erro, ini, qtd, niveis: QTD };
+}
+
+onmessage = async ({ data: { vez, malhas, bloco, guardar } }) => {
   try {
+    if (bloco) {
+      const resultado = montaIndices(bloco);
+      return postMessage({ vez, resultado }, Object.values(resultado).filter(ArrayBuffer.isView).map(a => a.buffer));
+    }
     // Um registro por lote, incluindo os vértices na chave: trocar o modelo mantendo o id invalida o resultado.
     const chave = chaveDe('lod', ['meshoptimizer 1.3.0', niveis, NIVEIS, PESO_N, PESO_UV], malhas);
     const r = await guardado(chave, async () => { await M.ready; return malhas.map(m => ({ k: m.k, n: niveis(m) })); });
+    if (guardar) {
+      for (const { k, n } of r) leves.set(k, n);
+      while (leves.size > 6000) leves.delete(leves.keys().next().value);
+      return postMessage({ vez, chaves: r.map(m => m.k) });
+    }
     postMessage({ vez, r }, r.flatMap(m => m.n.flatMap(x => x.I ? [x.I.buffer] : [])));
   } catch (x) { postMessage({ vez, r: [], erro: String(x) }); }
 };

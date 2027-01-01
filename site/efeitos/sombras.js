@@ -127,17 +127,37 @@ export function criaSombras(F) {
   // Esferas que envolvem cada móvel, no mundo: [x, y, z, raio]
   function esferas(x) {
     const { o, ser } = x, l = x.l ||= []; if (ser) { const p = ser.g.position; l.length = 1; l[0] = [p.x, p.y + .9, p.z, ser.deitado ? 2.2 : 1.35]; return l; }
-    const s = o.geometry.boundingSphere; if (o.isInstancedMesh) { l.length = o.count; for (let i = 0; i < o.count; i++) { M.fromArray(o.instanceMatrix.array, i * 16).premultiply(o.matrixWorld); bola.copy(s).applyMatrix4(M); l[i] = [bola.center.x, bola.center.y, bola.center.z, bola.radius]; } return l; }
+    const s = o.geometry.boundingSphere; if (o.isInstancedMesh) {
+      // As portas só mudam ao abrir, fechar ou acompanhar uma parede.
+      if (o.pecas && x.versao === o.instanceMatrix.version && l.length === o.count) return l;
+      x.versao = o.instanceMatrix.version;
+      l.length = o.count; for (let i = 0; i < o.count; i++) { M.fromArray(o.instanceMatrix.array, i * 16).premultiply(o.matrixWorld); bola.copy(s).applyMatrix4(M); l[i] = [bola.center.x, bola.center.y, bola.center.z, bola.radius]; } return l; }
     bola.copy(s).applyMatrix4(o.matrixWorld); l.length = 1; l[0] = [bola.center.x, bola.center.y, bola.center.z, o.isSkinnedMesh ? max(2, bola.radius) : bola.radius]; return l;
   }
   function soma(l, a, b, c, d) { for (let i = 0; i < l.length; i++) { const r = l[i]; if (a <= r[2] && c >= r[0] && b <= r[3] && d >= r[1]) { l.splice(i, 1); return soma(l, min(a, r[0]), min(b, r[1]), max(c, r[2]), max(d, r[3])); } } l.push([a, b, c, d]); }
   function poeMoveis(c) {
-    const novos = [], l = [], t = c.tam, e = c.M.elements;
+    // Portas paradas já estão no atlas. Só restauramos a região delas
+    // quando o lote muda. Ao limpar uma região sob o personagem, as portas
+    // são redesenhadas junto com ele para restaurar as sobreposições.
+    const portas = [];
+    for (const x of moveis) if (x.o.pecas && x.vivo) portas.push(x.o.id, x.versao, x.o.count);
+    const mudou = c.cheio || c.portas?.length !== portas.length || portas.some((v, i) => c.portas[i] !== v);
+    const novas = [], novos = [], l = [], t = c.tam, e = c.M.elements;
     for (const x of moveis) {
-      if (!x.vivo) continue; let entra = false; for (const [X, Y, Z, r] of x.l) { const a = (e[0] * X + e[4] * Y + e[8] * Z + e[12]) * t, b = (e[1] * X + e[5] * Y + e[9] * Z + e[13]) * t, k = r / c.info.y + 2, x0 = max(0, floor((a - k) / 32) * 32), y0 = max(0, floor((b - k) / 32) * 32), x1 = min(t, ceil((a + k) / 32) * 32), y1 = min(t, ceil((b + k) / 32) * 32); if (x0 >= x1 || y0 >= y1) continue; entra = true; soma(novos, x0, y0, x1, y1); }
+      if (!x.vivo) continue;
+      const porta = !!x.o.pecas;
+      if (porta && !mudou) { l.push(x.o); continue; }
+      let entra = false; for (const [X, Y, Z, r] of x.l) { const a = (e[0] * X + e[4] * Y + e[8] * Z + e[12]) * t, b = (e[1] * X + e[5] * Y + e[9] * Z + e[13]) * t, k = r / c.info.y + 2, x0 = max(0, floor((a - k) / 32) * 32), y0 = max(0, floor((b - k) / 32) * 32), x1 = min(t, ceil((a + k) / 32) * 32), y1 = min(t, ceil((b + k) / 32) * 32); if (x0 >= x1 || y0 >= y1) continue; entra = true; soma(porta ? novas : novos, x0, y0, x1, y1); }
       if (entra) l.push(x.o);
     }
-    const mexe = c.cheio ? [[0, 0, t, t]] : c.sujos.map(r => [...r]); if (!c.cheio) for (const r of novos) soma(mexe, ...r); if (!mexe.length) return; c.cheio = false; c.sujos = novos;
+    const mexe = c.cheio ? [[0, 0, t, t]] : c.sujos.map(r => [...r]);
+    if (!c.cheio) {
+      for (const r of novos) soma(mexe, ...r);
+      if (mudou) for (const r of [...(c.regioes || []), ...novas]) soma(mexe, ...r);
+    }
+    if (mudou) { c.portas = portas; c.regioes = novas; }
+    if (!mexe.length) return;
+    c.cheio = false; c.sujos = novos;
     telas(() => copia(c, mexe)); desenha(l, G.mapa.rt, c.cam, t, c.x); telas(() => blocos(c, mexe));
   }
 

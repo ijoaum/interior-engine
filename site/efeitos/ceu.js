@@ -236,6 +236,9 @@ void main() { vN = uv; vD = vec3( ( uv.x + projectionMatrix[2][0] ) / projection
     // Nas outras, sombras.js guarda os mapas. O distante segue o personagem ou a vista no bairro; o próximo fica em volta do personagem ou do centro da vista
     const B = S.bairro && !D, L = B && !J && S.luzEm, r0 = L ? L[2] : R; if (B) { if (J) t.copy(J.pos).setY(0); else if (L) S.mundo.localToWorld(t.set(L[0], 0, -L[1])); } longe.foco.copy(t); longe.dir.copy(dir); longe.r = r0; longe.prof = max(460, r0 * 2.6 + 120); dado.copy(dir); poe(sol, t, r0, 240);
     const meio = orto ? max(cam.right - cam.left, cam.top - cam.bottom) / 2 / (cam.zoom || 1) : 0; if (J) foco.copy(J.pos); else foco.copy(cam.position).addScaledVector(t.set(-e[8], -e[9], -e[10]), n.w); if (J && !orto) foco.addScaledVector(t.set(-e[8], 0, -e[10]).normalize(), 12);
+    // Em andares que cabem no mapa próximo, o centro é fixo. Andar entre
+    // cômodos não invalida a sombra estática. Luz e paredes ainda a invalidam.
+    if (J && orto && D?.k && R <= 24) foco.copy(longe.foco);
     proximo.r = J ? 24 : lim(Math.ceil(meio / 8) * 8, 16, 64); proximo.foco.copy(foco); proximo.dir.copy(dir); const usa = J || D || meio < 85;
     sombras.pede({ longe, perto: usa ? proximo : null, chave: `${!!J}|${D ? D.id + D.k : ''}|${!!S.bairro}` });
   }
