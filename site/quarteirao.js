@@ -1,6 +1,5 @@
 // Quarteirão: ruas, lotes, torres com fachada e paisagismo. Cada prédio pode ser aberto e percorrido andar por andar.
 import * as T from 'three';
-import { GLTFExporter } from './vendor/GLTFExporter.js';
 import { QUARTEIRAO } from './quarteirao-dados.js';
 import { geraPiso } from './plantas-torre.js';
 import { MODULOS } from './modulos.js';
@@ -257,8 +256,8 @@ const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S.e)); }
 function monta() {
   const canvas = $('qcena'), render = new T.WebGLRenderer({ canvas, antialias: true }), cena = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 2600); cena.background = new T.Color('#bcd9e2');
   render.shadowMap.enabled = true; render.shadowMap.autoUpdate = false; render.shadowMap.type = T.PCFSoftShadowMap;
-  const ceu = new T.HemisphereLight('#f7fbff', '#d2c8b8', 2.45), sol = new T.DirectionalLight('#fff1da', 2.35); sol.castShadow = true; sol.shadow.mapSize.set(4096, 4096); sol.shadow.bias = -.0006; sol.shadow.normalBias = .12; Object.assign(sol.shadow.camera, { left: -128, right: 128, top: 128, bottom: -128, near: 1, far: 460 }); const mundo = new T.Group(); cena.add(ceu, sol, sol.target, mundo);
-  S = { mundo, quadro: null, bairro: null, luzEm: null, canvas, render, cena, cam, ceu, sol, e: lido(), predios: new Map(), fixos: [], az: Math.PI / 4, quarto: 0, zoom: 1, pan: new T.Vector2(), sel: null, sujo: true };
+  const ceu = new T.HemisphereLight('#f7fbff', '#d2c8b8', 2.45), sol = new T.DirectionalLight('#fff1da', 2.35); sol.castShadow = true; sol.shadow.mapSize.setScalar(api.celular ? 2048 : 4096); sol.shadow.bias = -.0006; sol.shadow.normalBias = .12; Object.assign(sol.shadow.camera, { left: -128, right: 128, top: 128, bottom: -128, near: 1, far: 460 }); const mundo = new T.Group(); cena.add(ceu, sol, sol.target, mundo);
+  S = { mundo, quadro: null, bairro: null, luzEm: null, canvas, render, cena, cam, ceu, sol, e: api.celular ? { codigo: 'QUADRA', mudou: {} } : lido(), predios: new Map(), fixos: [], az: Math.PI / 4, quarto: 0, zoom: 1, pan: new T.Vector2(), sel: null, sujo: true };
   refaz(); controles(); new ResizeObserver(() => { S.sujo = true; }).observe(canvas); requestAnimationFrame(quadro);
 }
 const limpa = g => { g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); };
@@ -296,8 +295,8 @@ function luz() {
 }
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro(agora) {
-  if (!$('quarteirao').hidden) { if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * (S.jogo && S.bairro ? .07 : .18); S.sujo = true; }
-    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); S.render.render(S.cena, S.cam); } }
+  if (!$('quarteirao').hidden) { if (S.jogo && S.jogo.quadro(agora) !== false) S.sujo = true; const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * (S.jogo && S.bairro ? .07 : .18); S.sujo = true; }
+    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(api.celular?.resolucao || 2, devicePixelRatio); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); S.render.render(S.cena, S.cam); } }
   requestAnimationFrame(quadro);
 }
 function nomes() { if (S.jogo) return $('qnomes').replaceChildren(); if (S.dentro) return nomesDentro(); $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? [...Q.predios, ...doBairro()] : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
@@ -345,7 +344,9 @@ function sai(volta = true) {
 // Andares prontos, gerados uma vez por ferramentas/gerar-andares.cjs. Só o que não está lá é gerado na hora: outro código ou andares a mais.
 const prontos = new Map(), conjunto = () => Object.values(MODULOS).filter(m => m.papel?.length).length;
 async function dadosPiso(id, k) {
+  // api.andar: a versão para celular lê um andar por vez, já pronto
   const T = achaB(id); if (T.modelo) { const e = await dadosPiso(T.modelo, k ? 1 + (k - 1 + T.salto) % (achaB(T.modelo).andares - 1) : 0); return { ...e, nome: T.nome, predio: { tipos: [{ nome: T.nome, terreo: !k }], pilha: [0], andar: 0 } }; }
+  if (api.andar) { const nome = T.nome; return { versao: 3, estilo: 'atlas', nome, comodo: { ...COMODO }, predio: { tipos: [{ nome, terreo: !k }], pilha: [0], andar: 0 }, ...await api.andar(id, k) }; }
   if (!prontos.has(id)) prontos.set(id, fetch(`./andares/${id}.json`).then(r => r.ok ? r.json() : null).catch(() => null));
   const p = await prontos.get(id), e = p && p.codigo === S.e.codigo && p.conjunto === conjunto() && p.pisos[k]; return e ? { versao: 3, estilo: 'atlas', nome: achaB(id).nome, comodo: { ...COMODO }, predio: { tipos: [{ nome: achaB(id).nome, terreo: !k }], pilha: [0], andar: 0 }, ...e } : planta(id, k, S.e.codigo).estado;
 }
@@ -423,7 +424,7 @@ async function joga() {
   b.disabled = false; $('qaviso').textContent = '';
 }
 export { joga };
-export async function glb() { S.jogo?.fim(); const g = new T.Group(); g.name = S.bairro ? 'bairro' : 'quarteirao'; for (const x of [...S.fixos, ...(S.bairro ? [S.bairro.g] : []), ...S.predios.values()]) { const c = x.clone(); c.visible = true; g.add(c); if (S.bairro) c.traverse(o => { if (o.isMesh && !o.visible) o.userData.fora = true; }); } return new Uint8Array(await new GLTFExporter().parseAsync(g, { binary: true })); }
+export async function glb() { const { GLTFExporter } = await import('./vendor/GLTFExporter.js'); S.jogo?.fim(); const g = new T.Group(); g.name = S.bairro ? 'bairro' : 'quarteirao'; for (const x of [...S.fixos, ...(S.bairro ? [S.bairro.g] : []), ...S.predios.values()]) { const c = x.clone(); c.visible = true; g.add(c); if (S.bairro) c.traverse(o => { if (o.isMesh && !o.visible) o.userData.fora = true; }); } return new Uint8Array(await new GLTFExporter().parseAsync(g, { binary: true })); }
 export function mostra(v = true, editor, bairro) {
   if (editor) api = editor; const s = $('quarteirao'); s.hidden = !v; document.body.classList.toggle('noquarteirao', v); if (!v) { $('abrequarteirao').focus({ preventScroll: true }); return; } $('volta').hidden = true;
   if (!S) monta(); S.sujo = true; S.canvas.focus({ preventScroll: true }); if (bairro !== undefined) return mudaBairro(bairro);
@@ -431,4 +432,4 @@ export function mostra(v = true, editor, bairro) {
 export const estado = () => ({ ...S.e, sel: S.sel, triangulos: Math.round([...S.fixos, ...S.predios.values()].reduce((t, g) => { g.traverse(o => { if (o.isMesh) t += o.geometry.attributes.position.count / 3; }); return t; }, 0)), bairro: S.bairro ? doBairro().length : 0, detalhados: S.bairro ? doBairro().filter(b => S.predios.get(b.id).userData.det).length : 0, chamadas: S.render.info.render.calls, desenhados: S.render.info.render.triangles, dentro: S.dentro && { id: S.dentro.id, k: S.dentro.k, n: S.dentro.n, foco: S.dentro.foco, pronto: S.dentro.aberto === S.dentro.pisos.get(S.dentro.k) && !!S.dentro.aberto, piso: S.dentro.aberto } });
 export const lista = () => doBairro().map(B => ({ id: B.id, nome: B.nome, modelo: B.modelo, andares: B.andares, x: B.mundo.x, y: B.mundo.y }));
 export const vista = v => { Object.assign(S, v); if (v.pan) S.pan = new T.Vector2(...v.pan); poePiso(); luz(); };
-export const abrePredio = entraPredio;
+export const abrePredio = entraPredio, giro = () => S.quarto;

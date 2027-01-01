@@ -101,7 +101,7 @@ function juntaCasas(q, i, det) {
 
 /* ---------- O bairro na cena ---------- */
 export class Bairro {
-  constructor(ctx) { this.c = ctx; this.quadras = []; this.fixos = []; this.g = new T.Group(); this.g.name = 'bairro'; this.fila = []; this.caixa = caixaDe(D.base); this.centro = [(this.caixa[0] + this.caixa[2]) / 2, (this.caixa[1] + this.caixa[3]) / 2]; }
+  constructor(ctx) { this.c = ctx; this.quadras = []; this.fixos = []; this.g = new T.Group(); this.g.name = 'bairro'; this.fila = []; this.base = D.base; this.caixa = caixaDe(D.base); this.centro = [(this.caixa[0] + this.caixa[2]) / 2, (this.caixa[1] + this.caixa[3]) / 2]; }
   monta() {
     const chao = chaoGeral(); this.fixos = [chao]; D.quadras.forEach((q, i) => { const f = quadraFixa(q, i), casas = juntaCasas(q, i, false); const s = { q, i, fixa: f, partes: { casas: [casas, null], muros: [muros(q, false), null], plantas: [plantas(q, i, false), null] }, perto: false }; this.quadras.push(s); this.g.add(f, ...Object.values(s.partes).map(p => p[0])); }); this.g.add(chao);
   }

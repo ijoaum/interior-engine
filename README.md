@@ -50,6 +50,10 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `jogo.js` | Modo de jogo do quarteirão: mapa do chão, câmera, portas, elevador, escada, teclado e mouse |
 | `personagem.js` | O personagem: corpo, roupas e poses |
 | `acoes.js` | O que cada móvel faz no clique, com os efeitos e os sons |
+| `celular.html`, `celular.js` | Versão para celular, na vertical: abre direto no jogo do bairro, com tela própria e sem o editor |
+| `toque.js` | Gestos: toque, segurar e arrastar, dois dedos |
+| `piso.js` | Desenha um andar pronto sem o editor, com móveis mais leves. Precisa dar o mesmo resultado que `desenhaPiso` de `editor.js` |
+| `andares-celular/` | Os andares da versão para celular, um arquivo por andar, só com móveis desenhados por código |
 | `andares/` | Os 103 andares do quarteirão e os 48 dos modelos de torre do bairro, já mobiliados. Se o catálogo mudar e eles não forem refeitos, o editor volta a gerar cada andar na hora |
 | `plantas-torre.js` | Plantas que seguem o contorno de cada torre do quarteirão, mobiliadas pelo gerador |
 | `quarteirao-dados.js` | Contornos, alturas, cores e paisagismo do quarteirão. Para outro quarteirão, troque só este arquivo |
@@ -75,6 +79,18 @@ Abra **Quarteirão** ou **Bairro** e depois **Jogar**.
 | B | No bairro, abre o mapa. Um clique leva direto ao lugar |
 | Esc | Fecha o painel, para a ação ou sai do jogo |
 
+### No celular
+
+Abra `celular.html` (http://127.0.0.1:8123/celular.html). Ela vai direto para o jogo.
+
+| Gesto | O que faz |
+| --- | --- |
+| Toque | Anda até o ponto, usa o móvel ou entra no prédio |
+| Segurar e arrastar | O personagem segue o dedo |
+| Dois dedos | Aproximam, afastam e giram a vista |
+| Botão amarelo | Faz o que dá para fazer ali: entrar, sentar, levantar |
+| Mapa redondo | Abre o mapa. Um toque leva direto ao lugar |
+
 Para um móvel novo reagir ao clique, ele só precisa de um `papel` no catálogo. A lista de papéis e ações fica no começo de `site/acoes.js`.
 
 ## Testes
@@ -94,6 +110,7 @@ npm run teste:telas      # testa a interface e valida os GLB
 npm run gerar:casas      # reescreve site/casas.js
 npm run gerar:predios    # reescreve site/blocos.js
 npm run gerar:andares    # reescreve site/andares/, com o editor servido na porta 8123
+npm run gerar:celular    # reescreve site/andares-celular/, também com o editor servido
 
 # Atlas: reescreve site/atlas.json e site/atlas-malhas.json
 pip install numpy scipy shapely pillow meshoptimizer
