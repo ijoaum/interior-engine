@@ -99,6 +99,11 @@ async function openMobile(page, query = '') {
 const distance = (from, to) => Math.hypot(to.x - from.x, to.z - from.z);
 
 async function testTouch(page) {
+  const modelRequests = [];
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (/\/(?:models|optimized-models)\/.*\.glb$/i.test(pathname)) modelRequests.push(pathname);
+  });
   await openMobile(page);
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, ...points) =>
@@ -319,6 +324,47 @@ async function testTouch(page) {
     );
     console.log(peakUpload.thresholdStack);
   }
+
+  const lighting = await page.evaluate(async () => {
+    const { criarModulo } = await import('./src/assets/catalog.js');
+    const rooms = jogo.iluminacao.salas;
+    const wallSwitch = jogo.infos.find(
+      ({ o, acao }) =>
+        o.modulo === 'modelo-il-interruptor' &&
+        acao === 'interruptor' &&
+        rooms.get(o.sala)?.sala.ap === 1 &&
+        rooms.get(o.sala)?.nivel === 0,
+    );
+    if (!wallSwitch) return { found: false };
+
+    const model = criarModulo(wallSwitch.o);
+    let hasGeometry = false;
+    model.traverse((object) => {
+      if (!object.isMesh) return;
+      hasGeometry ||=
+        object.material.opacity === 1 && object.geometry.attributes.position.count > 0;
+      if (!object.geometry.userData.fixa) object.geometry.dispose();
+    });
+
+    const target = rooms.get(wallSwitch.o.sala);
+    const others = [...rooms.values()].filter((room) => room !== target);
+    const before = others.map((room) => room.nivel);
+    await jogo.usa(wallSwitch);
+    const switchedOn = target.nivel === 1;
+    const isolated = others.every((room, index) => room.nivel === before[index]);
+    await jogo.usa(wallSwitch);
+    return { found: true, hasGeometry, switchedOn, isolated, restored: target.nivel === 0 };
+  });
+  check(
+    'Standalone switch has local geometry and toggles only its room without model GLB requests',
+    lighting.found &&
+      lighting.hasGeometry &&
+      lighting.switchedOn &&
+      lighting.isolated &&
+      lighting.restored &&
+      modelRequests.length === 0,
+    JSON.stringify({ ...lighting, modelRequests }),
+  );
 
   const sofaModule = await page.evaluate(() => {
     const sofa = jogo.infos.find((item) => /^sofa/.test(item.o.modulo) && item.acao === 'senta');

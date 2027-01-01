@@ -44,6 +44,8 @@ jobs:
         run: npm run format:check
       - name: Run clean-checkout contracts
         run: npm run test:contracts
+      - name: Run character tests
+        run: npm run test:character
       - name: Validate source model catalog
         run: |
           npm run assets

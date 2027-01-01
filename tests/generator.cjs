@@ -34,6 +34,65 @@ const assert = require('node:assert/strict');
     await generate();
     const a = await readLayout(),
       firstSeed = await readSeed();
+    const lighting = await p.evaluate(async () => {
+      const { MODULOS } = await import('./src/assets/catalog.js');
+      const { garante } = await import('./src/assets/model-loader.js');
+      const project = editor.estado();
+      const fixtures = editor.lePiso(project).filter(({ o }) => {
+        const module = MODULOS[o.modulo];
+        return (
+          module.apoio === 'teto' &&
+          (module.papel || [o.modulo]).some((role) => /^(plafon|pendente|lustre)/.test(role))
+        );
+      });
+      const catalogFixtures = fixtures.filter(({ o }) => MODULOS[o.modulo].arquivo);
+      await garante(catalogFixtures.map(({ o }) => o.modulo));
+      return {
+        fixtures: fixtures.length,
+        mounted: fixtures.every(
+          ({ d, z }) => Math.abs(z + d.altura - project.comodo.altura) < 0.01,
+        ),
+        catalogIds: catalogFixtures.map(({ o }) => o.id),
+      };
+    });
+    assert.ok(
+      lighting.fixtures > 0 && lighting.mounted,
+      'Generated lights mount at ceiling height',
+    );
+    assert.ok(lighting.catalogIds.length > 0, 'The generated project uses a ceiling GLB');
+    await p.evaluate(async (ids) => {
+      const { Mesh } = await import('three');
+      const expected = new Set(ids);
+      const original = Object.getOwnPropertyDescriptor(Mesh.prototype, 'onBeforeRender');
+      const beforeRender = Mesh.prototype.onBeforeRender;
+      Mesh.prototype.onBeforeRender = function (
+        renderer,
+        scene,
+        camera,
+        geometry,
+        material,
+        group,
+      ) {
+        if (expected.has(this.parent?.userData.id) && material.opacity === 1) {
+          window.renderedCeilingFixture = this.parent.userData.id;
+        }
+        return beforeRender.call(this, renderer, scene, camera, geometry, material, group);
+      };
+      window.restoreCeilingRenderHook = () => {
+        if (original) Object.defineProperty(Mesh.prototype, 'onBeforeRender', original);
+        else delete Mesh.prototype.onBeforeRender;
+        delete window.renderedCeilingFixture;
+        delete window.restoreCeilingRenderHook;
+      };
+    }, lighting.catalogIds);
+    try {
+      // Resizing the editor schedules a draw even if every GLB was already cached.
+      await p.setViewportSize({ width: 1299, height: 850 });
+      await p.waitForFunction('window.renderedCeilingFixture', null, { timeout: 15000 });
+    } finally {
+      await p.evaluate(() => window.restoreCeilingRenderHook());
+      await p.setViewportSize({ width: 1300, height: 850 });
+    }
     await generate();
     const secondLayout = await readLayout(),
       secondSeed = await readSeed();

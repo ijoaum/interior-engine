@@ -16,16 +16,19 @@ CI covers Chromium on Ubuntu, not other browser engines, operating systems, phys
 
 Run commands from the repository root with Node 24. `npm start` serves the source site with the model mapping; it does not need dependency installation. For publication checks run `npm run build:site`, then `npm run preview` to serve `dist/`. Browser suites use Playwright and Chromium; install dependencies with `npm install` and `npx playwright install chromium`. Start `npm start` in a separate terminal when the selected test needs the site at port 8123. Tests that start their own server should not require a second one.
 
-| Area | Smallest relevant check |
-|---|---|
-| Source and compatibility contracts | `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:contracts` |
-| Model registration and visuals | `npm run assets`, then `npm run test:models`; pass IDs after `--` to restrict the visual run. For optimized output also run `npm run models:optimize` and `npm run models:optimize -- --check` |
-| Procedural layouts and placement | `npm run test:random` and the affected generator test |
-| Standalone mobile route | `npm run test:mobile`; also inspect touch controls, tutorial, map, floor transitions and recovery on physical devices when available |
-| UI, game, walls, app, cache and GLB | `npm run test:screens` or the corresponding individual test |
-| Compatibility changes | Saved-project compatibility, path and ID resolution, offline update, Workers, and deployment under `/interior-engine/` |
+| Area                                | Smallest relevant check                                                                                                                                                                        |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source and compatibility contracts  | `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:contracts`                                                                                                          |
+| Model registration and visuals      | `npm run assets`, then `npm run test:models`; pass IDs after `--` to restrict the visual run. For optimized output also run `npm run models:optimize` and `npm run models:optimize -- --check` |
+| Procedural layouts and placement    | `npm run test:random` and the affected generator test                                                                                                                                          |
+| Standalone mobile route             | `npm run test:mobile`; also inspect touch controls, tutorial, map, floor transitions and recovery on physical devices when available                                                           |
+| Interior sunlight and windows       | `npm run test:window-lighting`; also included once in `npm run test:screens`                                                                                                                   |
+| UI, game, walls, app, cache and GLB | `npm run test:screens` or the corresponding individual test                                                                                                                                    |
+| Compatibility changes               | Saved-project compatibility, path and ID resolution, offline update, Workers, and deployment under `/interior-engine/`                                                                         |
 
 Individual browser and generation tests are flat files in `tests/`; contract tests are in `tests/contracts/`. Choose the matching area (rooms, openings, houses, floors, buildings, generator, city block, game, neighborhood, walls, app, cache or GLB validation). Keep browser runs serial on shared hardware, use one page at a time and close pages, contexts, browsers and servers in `finally`, including on failure. Do not assume a full suite ran when only an individual check did.
+
+For window-lighting changes, compare sun-facing and shaded exterior windows at different sun angles with walls full height and lowered by the camera. Check window height, glass doors, the sun-independent dim readability floor, optional additional shadows, and that environment effects and shafts are not uniform indoors. The directional calculation is an approximation, not global illumination.
 
 Generated outputs and screenshots belong in `output/`; inspect visual evidence, not just exit codes. Compare deterministic outputs with fixed parameters and unchanged catalog, and check placement, clearances and openings. Report environment, commands, failures and skipped checks.
 

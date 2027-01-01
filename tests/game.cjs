@@ -191,6 +191,30 @@ const ok = (n, v, x = '') => {
       let e = await readGame(p);
       ok('Elevator reaches the fifth floor', /5º andar/.test(e.lugar) && e.livre, e.lugar);
       ok('Street signs are hidden inside the building', await p.isHidden('#jnomes'));
+      const ceiling = await p.evaluate(async () => {
+        const { Box3 } = await import('three');
+        const floor = jogo.camada.parent.children.find(
+          (object) => object.visible && object.userData.donos,
+        );
+        const lights = floor?.userData.teto;
+        const bounds = lights ? new Box3().setFromObject(lights) : new Box3();
+        const fixtures = [...jogo.iluminacao.salas.values()].flatMap((room) =>
+          room.teto.filter((fixture) => fixture.o),
+        );
+        return {
+          isometric: !jogo.vista,
+          visible: Boolean(lights?.visible),
+          geometry: !bounds.isEmpty(),
+          mounted:
+            fixtures.length > 0 &&
+            Math.abs(bounds.max.y - Math.max(...fixtures.map(({ Y, H }) => Y + H))) < 0.05,
+        };
+      });
+      ok(
+        'The isometric floor shows modeled ceiling lights at their mounted height',
+        ceiling.isometric && ceiling.visible && ceiling.geometry && ceiling.mounted,
+        JSON.stringify(ceiling),
+      );
       const occlusion = await p.evaluate(async () => {
         const { tapado } = await import('./src/rendering/lod.js');
         const caixa = { chao: [1, 0, 2, 0.5], y0: 0, y1: 1 };
@@ -252,20 +276,59 @@ const ok = (n, v, x = '') => {
         const quadro = jogo.infos.find(
           (i) => i.acao === 'quadroLuz' && I.salas.get(i.o.sala).sala.ap === 1,
         );
-        const before = I.textura.version;
+        const { data, width, height } = I.textura.image;
+        const { x: x0, y: z0, z: scaleX, w: scaleZ } = I.uv;
+        const [left, near, right, far] = c.sala.r;
+        const before = data.slice();
+        const version = I.textura.version;
+        const level = c.nivel;
         jogo.usa(tecla);
-        const ok =
-          c.nivel === 1 &&
-          I.textura.version > before &&
-          I.textura.image.data.some((v, i) => i % 4 === 0 && v > 0);
+        let powered = 0;
+        let otherChanges = 0;
+        for (let i = 0; i < data.length; i++) {
+          if (data[i] === before[i]) continue;
+          const texel = Math.floor(i / 4);
+          const x = x0 + ((texel % width) + 0.5) / (scaleX * width);
+          const z = z0 + (Math.floor(texel / width) + 0.5) / (scaleZ * height);
+          if (i % 4 === 1 && before[i] === 0 && x >= left && x < right && z >= near && z < far) {
+            powered++;
+          } else {
+            otherChanges++;
+          }
+        }
         jogo.usa(quadro);
         return {
           id: c.sala.id,
-          ok,
+          ok: level === 0 && c.nivel === 1 && I.textura.version > version && powered > 0,
+          powered,
+          otherChanges,
           total: [...I.salas.values()].filter((q) => q.sala.ap === 1).length,
         };
       });
-      ok('The switch controls the room and the window admits outdoor light', circuit.ok);
+      ok(
+        'The switch powers only the electric texels of its room',
+        circuit.ok && circuit.otherChanges === 0,
+        JSON.stringify(circuit),
+      );
+      const windowLighting = await p.evaluate(() => {
+        const state = window.fx?.S;
+        if (!state) return null;
+        const uniforms = state.windowLighting?.uniforms;
+        return {
+          active: uniforms?.windowLevel.value.z === 1,
+          bound: uniforms?.windowLayout.value?.isDataTexture === true,
+          floor: uniforms?.windowLevel.value.x,
+          currentFloor: jogo.y,
+        };
+      });
+      if (windowLighting)
+        ok(
+          'Game binds the physical window layout of the active floor',
+          windowLighting.active &&
+            windowLighting.bound &&
+            Math.abs(windowLighting.floor - windowLighting.currentFloor) < 0.001,
+          JSON.stringify(windowLighting),
+        );
       ok(
         'The electrical panel serves only the apartment',
         (await p.locator('.jcircuitos section').count()) === circuit.total,
