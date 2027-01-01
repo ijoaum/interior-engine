@@ -1,8 +1,0 @@
-const { chromium } = require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
-const novo=async(v)=>{const c=await b.newContext({viewport:v}),p=await c.newPage();p.on('pageerror',e=>console.log('ERRO',e.stack));p.on('console',m=>m.type()=='error'&&!/404|ERR_/.test(m.text())&&console.log(m.text()));const vai=async()=>{await p.goto('http://127.0.0.1:8123/');await p.waitForFunction('window.editor',null,{timeout:20000})};await vai();return[p,vai]};
-const S=p=>p.evaluate(()=>[editor.estado().nome||'cômodo',editor.estado().objetos.length,!document.querySelector('#gerar').hidden,document.querySelector('#desfazer').disabled,editor.estado().objetos.filter(o=>!editor.cabe(o.id)).length,document.querySelector('#aviso').textContent].join(' | '));
-await Promise.all([(async()=>{const[p,vai]=await novo({width:1300,height:850});console.log('novo:',await S(p));await p.waitForTimeout(900);await p.screenshot({path:'saida/i1.png'});const a=await p.evaluate(()=>JSON.stringify(editor.estado()));
-await p.evaluate(()=>editor.monta('Prédio com 1 por andar'));await vai();console.log('salvo:',await S(p));
-await p.evaluate(()=>editor.monta('Atlas'));await vai();console.log('atlas intacto:',await S(p));
-await p.evaluate(()=>editor.monta('Atlas'));await p.evaluate(()=>{const j=JSON.parse(JSON.stringify(editor.estado()));j.objetos.pop();editor.troca(j)});await vai();console.log('atlas mexido:',await S(p));await p.click('#desfazer');console.log('desfeito:',await S(p))})(),
-(async()=>{const[p]=await novo({width:390,height:800});console.log('celular:',await S(p));await p.waitForTimeout(500);await p.screenshot({path:'saida/i2.png'})})()]);await b.close()})()

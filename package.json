@@ -2,25 +2,34 @@
   "name": "interior-engine",
   "version": "1.0.0",
   "private": true,
-  "description": "Editor isométrico de interiores no navegador, com gerador procedural de cômodos, casas e prédios",
+  "description": "Browser-based isometric interior editor and procedural room, house and building generator",
   "scripts": {
     "start": "python3 -m http.server 8123 --bind 127.0.0.1 -d site",
-    "gerar:casas": "node ferramentas/gerar-casas.cjs",
-    "gerar:predios": "node ferramentas/gerar-predios.cjs",
-    "gerar:andares": "node ferramentas/gerar-andares.cjs",
-    "assets": "node ferramentas/cadastrar-modelos.cjs",
-    "teste:modelos": "node testes/modelos.cjs",
-    "gerar:assets": "node ferramentas/exportar-assets.cjs",
-    "teste:sorteios": "node testes/sorteios.cjs casa 40 && node testes/sorteios.cjs comodo 100 && node testes/sorteios.cjs predio 10",
-    "teste:telas": "node testes/comodos.cjs && node testes/abertura.cjs && node testes/casas.cjs && node testes/andares.cjs && node testes/predios.cjs && node testes/gerador.cjs && node testes/quarteirao.cjs && node testes/jogo.cjs && node testes/bairro.cjs && node testes/paredes.cjs && node testes/app.cjs && node testes/cache.cjs && node testes/validar-glb.cjs",
-    "modelos:leves": "node ferramentas/otimizar-modelos.mjs"
+    "generate:houses": "node tools/generate-houses.cjs",
+    "generate:buildings": "node tools/generate-buildings.cjs",
+    "generate:floors": "node tools/generate-floors.cjs",
+    "assets": "node tools/register-models.cjs",
+    "test:models": "node tests/models.cjs",
+    "generate:assets": "node tools/export-assets.cjs",
+    "test:random": "node tests/random.cjs casa 40 && node tests/random.cjs comodo 100 && node tests/random.cjs predio 10",
+    "test:screens": "node tests/rooms.cjs && node tests/opening.cjs && node tests/houses.cjs && node tests/floors.cjs && node tests/buildings.cjs && node tests/generator.cjs && node tests/city-block.cjs && node tests/game.cjs && node tests/neighborhood.cjs && node tests/walls.cjs && node tests/app.cjs && node tests/cache.cjs && node tests/validate-glb.cjs",
+    "models:optimize": "node tools/optimize-models.mjs",
+    "lint": "eslint site/src",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check site/src tests tools",
+    "test:contracts": "node --test --test-concurrency=1 tests/contracts/*.cjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
+    "eslint": "^9.39.0",
+    "globals": "^14.0.0",
     "gltf-validator": "^2.0.0-dev.3.10",
     "meshoptimizer": "^1.3.0",
-    "playwright": "^1.50.0"
-  }
+    "playwright": "^1.50.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "type": "module"
 }

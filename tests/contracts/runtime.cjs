@@ -1,0 +1,152 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const site = path.resolve(__dirname, '../../site');
+
+test('the service worker precaches the complete runtime at exact published paths', async () => {
+  const listeners = new Map();
+  const shell = new Set();
+  vm.runInNewContext(
+    fs.readFileSync(path.join(site, 'sw.js'), 'utf8'),
+    {
+      self: {
+        addEventListener: (type, listener) => listeners.set(type, listener),
+        skipWaiting: () => {},
+      },
+      caches: {
+        open: async () => ({
+          addAll: async (files) => {
+            for (const file of files) shell.add(file);
+          },
+        }),
+      },
+    },
+    { filename: 'site/sw.js' },
+  );
+
+  let installation;
+  listeners.get('install')({ waitUntil: (promise) => (installation = promise) });
+  assert.ok(installation, 'The service worker must wait for the shell to be cached');
+  await installation;
+
+  assert.ok(shell.has('./'), 'The site root must be available offline');
+  for (const file of [
+    'manifest.webmanifest',
+    'src/world/block-geometry.js',
+    'src/world/coordinates.js',
+    'src/game/lighting-circuits.js',
+  ]) {
+    assert.ok(shell.has(file), `Missing offline entry: ${file}`);
+  }
+
+  for (const entry of shell) {
+    const file = entry === './' ? 'index.html' : entry;
+    assert.ok(typeof file === 'string' && !file.includes('\\'), `Invalid offline entry: ${file}`);
+    let current = site;
+    // Compare directory entries so case mismatches fail on Windows as well.
+    for (const segment of file.split('/')) {
+      assert.ok(fs.readdirSync(current).includes(segment), `Missing published path: ${file}`);
+      current = path.join(current, segment);
+    }
+    assert.ok(fs.statSync(current).isFile(), `Expected a published file: ${file}`);
+  }
+
+  const sourceDirectory = path.join(site, 'src');
+  for (const entry of fs.readdirSync(sourceDirectory, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !['.js', '.css'].includes(path.extname(entry.name))) continue;
+    const relative = path.relative(site, path.join(entry.parentPath, entry.name));
+    const file = relative.split(path.sep).join('/');
+    assert.ok(shell.has(file), `Missing offline entry: ${file}`);
+  }
+});
+
+test('block and building coordinates round-trip through a translated, rotated frame', async () => {
+  const { BLOCK_FRAME, fromLocalFrame, toLocalFrame } =
+    await import('../../site/src/world/coordinates.js');
+  const local = [2, -3];
+  const world = [13, -5];
+  const frame = { x: 10, y: -7, a: Math.PI / 2 };
+
+  assert.deepEqual(toLocalFrame(local, BLOCK_FRAME), local);
+  for (const [actual, expected] of [
+    [fromLocalFrame(local, frame), world],
+    [toLocalFrame(world, frame), local],
+    [toLocalFrame(fromLocalFrame(local, frame), frame), local],
+  ]) {
+    assert.ok(
+      Math.hypot(actual[0] - expected[0], actual[1] - expected[1]) < 1e-10,
+      `Expected [${expected}], received [${actual}]`,
+    );
+  }
+});
+
+test('room circuits keep independent levels, fixture assignments, and floor defaults', async () => {
+  const { apartmentCircuits, createLightingCircuits } =
+    await import('../../site/src/game/lighting-circuits.js');
+  const floor = {
+    y: 6,
+    salas: [
+      { id: 'hall', ap: 0, r: [0, 2, 4, 8] },
+      { id: 'living', ap: 1, r: [4, 2, 8, 8] },
+      { id: 'bedroom', ap: 1, r: [8, 2, 12, 8] },
+    ],
+    infos: [
+      { o: { sala: 'living', modulo: 'ceiling-light' }, acao: 'luz' },
+      { o: { sala: 'bedroom', modulo: 'janela' } },
+    ],
+  };
+  const modules = { 'ceiling-light': { apoio: 'teto' }, janela: { apoio: 'parede' } };
+  const levels = new Map([['tower/2/bedroom', 0.75]]);
+  const { rooms, setLevel } = createLightingCircuits(floor, 'tower/2', levels, modules);
+  const hall = rooms.get('hall');
+  const living = rooms.get('living');
+  const bedroom = rooms.get('bedroom');
+
+  assert.deepEqual([hall.nivel, living.nivel, bedroom.nivel], [0.5, 0, 0.75]);
+  assert.deepEqual(hall.teto, [{ X: 2, Z: 5, Y: 8.5, H: 0.1 }]);
+  assert.deepEqual(living.teto, [floor.infos[0]]);
+  assert.deepEqual(living.janelas, []);
+  assert.deepEqual(bedroom.janelas, [floor.infos[1]]);
+  assert.deepEqual(apartmentCircuits(rooms, living), [living, bedroom]);
+
+  setLevel(living, 1);
+  setLevel(hall, 0);
+  assert.deepEqual([hall.nivel, living.nivel, bedroom.nivel], [0, 1, 0.75]);
+
+  const reopened = createLightingCircuits(floor, 'tower/2', levels, modules);
+  const upstairs = createLightingCircuits(floor, 'tower/3', levels, modules);
+  assert.deepEqual(
+    [...reopened.rooms.values()].map((circuit) => circuit.nivel),
+    [0, 1, 0.75],
+  );
+  assert.deepEqual(
+    [...upstairs.rooms.values()].map((circuit) => circuit.nivel),
+    [0.5, 0, 0],
+  );
+});
+
+test('seeded draws match the pre-migration sequence including accents', async () => {
+  const { createSeededRandom } =
+    await import('../../site/src/generation/templates/seeded-random.js');
+  const draw = createSeededRandom('apartamento-ação-22');
+  assert.deepEqual(
+    [draw(), draw.i(1, 10), draw.de(['a', 'b', 'c']), draw.chance(0.5), draw.d(150, 800), draw()],
+    [0.5929166048299521, 6, 'c', true, 270, 0.42924183909781277],
+  );
+});
+
+test('editor history restores serialized projects and invalidates redo on a new edit', async () => {
+  const { createHistory } = await import('../../site/src/editor/history.js');
+  const history = createHistory();
+  const original = JSON.stringify({ versao: 3, objetos: [] });
+  const edited = { versao: 3, objetos: [{ modulo: 'modelo-il-interruptor' }] };
+  history.record(original, edited);
+  assert.equal(history.undo(edited), original);
+  assert.equal(history.redo(JSON.parse(original)), JSON.stringify(edited));
+  history.undo(edited);
+  history.record(original, { ...edited, nome: 'Sala' });
+  assert.equal(history.canRedo, false);
+});
