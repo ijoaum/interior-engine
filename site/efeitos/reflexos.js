@@ -124,7 +124,7 @@ export function cria(F) {
   }
 
   /* ---------- Cubo em volta de quem joga ---------- */
-  // Uma face por vez, e só quando a pessoa andou ou a luz mudou. Enquanto um cubo é desenhado, os materiais leem o outro.
+  // Uma face por vez, e só quando a pessoa andou ou a luz mudou. Enquanto um cubo é desenhado, os dois uniforms apontam para o outro: ler o que está sendo desenhado é erro no WebGL.
   const cubos = [0, 1].map(() => new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter })), cubica = new T.CubeCamera(.3, 130, cubos[0]), foco = new T.Vector3(1e9, 0, 0), luzes = [9, 9, 9], caixa = new T.Box3(), caixas = [...F.Q.predios, ...F.Q.baixos].map(b => b.p || (b.c && [[b.c[0], b.c[1]], [b.c[2], b.c[3]], [b.c[0], b.c[3]], [b.c[2], b.c[1]]])).filter(Boolean); let face = -1, novo = 0, pausa = 0;
   // Fachadas mais próximas nos quatro lados
   function mede(p, a, b) {
@@ -135,7 +135,7 @@ export function cria(F) {
   }
   function volteia(cena) {
     const J = F.jogo(), k = u.refCubo.value, liga = J && !S.dentro; k.y = Math.min(1, k.y + dt * 1.6); if (!liga || !u.refCubo1.value) k.x = Math.max(0, k.x - dt * 3); else k.x = Math.min(1, k.x + dt * 3); if (!liga) { face = -1; return; }
-    if (face < 0) { const agora = [F.hora, u.uMolhado.value, u.uNoite.value]; if (k.y < 1 || Math.hypot(J.pos.x - foco.x, J.pos.z - foco.z) < 5 && agora.every((x, i) => Math.abs(x - luzes[i]) < .12)) return; foco.copy(J.pos); agora.forEach((x, i) => { luzes[i] = x; }); face = 0; cubica.position.copy(foco); cubica.position.y += 2.4; cubica.updateMatrixWorld(); return; }
+    if (face < 0) { const agora = [F.hora, u.uMolhado.value, u.uNoite.value]; if (k.y < 1 || Math.hypot(J.pos.x - foco.x, J.pos.z - foco.z) < 5 && agora.every((x, i) => Math.abs(x - luzes[i]) < .12)) return; foco.copy(J.pos); agora.forEach((x, i) => { luzes[i] = x; }); face = 0; u.refCubo0.value = u.refCubo1.value; cubica.position.copy(foco); cubica.position.y += 2.4; cubica.updateMatrixWorld(); return; }
     if (++pausa % 3) return; const alvo = R.getRenderTarget(), sm = R.shadowMap.needsUpdate, auto = cena.matrixWorldAutoUpdate, limpa = R.autoClear, m = plano.y, c = cubica.children[face]; tira(2, false); esconde(J.p.g); R.shadowMap.needsUpdate = false; cena.matrixWorldAutoUpdate = false; R.autoClear = true; plano.y = 0;
     try { R.setRenderTarget(cubos[novo], face); R.render(cena, c); } finally { plano.y = m; for (const o of fora) o.visible = true; fora.length = 0; R.shadowMap.needsUpdate = sm; cena.matrixWorldAutoUpdate = auto; R.autoClear = limpa; R.setRenderTarget(alvo); }
     if (++face < 6) return; face = -1; const M = u.refMeio.value, X = u.refCaixa.value; M[0].copy(M[1]); X[0].copy(X[2]); X[1].copy(X[3]); M[1].copy(cubica.position); mede(M[1], X[2], X[3]); u.refCubo0.value = u.refCubo1.value; u.refCubo1.value = cubos[novo].texture; k.y = u.refCubo0.value ? 0 : 1; novo = 1 - novo;
