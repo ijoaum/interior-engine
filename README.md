@@ -50,6 +50,8 @@ Open **Quarteirão** or **Bairro**, then **Jogar**. Move with WASD or arrows (Sh
 
 The standalone portrait route at http://127.0.0.1:8123/celular.html opens directly into the neighborhood game, without the editor. Tap to walk, use furniture or enter a building; hold and drag to follow a finger; pinch or rotate with two fingers to change the view. The action button offers nearby interactions, and the map allows travel. Options include night, sound and room light. A short first-use tutorial introduces tap and hold; its completion is stored locally when storage is available.
 
+The standalone menu includes **Visual**, with the same quality presets and individual effects as the editor, including heavy modes that players can opt into. Its first unsaved setting is **Desligada**; the visual system loads when requested, or after the game is ready when a saved setting or valid URL override needs restoring. Standalone preferences use `bairro-visual-v1` independently of the editor. Opening **Visual** closes the mobile menu.
+
 This route adapts Jo?o?s [PR #6](https://github.com/ijoaum/interior-engine/pull/6), commit `5f7959976386dc4ee2dfb21c255d7806cc53aa63`, to the current application. Mobile performance and loading times depend on device and browser and have not been established by this documentation.
 
 **Paredes** selects a persistent wall mode across the editor and game without changing GLB exports:

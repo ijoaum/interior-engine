@@ -25,7 +25,7 @@ async function withPage(browser, options, scenario) {
   }
 }
 
-async function openMobile(page) {
+async function openMobile(page, query = '') {
   await page.addInitScript((uploadBudget) => {
     const gl = WebGL2RenderingContext.prototype;
     const bufferData = gl.bufferData;
@@ -90,7 +90,7 @@ async function openMobile(page) {
       return extension;
     };
   }, floorUploadBudget);
-  await page.goto(new URL('celular.html', baseUrl).href);
+  await page.goto(new URL(`celular.html${query}`, baseUrl).href);
   await page.waitForFunction('window.jogo && document.querySelector("#abre").hidden', null, {
     timeout: 60000,
   });
@@ -520,6 +520,161 @@ async function testFloorParity(page) {
   }
 }
 
+async function testMobileVisuals(page) {
+  const desktopPreferences = JSON.stringify({ predef: 'baixa', fps: false, movel: false });
+  await page.addInitScript((desktop) => {
+    window.skipTestDrawing = true;
+    localStorage.setItem('bairro-celular-tutorial', '1');
+    if (localStorage.getItem('editor-visual-v1') === null)
+      localStorage.setItem('editor-visual-v1', desktop);
+  }, desktopPreferences);
+  // Keep the real scene and options panel while limiting effects under SwiftShader.
+  await openMobile(page, '?so=agua,visibilidade');
+  const menu = page.locator('#jmenu');
+  const open = menu.locator('#fxabre');
+  const panel = page.locator('#fxpainel');
+  const maximum = panel.locator('button[value="maxima"]');
+  const resolution = panel.getByRole('group', { name: 'Resolução', exact: true });
+  const half = resolution.getByRole('button', { name: '50%', exact: true });
+  const mobile = panel.locator('#fxmovel');
+  const auto = panel.locator('#fxauto');
+  const fpsToggle = panel.locator('#fxmede');
+  const fps = page.locator('#fxfps');
+
+  await page.tap('#babre');
+  check(
+    'Visual is available before the standalone effects registry loads',
+    (await open.isVisible()) &&
+      (await open.textContent()) === 'Visual' &&
+      (await panel.count()) === 0 &&
+      (await page.evaluate(
+        () =>
+          !window.fx &&
+          !performance
+            .getEntriesByType('resource')
+            .some(({ name }) => new URL(name).pathname.endsWith('/effects/registry.js')),
+      )),
+  );
+  await open.tap();
+  await panel.waitFor({ state: 'visible', timeout: 60000 });
+  check(
+    'Visual opens the shared panel, closes the menu and defaults to Desligada',
+    !(await menu.isVisible()) &&
+      (await page.locator('#fxabre').count()) === 1 &&
+      (await open.getAttribute('aria-controls')) === 'fxpainel' &&
+      (await open.getAttribute('aria-expanded')) === 'true' &&
+      (await panel.locator('#fxqual').textContent()) === 'Desligada',
+  );
+  check(
+    'Visual panel fits the small viewport',
+    await panel.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished));
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+    }),
+  );
+  check(
+    'Opening Visual does not load the editor',
+    await page.evaluate(
+      () =>
+        !window.editor &&
+        !performance
+          .getEntriesByType('resource')
+          .some(({ name }) => new URL(name).pathname.endsWith('/src/editor/editor.js')),
+    ),
+  );
+
+  await maximum.tap();
+  check(
+    'Máxima activates the maximum preset with touch optimization and automatic resolution',
+    (await maximum.getAttribute('aria-pressed')) === 'true' &&
+      (await mobile.getAttribute('aria-checked')) === 'true' &&
+      (await auto.getAttribute('aria-checked')) === 'true' &&
+      (await page.evaluate(() => window.fx?.predef === 'maxima' && window.fx.nivel === 2)),
+  );
+  check(
+    'Standalone water initializes and accepts the maximum preset',
+    await page.evaluate(() => {
+      const water = window.fx?.modulos.agua;
+      return typeof water?.nivel === 'function' && !water.quebrou;
+    }),
+  );
+  await half.tap();
+  await mobile.tap();
+  await auto.tap();
+  check(
+    'Custom quality applies 50% resolution and disables mobile and automatic optimization',
+    (await panel.locator('#fxqual').textContent()) === 'Personalizada' &&
+      (await half.getAttribute('aria-pressed')) === 'true' &&
+      (await mobile.getAttribute('aria-checked')) === 'false' &&
+      (await auto.getAttribute('aria-checked')) === 'false' &&
+      (await page.evaluate(
+        () => window.fx.q.resolucao === 0.5 && !window.fx.movel && !window.fx.q.auto,
+      )),
+  );
+  check('FPS is hidden by default', !(await fps.isVisible()));
+  await fpsToggle.tap();
+  check(
+    'The FPS toggle shows the counter',
+    (await fpsToggle.getAttribute('aria-checked')) === 'true' && (await fps.isVisible()),
+  );
+  await panel.locator('#fxfecha').tap();
+  check(
+    'Fechar closes Visual and resets the opener state',
+    !(await panel.isVisible()) && (await open.getAttribute('aria-expanded')) === 'false',
+  );
+  await page.tap('#babre');
+  check('Game options can open again after closing Visual', await open.isVisible());
+  await open.tap();
+  check('Reopening Visual closes game options again', !(await menu.isVisible()));
+  check(
+    'Standalone preferences use their own storage key',
+    await page.evaluate((desktop) => {
+      const standalone = JSON.parse(localStorage.getItem('bairro-visual-v1'));
+      return (
+        localStorage.getItem('editor-visual-v1') === desktop &&
+        standalone?.predef === 'personalizada' &&
+        standalone.q?.resolucao === 0.5 &&
+        standalone.q?.auto === false &&
+        standalone.movel === false &&
+        standalone.fps === true
+      );
+    }, desktopPreferences),
+  );
+
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#fxqual')?.textContent, null, {
+    timeout: 60000,
+  });
+  check(
+    'Reload restores custom settings and FPS without opening Visual',
+    !(await panel.isVisible()) &&
+      (await fps.isVisible()) &&
+      (await page.evaluate(
+        () =>
+          window.fx?.predef === 'personalizada' &&
+          window.fx.q.resolucao === 0.5 &&
+          window.fx.q.auto === false &&
+          window.fx.movel === false,
+      )),
+  );
+  await page.tap('#babre');
+  await open.tap();
+  check(
+    'Reopened panel reflects restored controls',
+    (await panel.locator('#fxqual').textContent()) === 'Personalizada' &&
+      (await half.getAttribute('aria-pressed')) === 'true' &&
+      (await mobile.getAttribute('aria-checked')) === 'false' &&
+      (await auto.getAttribute('aria-checked')) === 'false' &&
+      (await fpsToggle.getAttribute('aria-checked')) === 'true',
+  );
+  await fpsToggle.tap();
+  check(
+    'The FPS toggle hides the counter again',
+    (await fpsToggle.getAttribute('aria-checked')) === 'false' && !(await fps.isVisible()),
+  );
+}
+
 async function main() {
   mkdirSync('output', { recursive: true });
   const browser = await chromium.launch({
@@ -531,6 +686,11 @@ async function main() {
       ['Touch gameplay', { ...touch, viewport: { width: 390, height: 844 } }, testTouch],
       ['Small viewport', { ...touch, viewport: { width: 320, height: 568 } }, testSmallScreen],
       ['Editor floor parity', { serviceWorkers: 'block' }, testFloorParity],
+      [
+        'Standalone Visual options',
+        { ...touch, viewport: { width: 320, height: 568 }, serviceWorkers: 'block' },
+        testMobileVisuals,
+      ],
     ];
     for (const [name, options, scenario] of scenarios) {
       try {
