@@ -81,5 +81,7 @@ for (const e of cat) {
   linhas.push(`${novos.includes(e) ? 'NOVO ' : '     '}${e.id}  ${L} x ${P} x ${A} cm (largura, profundidade, altura)  ${m.tri} triângulos  ${e.ambiente}, ${e.apoio}${e.substitui ? ', no lugar de ' + e.substitui : ''}`);
 }
 fs.writeFileSync(CAT, cat.length ? '[\n' + cat.map(e => '  ' + JSON.stringify(e)).join(',\n') + '\n]\n' : '[]\n');
+// Original que mudou ou sumiu: a cópia compactada dele deixa de valer até alguém rodar npm run modelos:leves
+const LEVES = path.join(DIR, '../modelos-leves/lista.json'); if (fs.existsSync(LEVES)) { const l = JSON.parse(fs.readFileSync(LEVES, 'utf8')), velhos = Object.keys(l).filter(f => !arqs.includes(f) || require('crypto').createHash('sha1').update(fs.readFileSync(path.join(DIR, f))).digest('hex').slice(0, 16) !== l[f]); if (velhos.length) { for (const f of velhos) delete l[f]; fs.writeFileSync(LEVES, JSON.stringify(l)); } }
 linhas.forEach(l => console.log(l)); avisos.forEach(a => console.log('AVISO', a)); erros.forEach(a => console.log('ERRO ', a));
 console.log(`${cat.length} modelos, ${novos.length} novos, ${avisos.length} avisos, ${erros.length} erros`); if (novos.length) console.log('Confira nome, apoio, medidas_cm e giro dos novos em site/modelos/catalogo.json e rode de novo.'); process.exitCode = erros.length ? 1 : 0;

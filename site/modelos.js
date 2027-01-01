@@ -1,5 +1,6 @@
 // Modelos 3D prontos (.glb) usados como móveis. Ficam em modelos/ e são listados em modelos/catalogo.json.
 // Para acrescentar modelos não é preciso mexer aqui: veja ADICIONAR-ASSETS.md.
+// modelos-leves/ tem cópias compactadas, feitas por ferramentas/otimizar-modelos.mjs. Quando existe cópia, é ela que vale; se faltar ou falhar, vale o original.
 import * as T from 'three';
 import { MODULOS } from './modulos.js';
 import { AMBIENTES } from './moveis.js';
@@ -12,7 +13,8 @@ export const aoCarregar = f => { avisa = f; };
 
 /* ---------- Leitura do arquivo ---------- */
 // O leitor de GLB só é baixado quando existe algum modelo para abrir
-let leitor; const pegaLeitor = () => leitor ||= import('./vendor/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().register(imagens));
+let leitor; const pegaLeitor = () => leitor ||= Promise.all([import('./vendor/GLTFLoader.js'), import('./vendor/meshopt_decoder.module.js')]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(imagens));
+let leves = {};                     // originais que têm cópia compactada
 // As imagens de dentro do arquivo são abertas direto da memória, sem passar por fetch. Os modelos repetem as mesmas poucas texturas (13 em 1.618):
 // a igual já aberta é reaproveitada, e a placa de vídeo guarda uma cópia só.
 const abertas = new Map(), digital = b => { let h = 2166136261, g = 5381; for (let i = 0; i < b.length; i++) { h = Math.imul(h ^ b[i], 16777619); g = Math.imul(g, 33) + b[i] | 0; } return b.length + '/' + (h >>> 0) + '/' + (g >>> 0); };
@@ -22,6 +24,7 @@ function imagens(p) {
     const d = p.json.images[i]; let b;
     if (d.bufferView !== undefined) b = await p.getDependency('bufferView', d.bufferView);
     else if (d.uri?.startsWith('data:')) b = Uint8Array.from(atob(d.uri.slice(d.uri.indexOf(',') + 1)), c => c.charCodeAt(0));
+    else if (/^\.\.\/texturas\/[\w-]+\.(png|jpg)$/.test(d.uri)) { const u = './modelos-leves/' + d.uri.slice(3); if (!abertas.has(u)) { const f = fetch(u).then(r => { if (!r.ok) throw Error('textura não encontrada'); return r.arrayBuffer(); }); f.catch(() => abertas.delete(u)); abertas.set(u, f); } b = await abertas.get(u); }
     else throw Error('externo');
     b = new Uint8Array(b); const k = digital(b); if (!abertas.has(k)) { const f = createImageBitmap(new Blob([b], { type: d.mimeType || 'image/png' }), { colorSpaceConversion: 'none' }).then(i => { const t = new T.Texture(i); t.needsUpdate = true; return t; }); f.catch(() => abertas.delete(k)); abertas.set(k, f); } return (await abertas.get(k)).clone();
   })();
@@ -101,8 +104,8 @@ function carrega(id) {
   const r = regs.get(id); if (r.pronto) return Promise.resolve();
   return r.vindo ||= (async () => {
     vindo++; try {
-      const q = await fetch('./modelos/' + r.arquivo.split('/').map(encodeURIComponent).join('/')); if (!q.ok) throw Error('arquivo não encontrado');
-      r.pronto = orienta(await ler(await q.arrayBuffer()), r.ficha); vindo--; avisa(id);
+      const le = async pasta => { const q = await fetch(pasta + r.arquivo.split('/').map(encodeURIComponent).join('/')); if (!q.ok) throw Error('arquivo não encontrado'); return orienta(await ler(await q.arrayBuffer()), r.ficha); };
+      r.pronto = await (Object.hasOwn(leves, r.arquivo) ? le('./modelos-leves/').catch(() => le('./modelos/')) : le('./modelos/')); vindo--; avisa(id);
     } catch (x) { vindo--; console.error('modelos/' + r.arquivo, x); avisa(id, r.ficha.nome); throw x; }
   })();
 }
@@ -111,5 +114,7 @@ export const garante = modulos => Promise.all([...new Set(modulos.map(m => MODUL
 // Espera o que der: sem internet, o modelo que não chega aparece como caixa provisória, e o resto da casa abre
 export const tenta = modulos => garante(modulos).catch(() => Promise.allSettled([...new Set(modulos.map(m => MODULOS[m]?.arquivo))].filter(Boolean).map(carrega)));
 export async function iniciar() {
+  const lista = fetch('./modelos-leves/lista.json', { cache: 'no-cache' }).then(q => q.ok ? q.json() : {}).catch(() => ({}));
   try { const q = await fetch('./modelos/catalogo.json', { cache: 'no-cache' }); if (q.ok) for (const f of await q.json()) try { registra(f); } catch (x) { console.error('modelos/catalogo.json', f, x); } } catch (x) { console.error('modelos/catalogo.json', x); }
+  leves = await lista || {};
 }

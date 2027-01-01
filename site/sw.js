@@ -1,5 +1,5 @@
 // Faz o app abrir sem internet. Com rede, a versão nova sempre vem primeiro; sem rede, vale a última cópia guardada.
-// Só os modelos 3D de modelos/ saem direto da cópia, porque são muitos e quase não mudam: a atualização chega na visita seguinte.
+// Só os modelos 3D e as texturas deles saem direto da cópia, porque são muitos e quase não mudam: a atualização chega na visita seguinte.
 const COFRE = 'interiores-v1';
 // Carregados só quando alguém abre o quarteirão ou o jogo. Guardados na instalação, para funcionarem sem internet desde o começo.
 const DEPOIS = ['./', 'quarteirao.js', 'quarteirao-dados.js', 'plantas-torre.js', 'bairro.js', 'bairro-modelos.js', 'bairro.json', 'jogo.js', 'personagem.js', 'personagem.glb', 'acoes.js', 'efeitos/index.js', ...['ceu', 'materiais', 'vegetacao', 'agua', 'cenario', 'particulas', 'vida', 'som', 'reflexos', 'visibilidade', 'cache', 'pos'].map(n => `efeitos/${n}.js`)];
@@ -15,6 +15,6 @@ self.addEventListener('fetch', e => {
   const q = e.request, u = new URL(q.url); if (q.method !== 'GET' || q.headers.has('range') || u.origin !== self.location.origin && !fonte(u)) return; const k = chave(q);
   const rede = () => fetch(q).then(r => { const copia = r.clone(); e.waitUntil(guarda(k, copia)); return r; });
   const cofre = () => caches.match(k, { ignoreVary: true });
-  if (fonte(u) || /\/modelos\/.+\.glb$/.test(u.pathname)) e.respondWith(cofre().then(r => { if (!r) return rede(); if (!fonte(u)) e.waitUntil(rede().catch(() => { })); return r; }));
+  if (fonte(u) || /\/modelos(-leves)?\/.+\.(glb|png|jpg)$/.test(u.pathname)) e.respondWith(cofre().then(r => { if (!r) return rede(); if (!fonte(u)) e.waitUntil(rede().catch(() => { })); return r; }));
   else e.respondWith(rede().catch(async x => { const r = await cofre(); if (r) return r; throw x; }));
 });
