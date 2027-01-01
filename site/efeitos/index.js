@@ -7,11 +7,12 @@
 //   evento(nome, d)    recebe o que outros módulos avisam com F.emite(nome, d)
 //   desenha()          só pos.js: desenha S.cena com S.cam na tela
 // F.q são as opções do menu "Qualidade gráfica", sempre o mesmo objeto:
-//   { sombra: 0..2, vegetacao: 0..2, pos: 0..2, vida: 0..2, resolucao: .5..1, auto: bool }
+//   { sombra: 0..2, vegetacao: 0..2, pos: 0..2, vida: 0..2, reflexos: 0..2, resolucao: .5..1, auto: bool }
+//   reflexos: 0 nada, 1 só piscina e ambiente (vidros e carros), 2 também chão molhado e piso liso. O plano espelhado precisa de pos 1 ou 2.
 //   nivel(n) é chamado de novo a cada mudança em F.q, mesmo que n continue igual: compare com o que já está feito antes de refazer.
 //   F.nivel sai das opções: 0 em Desligada, 1 quando tudo está no mínimo (Baixa), 2 no resto. Com pos 0, F.desenha não usa pos.js.
 //   Resolução e auto são aplicados aqui, em F.escala. Fora do menu, mude por F.poeQualidade('media') ou F.poeQualidade({ sombra: 1 }).
-//   Depois de nivel(n), todos os materiais da cena são recompilados se n, sombra, vegetacao, pos ou vida mudou.
+//   Depois de nivel(n), todos os materiais da cena são recompilados se n, sombra, vegetacao, pos ou vida mudou. Reflexos só mexe em uniforms e não recompila.
 // F.u são uniforms compartilhados POR REFERÊNCIA: todo material da página os recebe (basta declarar `uniform` no shader).
 // Quem usa onBeforeCompile num material deve chamar F.injeta(shader) nele. Efeito em chunk global só vale com USE_FOG,
 // porque o editor de interiores, que não tem névoa, usa o mesmo three.js.
@@ -22,13 +23,13 @@ const ORDEM = ['ceu', 'materiais', 'vegetacao', 'agua', 'cenario', 'particulas',
 const CHAVE = 'editor-visual-v1', $ = id => document.getElementById(id);
 const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
 const PREDEF = {
-  desligada: { sombra: 0, vegetacao: 0, pos: 0, vida: 0, resolucao: 1, auto: true },
-  baixa: { sombra: 0, vegetacao: 0, pos: 0, vida: 0, resolucao: .75, auto: true },
-  media: { sombra: 1, vegetacao: 1, pos: 1, vida: 1, resolucao: 1, auto: true },
-  alta: { sombra: 1, vegetacao: 2, pos: 2, vida: 1, resolucao: 1, auto: true },
-  maxima: { sombra: 2, vegetacao: 2, pos: 2, vida: 2, resolucao: 1, auto: true }
+  desligada: { sombra: 0, vegetacao: 0, pos: 0, vida: 0, reflexos: 0, resolucao: 1, auto: true },
+  baixa: { sombra: 0, vegetacao: 0, pos: 0, vida: 0, reflexos: 0, resolucao: .75, auto: true },
+  media: { sombra: 1, vegetacao: 1, pos: 1, vida: 1, reflexos: 1, resolucao: 1, auto: true },
+  alta: { sombra: 1, vegetacao: 2, pos: 2, vida: 1, reflexos: 2, resolucao: 1, auto: true },
+  maxima: { sombra: 2, vegetacao: 2, pos: 2, vida: 2, reflexos: 2, resolucao: 1, auto: true }
 }, NOMES = { desligada: 'Desligada', baixa: 'Baixa', media: 'Média', alta: 'Alta', maxima: 'Máxima', personalizada: 'Personalizada' };
-const ITENS = ['sombra', 'vegetacao', 'pos', 'vida'], VISUAL = ['desligada', 'baixa', 'maxima'], tem = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
+const ITENS = ['sombra', 'vegetacao', 'pos', 'vida', 'reflexos'], RECOMPILA = ITENS.slice(0, 4), VISUAL = ['desligada', 'baixa', 'maxima'], tem = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const v3 = (x, y, z) => ({ value: new T.Vector3(x, y, z) }), cor = c => ({ value: new T.Color(c) });
 
 export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
@@ -39,7 +40,7 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   const valida = (q, base) => { const r = { ...base }; if (!q || typeof q !== 'object') return r; for (const k of ITENS) if ([0, 1, 2].includes(q[k])) r[k] = q[k]; if (Number.isFinite(q.resolucao)) r.resolucao = Math.min(1, Math.max(.5, q.resolucao)); if (typeof q.auto === 'boolean') r.auto = q.auto; return r; };
   // Só o que a pessoa escolheu é gravado, para o padrão poder mudar. O formato antigo era { nivel, ciclo }.
   const salvo = { ciclo: lido.ciclo !== false, fps: lido.fps === true };
-  if (tem(PREDEF, lido.predef)) salvo.predef = lido.predef; else if (lido.predef === 'personalizada') { salvo.predef = lido.predef; salvo.q = valida(lido.q, PREDEF.maxima); } else if ([0, 1, 2].includes(lido.nivel)) salvo.predef = VISUAL[lido.nivel];
+  if (tem(PREDEF, lido.predef)) salvo.predef = lido.predef; else if (lido.predef === 'personalizada') { salvo.predef = lido.predef; /* gravado antes de existir a opção: vale a da predefinição com o mesmo pós */ const q = { ...lido.q }; if (!('reflexos' in q)) q.reflexos = q.pos; salvo.q = valida(q, PREDEF.maxima); } else if ([0, 1, 2].includes(lido.nivel)) salvo.predef = VISUAL[lido.nivel];
   const pedida = url.get('qualidade')?.toLowerCase(), visual = num(url.get('visual'), 0, 2, null), inicial = tem(PREDEF, pedida) ? pedida : visual !== null ? VISUAL[visual | 0] : salvo.predef || (lento ? 'desligada' : 'maxima');
   const F = {
     T, S, Q, PISO, materiais, sombra, calmo: matchMedia('(prefers-reduced-motion: reduce)').matches, celular,
@@ -71,7 +72,7 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   F.poeQualidade = x => {
     const q = tem(PREDEF, x) ? PREDEF[x] : valida(x, F.q), velho = { ...F.q, nivel: F.nivel }, primeira = !F.predef;
     F.predef = tem(PREDEF, x) ? x : Object.keys(PREDEF).find(p => p !== 'desligada' && Object.keys(q).every(k => PREDEF[p][k] === q[k])) || 'personalizada';
-    Object.assign(F.q, q); const n = F.nivel = F.predef === 'desligada' ? 0 : ITENS.some(k => q[k]) ? 2 : 1, refaz = primeira || velho.nivel !== n || ITENS.some(k => velho[k] !== q[k]);
+    Object.assign(F.q, q); const n = F.nivel = F.predef === 'desligada' ? 0 : ITENS.some(k => q[k]) ? 2 : 1, refaz = primeira || velho.nivel !== n || RECOMPILA.some(k => velho[k] !== q[k]);
     F.escala = q.resolucao; F.u.uNivel.value = n; F.grupo.visible = n > 0; S.render.toneMapping = n && simples() ? T.NeutralToneMapping : T.NoToneMapping;
     todos('nivel', n); if (refaz) { noite = null; if (!n) { F.u.uChuva.value = F.u.uMolhado.value = 0; anoitece(!!S.noite); S.luz?.(); } S.cena.traverse(o => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); frio = true; }
     zeraMedida(); recomeca(2000); sombra(); mostra(); pinta();
@@ -153,7 +154,7 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   const linha = (nome, k, l) => el('div', { className: 'fxo' }, el('span', { textContent: nome }), grupo(nome, ...l.map(([t, v]) => { const b = bot(t, () => muda({ [k]: v })); opcoes.push([b, k, v]); return b; })));
   const chave = (id, nome, f) => { const b = bot('', f, { id, className: 'fxc', role: 'switch' }); b.append(el('span', { textContent: nome }), el('i')); return b; }, tres = ['Baixa', 'Média', 'Alta'].map((t, i) => [t, i]);
   const auto = chave('fxauto', 'Resolução automática', () => muda({ auto: !F.q.auto })), mede = chave('fxmede', 'Mostrar FPS', () => { salvo.fps = !salvo.fps; guarda(); pinta(); }); auto.title = 'Baixa a resolução sozinha quando o desenho fica lento';
-  const ajustes = el('fieldset', { id: 'fxopcoes' }, linha('Resolução', 'resolucao', [['50%', .5], ['75%', .75], ['100%', 1]]), auto, linha('Sombras', 'sombra', tres), linha('Vegetação', 'vegetacao', tres), linha('Pós-processamento', 'pos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]]), linha('Partículas e vida', 'vida', tres)); ajustes.ariaLabel = 'Opções de qualidade';
+  const ajustes = el('fieldset', { id: 'fxopcoes' }, linha('Resolução', 'resolucao', [['50%', .5], ['75%', .75], ['100%', 1]]), auto, linha('Sombras', 'sombra', tres), linha('Vegetação', 'vegetacao', tres), linha('Pós-processamento', 'pos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]]), linha('Partículas e vida', 'vida', tres), linha('Reflexos', 'reflexos', [['Desligado', 0], ['Simples', 1], ['Completo', 2]])); ajustes.ariaLabel = 'Opções de qualidade';
   const abre = el('button', { type: 'button', id: 'fxabre', textContent: 'Visual' }), caixa = el('section', { id: 'fxpainel', hidden: true }, el('div', { className: 'cab' }, el('h2', { textContent: 'Visual' }), bot('Fechar', () => mostraPainel(false), { id: 'fxfecha' })),
     el('label', { htmlFor: 'fxhora' }, 'Hora do dia ', sai), hora, el('div', { className: 'fxl' }, ciclo, chuva), el('div', { className: 'cab fxq' }, el('h3', { textContent: 'Qualidade gráfica' }), qual), grupo('Predefinição de qualidade', ...pre), ajustes, mede);
   caixa.ariaLabel = 'Visual'; abre.setAttribute('aria-controls', 'fxpainel'); abre.ariaExpanded = 'false'; qual.setAttribute('aria-live', 'polite');

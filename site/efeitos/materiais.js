@@ -48,6 +48,11 @@ vec3 mCeu(vec3 r){ vec3 c=mix(uNevoaCor,uCeuCor,smoothstep(0.,.7,r.y)); c=mix(uN
 vec2 mPingo(vec2 p){ vec2 s=vec2(0.); for(int i=0;i<2;i++){ vec2 q=p*(i==0?2.3:3.7)+float(i)*7.3, c=floor(q); float a=mh(c), t=fract(uTempo*(.9+a*.5)+a*9.), l; vec2 d=fract(q)-.5-(vec2(a,mh(c+5.7))-.5)*.4; l=length(d); s+=d/max(l,.01)*sin((l-t*.45)*50.)*smoothstep(.09,0.,abs(l-t*.42))*(1.-t); } return s; }
 `;
 const CORPO = `
+#ifdef TEM_REFLEXO
+#define mVolta(r,c,l) refVolta(vMp,r,l,c)
+#else
+#define mVolta(r,c,l) (c)
+#endif
 {
   vec3 N=normalize(vMn), V=isOrthographic?-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(vMp-cameraPosition);
   bool deitado=abs(N.y)>.7; vec3 eT=deitado&&FAM!=3?vec3(1.,0.,0.):normalize(cross(vec3(0.,1.,0.),N)+vec3(1e-5,0.,0.)), eB=cross(N,eT);
@@ -73,13 +78,13 @@ const CORPO = `
     hit=vec3(q,.3); } }
   float luz=step(s1,.46)*smoothstep(.15+s2*.6,.35+s2*.6,uNoite); vec3 dl=hit-vec3(w*.5,h+.1,prof*.45), cl=mix(mix(vec3(1.,.60,.27),vec3(1.,.77,.48),s2),vec3(.45,.62,1.),step(.93,s3));
   float brilho=(.55+.6*s3)/(1.+dot(dl,dl)*.32); if(cort>.5) brilho=.34;
-  float fr=.07+.8*pow(1.-nv,3.); vec3 r=reflect(V,N); float nuvem=texture2D(uRuido,r.xy*.23+r.zz*.11+vMp.xy*.004).g;
-  totalEmissiveRadiance=(sala*brilho*2.1+.09)*cl*luz+mCeu(r+vec3(0.,(nuvem-.5)*.7,0.))*fr*(1.-.5*luz);
+  float fr=min(.6,.07+.8*pow(1.-nv,3.)); vec3 r=reflect(V,N); float nuvem=texture2D(uRuido,r.xy*.23+r.zz*.11+vMp.xy*.004).g;
+  totalEmissiveRadiance=(sala*brilho*2.1+.09)*cl*luz+mVolta(r,mCeu(r+vec3(0.,(nuvem-.5)*.7,0.)),.6)*fr*(1.-.5*luz);
   c=mix(sala*.62*exp(-hit.z*.3),diffuseColor.rgb,.22)*(1.-fr); c*=.72+.28*smoothstep(0.,.22,min(h-vQ.y,min(vQ.x,w-vQ.x))); rug=.14; poro=0.;
 #elif FAM==9
-  float fr=.09+.8*pow(1.-nv,3.); totalEmissiveRadiance+=mCeu(reflect(V,N))*fr; c*=1.-fr*.5; rug=.12; poro=0.;
+  float fr=min(.55,.09+.8*pow(1.-nv,3.)); vec3 r=reflect(V,N); totalEmissiveRadiance+=mVolta(r,mCeu(r),1.2)*fr; c*=1.-fr*.5; rug=.12; poro=0.;
 #elif FAM==8
-  float fr=.045+.75*pow(1.-nv,4.); c*=1.+m*.06; c=mix(c,vec3(.23,.2,.17),smoothstep(.55,.0,vMp.y-.2+g*.3)*.3); totalEmissiveRadiance+=mCeu(reflect(V,N))*fr; rug=.3+g*.1; met=.12; poro=.08; nt=(fino.ba-.5)*.03;
+  float fr=.045+.75*pow(1.-nv,4.); c*=1.+m*.06; c=mix(c,vec3(.23,.2,.17),smoothstep(.55,.0,vMp.y-.2+g*.3)*.3); vec3 r=reflect(V,N); totalEmissiveRadiance+=mVolta(r,mCeu(r),2.5)*fr; rug=.3+g*.1; met=.12; poro=.08; nt=(fino.ba-.5)*.03;
 #elif FAM==3
   // Telha capa e canal: ondas ao longo do beiral e fiadas subindo a água
   float longe=1.-smoothstep(.04,.16,px), x=vQ.x/.26, y=vQ.y/.42, fi=floor(y), fy=fract(y), ang=(x)*6.28318; vec2 cel=vec2(floor(x),fi);
@@ -131,7 +136,11 @@ const CORPO = `
     if(N.y>.9){ float a=texture2D(uRuido,p*.055+.13).g*.8+macro.g*.2; poca=smoothstep(.6,.66,a+g*.05)*smoothstep(.2,.85,uMolhado); nt*=1.-poca; if(uChuva>.01&&px<.09) nt+=mPingo(p)*.16*uChuva*(.25+.75*poca)*(1.-smoothstep(.03,.09,px)); Nn=normalize(N+eT*nt.x+eB*nt.y); }
 #endif
     c*=1.-mo*poro-poca*.22; rug=mix(rug,mix(rug*.5,.17,poca),mo);
-    float f=(.03+.75*pow(1.-clamp(-dot(Nn,V),0.,1.),3.))*(poca*1.6+(poro>0.?.22:0.)*mo*(deitado?1.:.35)); vec3 r=reflect(V,Nn); totalEmissiveRadiance+=mCeu(r)*f*1.5;
+    float f=(.03+.75*pow(1.-clamp(-dot(Nn,V),0.,1.),3.))*(poca*1.6+(poro>0.?.22:0.)*mo*(deitado?1.:.35)); vec3 r=reflect(V,Nn), rc=mCeu(r)*1.5;
+#if defined(TEM_REFLEXO)&&FAM!=7
+    if(refPlano.y==2.&&N.y>.9){ vec4 q=refLe(vMp,reflect(V,normalize(mix(N,Nn,.4))),mix(.2,.012,poca)); rc=mix(rc,q.rgb,q.a); refPeso=q.a*poca; }
+#endif
+    totalEmissiveRadiance+=rc*f;
   }
   diffuseColor.rgb=max(c,0.); roughnessFactor=clamp(rug,.05,1.); metalnessFactor=met;
 #if NIV<1
