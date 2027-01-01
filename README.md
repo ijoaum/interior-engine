@@ -52,16 +52,19 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 | `personagem.js` | O personagem no jogo: qual animação toca, roupas, olhar e pés no desnível |
 | `personagem.glb` | Modelo low poly, esqueleto e as 26 animações. Sai do Blender: veja [Personagem](#personagem) |
 | `acoes.js` | O que cada móvel faz no clique, com os efeitos e os sons |
-| `andares/` | Os 103 andares do quarteirão, já mobiliados. Se o catálogo mudar e eles não forem refeitos, o editor volta a gerar cada andar na hora |
+| `andares/` | Os 103 andares do quarteirão e os 48 dos modelos de torre do bairro, já mobiliados. Se o catálogo mudar e eles não forem refeitos, o editor volta a gerar cada andar na hora |
 | `plantas-torre.js` | Plantas que seguem o contorno de cada torre do quarteirão, mobiliadas pelo gerador |
 | `quarteirao-dados.js` | Contornos, alturas, cores e paisagismo do quarteirão. Para outro quarteirão, troque só este arquivo |
+| `bairro.js` | O bairro em volta do quarteirão: ruas, 100 torres, 501 casas, muros e árvores. Tem versão simples de longe e detalhada de perto |
+| `bairro.json` | Contornos, alturas e posições do bairro, em metros a partir do quarteirão |
+| `bairro-modelos.js` | Os oito modelos de torre do bairro, cores e nomes inventados |
 | `atlas.js`, `atlas.json`, `atlas-malhas.json` | Móveis do Atlas |
 
 As medidas são em centímetros. O mesmo código, com os mesmos parâmetros, gera sempre o mesmo interior.
 
 ## Jogar
 
-Abra **Quarteirão** e depois **Jogar**.
+Abra **Quarteirão** ou **Bairro** e depois **Jogar**.
 
 | Tecla | O que faz |
 | --- | --- |
@@ -72,6 +75,7 @@ Abra **Quarteirão** e depois **Jogar**.
 | Roda do mouse | Aproxima e afasta |
 | C | Troca entre a câmera isométrica e a de terceira pessoa |
 | N, L e M | Noite, luz do cômodo e som |
+| B | No bairro, abre o mapa. Um clique leva direto ao lugar |
 | Esc | Fecha o painel, para a ação ou sai do jogo |
 
 Para um móvel novo reagir ao clique, ele só precisa de um `papel` no catálogo. A lista de papéis e ações fica no começo de `site/acoes.js`.
@@ -135,5 +139,7 @@ cd atlas/extracao && python3 comp.py && python3 empacotar.py
 ## Licenças de terceiros
 
 Os contornos em `site/quarteirao-dados.js` vêm do OpenStreetMap (© colaboradores do OpenStreetMap, licença ODbL). O crédito na tela do quarteirão precisa ficar.
+
+Os contornos em `site/bairro.json` vêm do Overture Maps (OpenStreetMap, Google Open Buildings e Microsoft, licença ODbL) e as alturas do Google Open Buildings 2.5D Temporal (CC BY 4.0). As torres foram ajustadas ao modelo de tamanho mais próximo e a quantidade de andares é estimada. Cores, telhados, árvores, carros, muros, áreas de lazer, nomes e plantas são inventados, e o terreno é plano. As casas não abrem por dentro.
 
 `site/vendor/` contém o three.js r170 e os leitores de GLB dele, sob licença MIT (veja `site/vendor/LICENSE`).

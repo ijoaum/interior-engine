@@ -56,7 +56,7 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   const chama = (k, m, f, ...a) => { if (!m[f] || m.quebrou) return; try { return m[f](...a); } catch (x) { m.quebrou = true; console.error('efeito ' + k, x); } };
   const todos = (f, ...a) => { for (const k in F.modulos) chama(k, F.modulos[k], f, ...a); };
   T.Material.prototype.onBeforeCompile = function (s) { F.injeta(s); };
-  F.grupo.name = 'efeitos'; S.cena.add(F.grupo); S.fx = F; window.fx = F;
+  F.grupo.name = 'efeitos'; S.mundo.add(F.grupo); S.fx = F; window.fx = F;
 
   const so = url.get('so')?.split(',');      // ?so=ceu,pos liga só esses módulos, para testar
   const prontos = await Promise.allSettled(ORDEM.map(k => so && !so.includes(k) ? null : import(`./${k}.js`)));

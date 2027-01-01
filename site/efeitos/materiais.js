@@ -236,7 +236,7 @@ function fusao(F, familiaDe) {
   return {
     // Só refaz o prédio que mudou: cada grupo da cena é desenhado uma vez e trocado inteiro
     refez() { velho = true; },
-    funde() { velho = false; if (!F.nivel) return; const vivos = new Set([...S.fixos, ...S.predios.values()]); vivos.forEach(g => { if (g.name === 'plantas') vivos.delete(g); }); for (const [g, f] of feitos) if (!vivos.has(g)) { tira(f); feitos.delete(g); } for (const g of vivos) if (!feitos.has(g)) feitos.set(g, fundePredio(g)); },
+    funde() { velho = false; if (!F.nivel) return; const vivos = new Set([...S.fixos, ...S.predios.values()].filter(g => !g.position.lengthSq() && !g.rotation.y)); /* as torres do bairro são giradas: ficam como estão */ vivos.forEach(g => { if (g.name === 'plantas') vivos.delete(g); }); for (const [g, f] of feitos) if (!vivos.has(g)) { tira(f); feitos.delete(g); } for (const g of vivos) if (!feitos.has(g)) feitos.set(g, fundePredio(g)); },
     nivel(n) { velho = true; if (n) return; for (const f of [...feitos.values(), ...pisos.values()]) tira(f); if (obra) tira(obra.f); obra = null; feitos.clear(); pisos.clear(); cam.limpa(); },
     passo() {
       if (velho) this.funde(); const D = S.dentro; for (const [g] of pisos) if (!D || ![...D.malhas.values()].includes(g)) { tira(pisos.get(g)); pisos.delete(g); }

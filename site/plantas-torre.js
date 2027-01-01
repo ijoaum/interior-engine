@@ -75,6 +75,27 @@ function baixo3(W, D, R, terreo) {
   return { comum: espY([...R4(nucleo), ...A], D), aptos: [...(terreo ? [] : [frente]), lado(c), espX(lado(d), W)].map(l => espY(l, D)) };
 }
 
+/* ---------- Lâmina: dois apartamentos, um de cada lado do núcleo ---------- */
+// As mesmas contas servem para qualquer largura. "largo" tem um corredor a mais e três ou quatro quartos.
+function lamina(W, D, R, terreo, largo) {
+  if (terreo) { const t = emH(W, D, 640, 0, R, true); if (D < 1500) t.comum = t.comum.filter(s => s.id !== 'copa'); return t; }
+  const X = W / 2, Y = D / 2, E = Y - 330, C0 = X - 330, C1 = X - 225, a = E + 10, F = D - 5, nucleo = emH(W, D, 580, 0, R, false).comum.slice(1);
+  const lado = () => {
+    const sq = sorteiaQ(R), frente = [
+      ['sala', 'Sala', 5, 5, X - 5, E, 'sala', [`s:${X - 283}:v:92`], { jantar: 6, sofa: 210 }], ['cor', 'Corredor', C0, a, C1, F, 'corredor', ['l:320:p:88!']],
+      ['desp', 'Despensa', C1 + 10, Y + 330, X - 5, F, 'despensa', ['o:55:p:76']]];
+    if (!largo) { const h = Math.round((F - a - 420) * .49), y = a + 410, q = sq(['solteiro', 'infantil', 'bebe', 'escritorio']); return R4([...frente,
+      ['coz', 'Cozinha', 5, a, C0 - 10, a + 225, 'cozinha', [`l:110:p:80`]], ['lav', 'Área de serviço', 5, a + 235, C0 - 240, a + 400, 'lavanderia', [`n:${Math.round((C0 - 245) / 2)}:p:76`]], ['bs', 'Banheiro', C0 - 230, a + 235, C0 - 10, a + 400, 'banheiro', ['l:50:p:76']],
+      ['q1', NOMES[q], 5, y, C0 - 10, y + h, q, ['l:52:p:80']], ['suite', 'Suíte', 205, y + h + 10, C0 - 10, F, 'casal', ['l:52:p:80']], ['bsu', 'Banheiro da suíte', 5, y + h + 10, 195, F, 'banheiro', ['l:52:p:76']]]); }
+    const b = a + 260, y = b + 110, n = C0 > 1400 ? 4 : 3, w = (C0 - 5) / n, fim = F - 210, col = Array.from({ length: n }, (_, i) => [Math.round(5 + i * w), Math.round(5 + (i + 1) * w - 10)]), nomes = ['Suíte', 'Segunda suíte'];
+    return R4([...frente, ['cor2', 'Corredor dos quartos', 5, b, C0 - 10, b + 100, 'corredor', ['l:50:v:86']],
+      ['coz', 'Cozinha', C0 - 560, a, C0 - 10, a + 250, 'cozinha', ['l:125:p:80']], ['lav', 'Área de serviço', C0 - 830, a, C0 - 570, a + 250, 'lavanderia', ['s:200:p:76']],
+      ...(C0 > 1400 ? [['bs', 'Banheiro', C0 - 1050, a, C0 - 840, a + 250, 'banheiro', ['s:105:p:76']], ['esc', 'Escritório', 5, a, C0 - 1060, a + 250, 'escritorio', ['s:60:p:80']]] : [['bs', 'Banheiro', 5, a, C0 - 840, a + 250, 'banheiro', ['s:105:p:76']]]),
+      ...col.flatMap(([p, q], i) => { const t = i < 2 ? 'casal' : sq(['solteiro', 'infantil', 'irmaos', 'bebe']); return [['q' + (i + 1), i < 2 ? nomes[i] : NOMES[t], p, y, q, fim, t, ['n:60:p:80']], i < 2 ? ['bq' + (i + 1), i ? 'Banheiro da segunda suíte' : 'Banheiro da suíte', p, fim + 10, q, F, 'banheiro', ['n:60:p:76']] : ['cl' + (i + 1), 'Closet', p, fim + 10, q, F, 'closet', ['n:60:p:76']]]; })]);
+  };
+  return { comum: [...R4([['hall', 'Hall do andar', X - 215, Y - 75, X + 215, Y + 75, 'circula']]), ...nucleo], aptos: [lado(), espX(lado(), W)] };
+}
+
 /* ---------- Do contorno ao andar mobiliado ---------- */
 const LADO = { n: 0, o: 90, s: 180, l: 270 };
 // Põe nas paredes de fora as janelas que a fachada tem naquele ponto
@@ -89,7 +110,7 @@ function janelas(l, vaos) {
 // B: prédio de quarteirao-dados.js; vaos: janelas da fachada; k: andar, 0 é o térreo. O mesmo código dá sempre o mesmo andar.
 export function geraPiso(B, vaos, k, codigo) {
   const xs = B.p.map(q => q[0]), ys = B.p.map(q => q[1]), W = Math.round((Math.max(...xs) - Math.min(...xs)) * 100), D = Math.round((Math.max(...ys) - Math.min(...ys)) * 100), cod = `${codigo}/${B.id}/${k}`, R = sorteio(cod), f = B.planta; let P;
-  if (f.tipo === 'azul') P = azul(W, D, R, !k); else if (f.tipo === 'baixo') P = baixo3(W, D, R, !k); else if (f.deitada) { P = emH(D, W, f.c, f.r, R, !k); const m = l => espX(deita(l), W); P = { comum: m(P.comum), aptos: P.aptos.map(m) }; } else { P = emH(W, D, f.c, f.r, R, !k); if (f.virada) { const m = l => espY(l, D); P = { comum: m(P.comum), aptos: P.aptos.map(m) }; } }
+  if (f.tipo === 'azul') P = azul(W, D, R, !k); else if (f.tipo === 'baixo') P = baixo3(W, D, R, !k); else if (f.tipo === 'duo' || f.tipo === 'largo') P = lamina(W, D, R, !k, f.tipo === 'largo'); else if (f.deitada) { P = emH(D, W, f.c, f.r, R, !k); const m = l => espX(deita(l), W); P = { comum: m(P.comum), aptos: P.aptos.map(m) }; } else { P = emH(W, D, f.c, f.r, R, !k); if (f.virada) { const m = l => espY(l, D); P = { comum: m(P.comum), aptos: P.aptos.map(m) }; } }
   const salas = [], objetos = [], rel = [], portas = [], predioE = TEMAS[R.de(Object.keys(TEMAS))];
   const junta = (l, ap, est, externos) => {
     janelas(l, vaos); l = l.map(s => ({ ...s, ab: s.ab.map(t => t.replace('!', '')) })); const pre = ap ? 'a' + ap : 'n';
