@@ -125,15 +125,21 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   const alvo = new T.WebGLRenderTarget(1, 1); let aquecendo = null, denovo = false;
   // compile() usa a quantidade de planos de corte do último desenho; por isso cada tipo de corte é compilado depois de desenhar um triângulo com ele
   const isca = new T.Mesh(new T.PlaneGeometry(.01, .01), new T.MeshBasicMaterial()), palco = new T.Scene(), olho = new T.OrthographicCamera(); isca.frustumCulled = false; palco.add(isca);
-  const compila = () => {
-    const R = S.render, tipos = new Map(), volta = R.getRenderTarget(), limpa = R.autoClear, sombraNova = R.shadowMap.needsUpdate; S.cena.onBeforeRender(R, S.cena, S.cam);      /* põe os cortes nas malhas fundidas */ S.cena.traverse(o => { const m = [o.material].flat()[0]; if (!m) return; const p = R.localClippingEnabled && m.clippingPlanes?.length ? m.clippingPlanes : null, k = p ? p.length + '|' + m.clipIntersection : ''; if (!tipos.has(k)) tipos.set(k, { p, x: m.clipIntersection, l: [] }); tipos.get(k).l.push(o); });
+  S.render.debug.checkShaderErrors = url.has('depura');      // conferir cada shader espera o driver e anula a compilação em paralelo
+  const compila = raiz => {
+    const R = S.render, tipos = new Map(), volta = R.getRenderTarget(), limpa = R.autoClear, sombraNova = R.shadowMap.needsUpdate; S.cena.onBeforeRender(R, S.cena, S.cam);      /* põe os cortes nas malhas fundidas */ raiz.traverse(o => { const m = [o.material].flat()[0]; if (!m) return; const p = R.localClippingEnabled && m.clippingPlanes?.length ? m.clippingPlanes : null, k = p ? p.length + '|' + m.clipIntersection : ''; if (!tipos.has(k)) tipos.set(k, { p, x: m.clipIntersection, l: [] }); tipos.get(k).l.push(o); });
     try { return [...tipos.values()].map(({ p, x, l }) => { isca.material.clippingPlanes = p; isca.material.clipIntersection = x; R.shadowMap.needsUpdate = false; R.setRenderTarget(alvo); R.render(palco, olho); R.setRenderTarget(simples() ? null : alvo); return R.compileAsync({ traverse: f => l.forEach(f), traverseVisible() { } }, S.cam, S.cena); }); }
     finally { R.setRenderTarget(volta); R.autoClear = limpa; R.shadowMap.needsUpdate = sombraNova; }
   };
   F.aquece = () => {
     if (!F.nivel || !gl.getExtension('KHR_parallel_shader_compile')) return Promise.resolve(); if (aquecendo) { denovo = true; return aquecendo; }
-    let p; try { p = Promise.all(compila()); } catch (x) { console.error('efeito aquece', x); p = Promise.resolve(); }
+    let p; try { p = Promise.all(compila(S.cena)); } catch (x) { console.error('efeito aquece', x); p = Promise.resolve(); }
     return aquecendo = Promise.race([p.catch(() => { }), new Promise(f => setTimeout(f, 10000))]).then(() => { aquecendo = null; antes = 0; S.sujo = true; if (denovo) { denovo = false; return F.aquece(); } });
+  };
+  // O mesmo, para algo que ainda não está à vista: o desenho continua, e quem chamou mostra quando a promessa termina
+  F.aqueceFora = raiz => {
+    if (!F.nivel || !gl.getExtension('KHR_parallel_shader_compile')) return Promise.resolve(); let p; try { p = Promise.all(compila(raiz)); } catch (x) { console.error('efeito aquece', x); return Promise.resolve(); }
+    return Promise.race([p.catch(() => { }), new Promise(f => setTimeout(f, 6000))]);
   };
   F.desenha = () => { if (!pronto || aquecendo) { S.sujo = true; return; } feitos++; if (!simples()) { chama('pos', F.modulos.pos, 'desenha'); if (!F.modulos.pos.quebrou) return; S.render.setRenderTarget(null); S.render.toneMapping = T.NeutralToneMapping; } S.render.render(S.cena, S.cam); };
 

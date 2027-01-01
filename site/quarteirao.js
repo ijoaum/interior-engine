@@ -354,6 +354,13 @@ async function dadosPiso(id, k) {
 const COMODO = { largura: 1000, profundidade: 1000, altura: 270, piso: 'carvalho', parede: 'claro' };
 const preparados = new Map();         // andares já conferidos e com os modelos na memória
 function prepara(id, k) { const c = `${S.e.codigo}/${id}/${k}`; if (!preparados.has(c)) { const p = dadosPiso(id, k).then(e => api.preparaPiso(e)); preparados.set(c, p); p.catch(() => preparados.delete(c)); while (preparados.size > 40) preparados.delete(preparados.keys().next().value); } return preparados.get(c); }
+// Monta um andar e compila os shaders dele antes de alguém chegar. Fica fora da cena até poePiso usar.
+const adiantados = new Map();
+function antecipa(id, k) {
+  const c = `${S.e.codigo}/${id}/${k}`; if (!S.jogo) return Promise.resolve(); if (adiantados.has(c)) return adiantados.get(c).pronto;
+  const a = { g: null, e: null }; adiantados.set(c, a); while (adiantados.size > 4) { const [v, x] = adiantados.entries().next().value; if (x.g && !x.g.parent) limpa(x.g); adiantados.delete(v); }
+  return a.pronto = (async () => { a.e = await prepara(id, k); await new Promise(f => setTimeout(f)); if (!S.jogo || adiantados.get(c) !== a) return; a.g = api.desenhaPiso(a.e, volta4(), true); await S.fx?.aqueceFora?.(a.g); })().catch(x => { adiantados.delete(c); console.error(x); });
+}
 async function vaiPiso(k) {
   const D = S.dentro; if (!D || k < 0 || k >= D.n) return; const vez = ++D.vez; D.k = k; D.foco = 0; painelDentro(); const passo = () => new Promise(f => setTimeout(f, 16)), valeu = () => S.dentro === D && D.vez === vez;
   try {
@@ -363,7 +370,7 @@ async function vaiPiso(k) {
 }
 // Fora do jogo, o andar é redesenhado a cada quarto de volta, porque as paredes da frente mudam
 function poePiso() {
-  const D = S.dentro; if (!D?.aberto) return; const c = S.jogo ? `${D.k}/jogo` : `${D.k}/${volta4()}`; let g = D.malhas.get(c); if (!g) { g = api.desenhaPiso(D.aberto, volta4(), !!S.jogo); S.cena.add(g); S.fx?.aquece?.(); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
+  const D = S.dentro; if (!D?.aberto) return; const c = S.jogo ? `${D.k}/jogo` : `${D.k}/${volta4()}`; let g = D.malhas.get(c); if (!g) { const q = `${S.e.codigo}/${D.id}/${D.k}`, a = S.jogo && adiantados.get(q); if (a?.g && a.e === D.aberto) { g = a.g; adiantados.delete(q); } else { g = api.desenhaPiso(D.aberto, volta4(), !!S.jogo); S.fx?.aquece?.(); } S.cena.add(g); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
   for (const x of D.malhas.values()) x.visible = x === g; g.position.set(D.caixa[0], D.h + (D.k ? .02 : .13), -D.caixa[3]); sombra();
 }
 // Laje do andar aberto, com as sacadas ou os pilares do térreo
@@ -419,9 +426,14 @@ export function anoitece(v, doCiclo) {
 /* ---------- Jogo ---------- */
 // jogo.js cuida do personagem. Daqui ele recebe a cena e as funções que abrem prédios e andares.
 export const giraVista = k => { S.quarto += k; poePiso(); luz(); };
+// Compila de uma vez o que o jogo vai usar, inclusive as versões cortadas de quando se entra num prédio
+async function aqueceJogo() {
+  const F = S.fx; if (!F?.nivel) return; const fora = S.fixos.slice(1), torres = [...S.predios.values()].filter(g => !g.userData.cortado); fora.forEach(g => corta(g, DUPLO)); torres.forEach(g => corta(g, planoTopo));
+  const p = F.aqueceFora(S.cena); fora.forEach(inteira); torres.forEach(inteira); S.corteNovo = false; await Promise.all([p, F.aquece()]);
+}
 async function joga() {
   const b = $('qjoga'); if (S.jogo) return S.jogo.fim(); b.disabled = true; if (S.dentro) sai(false); escolhe(null); $('qaviso').textContent = 'Preparando o jogo…'; await new Promise(f => setTimeout(f, 30));
-  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, noQuadro, doQuadro, poeQuadro, poe, formaDe, limpa, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, prepara, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); await S.fx?.aquece?.(); }
+  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, noQuadro, doQuadro, poeQuadro, poe, formaDe, limpa, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, prepara, antecipa, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); await aqueceJogo(); }
   catch (x) { console.error(x); $('qaviso').textContent = 'Não consegui começar o jogo. Tente de novo.'; b.disabled = false; return; }
   b.disabled = false; $('qaviso').textContent = '';
 }

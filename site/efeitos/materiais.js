@@ -243,12 +243,12 @@ function fusao(F, familiaDe) {
       let novo = null; if (D) for (const g of D.malhas.values()) if (g.visible && !pisos.has(g)) novo = g;
       if (obra && obra.g !== novo) { tira(obra.f); obra = null; } if (!novo) return;
       if (!obra) { const f = { malhas: [], originais: [] }; obra = { g: novo, f, vai: fundePiso(novo, f) }; }
-      for (let cota = 9e4; cota > 0;) { const r = obra.vai.next(); if (!r.done) { cota -= r.value; continue; } for (const [v, f] of pisos) if (pisos.size > 1) { tira(f); pisos.delete(v); } pisos.set(novo, obra.f); obra = null; if (frio) { frio = false; F.aquece?.(); } break; }
+      for (const ate = performance.now() + 4; performance.now() < ate;) { const r = obra.vai.next(); if (!r.done) continue; for (const [v, f] of pisos) if (pisos.size > 1) { tira(f); pisos.delete(v); } pisos.set(novo, obra.f); obra = null; if (frio) { frio = false; F.aquece?.(); } break; }
     },
     // Logo antes do desenho: acompanha quem a cena escondeu ou cortou
     sincroniza() {
-      let cortes = 0, mudou = false; for (const [g, f] of feitos) { const o = f.originais[0]; if (!o) continue; const c = o.userData.inteiro ? o.material : null; if (c) cortes++; if (c !== f.corte) { mudou = true; f.corte = c; for (const m of f.malhas) m.material = material(m.userData.fam, m.userData.lado, c); } for (const m of f.malhas) m.visible = g.visible; }
-      if (mudou && !cortes) { planos.clear(); for (const [k, m] of mats) if (m.clippingPlanes) { m.dispose(); mats.delete(k); familiaDe.larga(m); } }      // o corte acabou: seus materiais também
+      for (const [g, f] of feitos) { const o = f.originais[0]; if (!o) continue; const c = o.userData.inteiro ? o.material : null; if (c !== f.corte) { f.corte = c; for (const m of f.malhas) m.material = material(m.userData.fam, m.userData.lado, c); } for (const m of f.malhas) m.visible = g.visible; }
+// Os materiais cortados ficam guardados: são poucos, e recompilar a cada entrada num prédio trava
     }
   };
 }
