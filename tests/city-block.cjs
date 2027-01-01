@@ -155,6 +155,71 @@ const ok = (n, v, x = '') => {
       const e = await readCityBlock(p);
       ok('Renders only one floor', e.desenhados < 3e6, e.desenhados + ' triangles');
       await p.screenshot({ path: 'output/quarteirao-dentro.png' });
+      await p.waitForFunction(() => window.fx?.predef);
+      const reflections = await p.evaluate(async () => {
+        const { predef, q, S, modulos, u } = fx;
+        const previousQuality = predef === 'personalizada' ? { ...q } : predef;
+        const frame = () => S.render.info.render.frame;
+        const postProcessingWorks = () =>
+          q.pos === 1 && typeof modulos.pos?.desenha === 'function' && !modulos.pos.quebrou;
+        const reflectionsWork = () =>
+          q.reflexos === 2 &&
+          typeof modulos.reflexos?.nivel === 'function' &&
+          !modulos.reflexos.quebrou;
+        const plane = () => u.refPlano?.value;
+        const floorReflectionWorks = () => plane()?.y === 3 && plane().z > 0;
+        try {
+          fx.poeQualidade({
+            sombra: 0,
+            vegetacao: 0,
+            vida: 0,
+            pos: 1,
+            reflexos: 2,
+            resolucao: 0.5,
+            auto: false,
+          });
+          const deadline = performance.now() + 15000;
+          const firstFrame = frame();
+          let previousFrame = firstFrame,
+            hadFloorReflection = false,
+            consecutiveFrames = 0;
+          while (
+            consecutiveFrames < 3 &&
+            performance.now() < deadline &&
+            postProcessingWorks() &&
+            reflectionsWork()
+          ) {
+            await new Promise(requestAnimationFrame);
+            const currentFrame = frame();
+            const hasFloorReflection = floorReflectionWorks();
+            consecutiveFrames =
+              hadFloorReflection && hasFloorReflection && currentFrame > previousFrame
+                ? consecutiveFrames + 1
+                : 0;
+            hadFloorReflection = hasFloorReflection;
+            previousFrame = currentFrame;
+          }
+          return {
+            consecutiveFrames,
+            renderCountDelta: frame() - firstFrame,
+            postProcessing: postProcessingWorks(),
+            reflections: reflectionsWork(),
+            floorReflection: floorReflectionWorks(),
+            reflectionMode: plane()?.y ?? null,
+            reflectionStrength: plane()?.z ?? null,
+          };
+        } finally {
+          fx.poeQualidade(previousQuality);
+        }
+      });
+      ok(
+        'Full reflections render consecutive frames inside an open building',
+        reflections.consecutiveFrames >= 3 &&
+          reflections.postProcessing &&
+          reflections.reflections &&
+          reflections.floorReflection,
+        JSON.stringify(reflections),
+      );
       await p.fill('#qpiso', '0');
       await p.locator('#qpiso').dispatchEvent('change');
       await waitForFloor(0);
