@@ -13,7 +13,9 @@ export const aoCarregar = f => { avisa = f; };
 /* ---------- Leitura do arquivo ---------- */
 // O leitor de GLB só é baixado quando existe algum modelo para abrir
 let leitor; const pegaLeitor = () => leitor ||= import('./vendor/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().register(imagens));
-// As imagens de dentro do arquivo são abertas direto da memória, sem passar por fetch
+// As imagens de dentro do arquivo são abertas direto da memória, sem passar por fetch. Os modelos repetem as mesmas poucas texturas (13 em 1.618):
+// a igual já aberta é reaproveitada, e a placa de vídeo guarda uma cópia só.
+const abertas = new Map(), digital = b => { let h = 2166136261, g = 5381; for (let i = 0; i < b.length; i++) { h = Math.imul(h ^ b[i], 16777619); g = Math.imul(g, 33) + b[i] | 0; } return b.length + '/' + (h >>> 0) + '/' + (g >>> 0); };
 function imagens(p) {
   const ja = [];
   p.loadImageSource = i => ja[i] ? ja[i].then(t => t.clone()) : ja[i] = (async () => {
@@ -21,9 +23,16 @@ function imagens(p) {
     if (d.bufferView !== undefined) b = await p.getDependency('bufferView', d.bufferView);
     else if (d.uri?.startsWith('data:')) b = Uint8Array.from(atob(d.uri.slice(d.uri.indexOf(',') + 1)), c => c.charCodeAt(0));
     else throw Error('externo');
-    const t = new T.Texture(await createImageBitmap(new Blob([b], { type: d.mimeType || 'image/png' }), { colorSpaceConversion: 'none' })); t.needsUpdate = true; return t;
+    b = new Uint8Array(b); const k = digital(b); if (!abertas.has(k)) { const f = createImageBitmap(new Blob([b], { type: d.mimeType || 'image/png' }), { colorSpaceConversion: 'none' }).then(i => { const t = new T.Texture(i); t.needsUpdate = true; return t; }); f.catch(() => abertas.delete(k)); abertas.set(k, f); } return (await abertas.get(k)).clone();
   })();
   return { name: 'imagens_da_memoria' };
+}
+// Acabamentos iguais em modelos diferentes viram um só, para o andar inteiro ser juntado em menos malhas
+const acabamentos = new Map();
+function unico(m) {
+  if (m.type !== 'MeshStandardMaterial') return m; const k = ['color', 'emissive'].map(c => m[c].getHex()).concat(['roughness', 'metalness', 'opacity', 'transparent', 'side', 'alphaTest', 'depthWrite', 'vertexColors', 'flatShading', 'emissiveIntensity', 'aoMapIntensity', 'envMapIntensity'].map(c => m[c]), m.normalScale.toArray());
+  for (const c in m) { const t = m[c]; if (t?.isTexture) k.push(c, t.source.uuid, t.colorSpace, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.channel, t.flipY, t.rotation, ...t.repeat, ...t.offset, ...t.center); }
+  const c = k.join(); if (!acabamentos.has(c)) acabamentos.set(c, m); return acabamentos.get(c);
 }
 // Junta a cena toda em uma malha por material, na pose e nas posições do arquivo
 async function ler(bytes) {
@@ -50,7 +59,7 @@ async function ler(bytes) {
   });
   const l = [...por.values()].filter(g => g.I.length).map(g => {
     const b = new T.BufferGeometry(); for (const [k, x, t] of [['position', g.P, 3], ['normal', g.N, 3], ['uv', g.U, 2], ['color', g.K, 3]]) if (x) b.setAttribute(k, new T.BufferAttribute(new Float32Array(x), t));
-    b.setIndex(g.I.length && g.P.length / 3 > 65535 ? new T.BufferAttribute(new Uint32Array(g.I), 1) : new T.BufferAttribute(new Uint16Array(g.I), 1)); b.userData.fixa = true; return { geo: b, mat: g.mat };
+    b.setIndex(g.I.length && g.P.length / 3 > 65535 ? new T.BufferAttribute(new Uint32Array(g.I), 1) : new T.BufferAttribute(new Uint16Array(g.I), 1)); b.userData.fixa = true; return { geo: b, mat: unico(g.mat) };
   });
   if (!l.length) throw Error('vazio'); return l;
 }
