@@ -74,7 +74,11 @@ void main(){
     luz+=luzNoite*la*(1.+ca*1.5);cor=az*luz+vec3(.75,1.,.98)*gNoite*smoothstep(.17,.09,p1)*2.2;
     float cam=t+fundo*.5;vec3 abs3=exp(-vec3(.46,.085,.055)*cam);vec3 turva=vec3(.015,.30,.40)*(amb*.95+sol*.5)+vec3(.02,.42,.55)*gNoite*lv*.85;cor=cor*abs3+turva*(1.-exp(-cam*.24));
     // superfície: céu com Fresnel, sol cintilando e espuma
-    float nv=max(dot(N,V),.02),fr=.02+.98*pow(1.-nv,5.);vec3 E=reflect(D,N);E.y=abs(E.y);float nu=smoothstep(.62-gNuvem*.5,.95,onda(w*.012+E.xz*.21+gVento*gTempo*.003).z*.5+.5);vec3 ceu=mix(gNevoaCor,gCeuCor,smoothstep(0.,.65,E.y));ceu=mix(ceu,gNevoaCor*1.08,nu*.6)*dia;cor=mix(cor,ceu,clamp(fr*1.5+.05+.16*smoothstep(.02,.13,dot(g,normalize(V.xz+1e-4))),0.,1.));
+    float nv=max(dot(N,V),.02),fr=.02+.98*pow(1.-nv,5.);vec3 E=reflect(D,N);E.y=abs(E.y);float nu=smoothstep(.62-gNuvem*.5,.95,onda(w*.012+E.xz*.21+gVento*gTempo*.003).z*.5+.5);vec3 ceu=mix(gNevoaCor,gCeuCor,smoothstep(0.,.65,E.y));ceu=mix(ceu,gNevoaCor*1.08,nu*.6)*dia;
+#ifdef TEM_REFLEXO
+    if(refPlano.y==1.){vec3 Er=reflect(D,normalize(vec3(-g.x*.45,1.,-g.y*.45)));Er.y=max(abs(Er.y),.04);vec4 rr=refLe(vP,Er,.012);ceu=mix(ceu,rr.rgb,rr.a);}
+#endif
+    cor=mix(cor,ceu,clamp(fr*1.5+.05+.16*smoothstep(.02,.13,dot(g,normalize(V.xz+1e-4))),0.,1.));
     vec3 Nb=normalize(vec3(-g.x*3.2-o3.y*.16,1.,-g.y*3.2+o3.x*.16)),M=normalize(L+V);float hb=max(dot(Nb,M),0.),br=pow(hb,420.)*5.+pow(hb,60.)*.16;br*=1.+2.*smoothstep(.35,.8,o3.z);cor+=gSolCor*br*sombra*alto*(1.-gNoite*.8)*(1.-gChuva*.85);
     float es2=texture2D(tOnda,w*1.1+o.xy*.12+fl*gTempo*.12).z,esp=smoothstep(.16,.0,d+(es2-.5)*.17)*.42+smoothstep(.018+px,.0,d)*.16;{float l=length(w-gEu.xz);esp+=nada*smoothstep(.5,.2,l)*smoothstep(.42,.7,es2)*.6;}esp+=min(.35,crista*.4)*smoothstep(.45,.75,es2);
     cor=mix(cor,(amb*1.15+sol*.65+luzNoite*.6),clamp(esp,0.,.8));
@@ -176,7 +180,7 @@ export function cria(F) {
     for (const [x, y] of [[0, 1], [2, 1], [2, 3], [0, 3]]) { pos.push(q[x], TOPO, q[y]); aC.push(...q); aV.push(...v); aL.push(toca ? 0 : 1); } ix.push(n, n + 2, n + 1, n, n + 3, n + 2);
     const s = 1.7, w = q[2] - q[0] + 2 * s, h = q[3] - q[1] + 2 * s; for (let k = 0; k < 6; k++) { const m = nP.length / 3, a = TOPO + .06 + k * .13; for (const [x, y] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { nP.push(q[0] - s + w * x, a, q[1] - s + h * y); nD.push(w, h, k / 5, i); nU.push(x, y); } nI.push(m, m + 2, m + 1, m, m + 3, m + 2); }
   });
-  const piscinas = malha('piscinas', geometria({ position: [pos, 3], aCx: [aC, 4], aViz: [aV, 4], aLado: [aL, 1] }, ix), faz('piscina', PISCINA_V, sombraSol + PISCINA_F, { uAneis: { value: aneis }, uCeuVivo }, { lights: true }), 0); piscinas.receiveShadow = true;
+  const piscinas = malha('piscinas', geometria({ position: [pos, 3], aCx: [aC, 4], aViz: [aV, 4], aLado: [aL, 1] }, ix), faz('piscina', PISCINA_V, sombraSol + PISCINA_F, { uAneis: { value: aneis }, uCeuVivo }, { lights: true }), 800);      /* depois dos outros opacos: o que está escondido não é calculado, e reflexos.js sabe se a água aparece */ piscinas.receiveShadow = true;
   const nevoa = malha('nevoa', geometria({ position: [nP, 3], aD: [nD, 4], uv: [nU, 2] }, nI), faz('nevoa', PLANO_V, NEVOA_F, { uForca }, VEU), 6);
   const sarjeta = malha('sarjeta', new T.BufferGeometry(), faz('sarjeta', PLANO_V, SARJETA_F, {}, { ...VEU, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1); sarjeta.visible = false;
 
