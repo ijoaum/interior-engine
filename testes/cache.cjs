@@ -16,6 +16,20 @@ const RAIZ = path.join(__dirname, '../site');
   await p.evaluate(() => new Promise(f => { const q = indexedDB.open('editor-efeitos'); q.onsuccess = () => { const d = q.result, t = d.transaction('dados', 'readwrite'), o = t.objectStore('dados'); o.openCursor().onsuccess = e => { const c = e.target.result; if (c) { c.value.m[5] = -1; c.update(c.value); } }; t.oncomplete = () => { d.close(); f(); }; }; }));
   r = await conta(p, 2); ok('registro estragado calcula de novo', r.n === 1 && r.certo); r = await conta(p, 2); ok('e volta a guardar', r.n === 0 && r.certo);
   r = await p.evaluate(async () => { const { chaveDe, guardado } = await import('./efeitos/cache.js'), faz = () => new Uint8Array(4000); for (const k of ['a', 'b', 'c']) { await guardado(chaveDe('n' + k, [], 0), faz, { teto: 9000 }); await new Promise(f => setTimeout(f, 60)); } return 1; }); const s3 = await chaves(p); ok('passou do limite: sai o mais antigo', s3.length === 2 && s3.every(k => /^n[bc]\//.test(k)), s3.join());
+  const niveis = altura => p.evaluate(async h => {
+    const w = new Worker('./lod-worker.js', { type: 'module' });
+    try {
+      const item = { k: 'mesa', P: Float32Array.of(0,0,0, 1,0,0, 0,h,0), N: Float32Array.of(0,0,1, 0,0,1, 0,0,1), U: new Float32Array(6), I: Uint16Array.of(0,1,2) };
+      const resposta = new Promise((ok, erro) => { w.onmessage = e => ok(e.data); w.onerror = erro; });
+      w.postMessage({ vez: 1, malhas: [item] }); const { r } = await resposta;
+      // O Worker responde sem esperar o disco. Ler na mesma loja espera a transação antes de encerrá-lo.
+      await new Promise((ok, erro) => { const q = indexedDB.open('editor-efeitos'); q.onerror = erro; q.onsuccess = () => { const t = q.result.transaction('dados'); t.objectStore('dados').count(); t.oncomplete = ok; t.onabort = erro; q.result.close(); }; });
+      return r[0]?.n.length;
+    } finally { w.terminate(); }
+  }, altura);
+  const lod = async () => (await chaves(p)).filter(c => c.startsWith('lod/')).length;
+  ok('versões leves persistem entre Workers', await niveis(1) === 4 && await niveis(1) === 4 && await lod() === 1);
+  ok('mesmo id com outros vértices não reutiliza o lote anterior', await niveis(2) === 4 && await lod() === 2);
   await p.close(); p = await abre(() => { IDBFactory.prototype.open = () => { throw new DOMException('negado', 'SecurityError'); }; }); r = await conta(p, 3); ok('sem IndexedDB calcula e segue', r.n === 1 && r.certo); await p.close();
   p = await abre(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('cheio', 'QuotaExceededError'); }; }); r = await conta(p, 4); ok('disco cheio não atrapalha', r.n === 1 && r.certo);
   r = await p.evaluate(async () => { const { guardado } = await import('./efeitos/cache.js'); return guardado('teste/0/erro', () => { throw Error('da conta'); }).then(() => '', e => e.message); }); ok('erro da conta chega a quem pediu', r === 'da conta');

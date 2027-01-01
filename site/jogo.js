@@ -187,9 +187,12 @@ function alturaRua(x, z) {
 /* ---------- Andar aberto: objetos, portas e efeitos ---------- */
 function limpaCamada() { for (const f of J.efeitos.values()) f.fim(); J.efeitos.clear(); tiraPortas(); for (const g of [...J.camada.children]) { J.camada.remove(g); g.traverse(o => { if (o.isMesh && !o.userData.fixa) o.geometry.dispose(); }); } realce(null); }
 const chaveAndar = () => `${S.dentro.id}/${S.dentro.k}`, lembra = () => { const k = chaveAndar(); if (!J.memoria.has(k)) J.memoria.set(k, new Set()); return J.memoria.get(k); };
+// A malha define a vida útil das caixas e da grade de colisão. Portas e efeitos continuam dinâmicos.
+const colisoes = new WeakMap();
 function montaAndar() {
-  const D = S.dentro; limpaCamada(); J.sala = null; const B = D.B, y = D.k ? D.h + .02 : .28, A = D.k ? leAndar(D.aberto, B, y) : J.terreos.get(D.id) || leAndar(D.aberto, B, y); J.andar = A; J.infos = A.infos; J.y = y; for (const i of A.infos) i.acao = acaoDe(i.o);
-  if (D.k) { const [a, b, e, f] = [A.ox, A.oz, Math.max(...B.p.map(q => q[0])), -Math.min(...B.p.map(q => q[1]))]; J.mapa = new Mapa(a - 2.5, b - 2.5, e + 2.5, f + 2.5, 1); pintaAndar(J.mapa, A, B, D.k); } else J.mapa = J.rua;
+  const D = S.dentro; limpaCamada(); J.sala = null; const B = D.B, y = D.k ? D.h + .02 : .28, g = malhaAndar(), pronto = D.k && colisoes.get(g), A = pronto?.andar || (!D.k && J.terreos.get(D.id)) || leAndar(D.aberto, B, y); J.andar = A; J.infos = A.infos; J.y = y; for (const i of A.infos) i.acao = acaoDe(i.o);
+  if (pronto) J.mapa = pronto.mapa;
+  else if (D.k) { const [a, b, e, f] = [A.ox, A.oz, Math.max(...B.p.map(q => q[0])), -Math.min(...B.p.map(q => q[1]))]; J.mapa = new Mapa(a - 2.5, b - 2.5, e + 2.5, f + 2.5, 1); pintaAndar(J.mapa, A, B, D.k); colisoes.set(g, { andar: A, mapa: J.mapa }); } else J.mapa = J.rua;
   poePortas(); cortaPredios(); atualizaPortas(); S.fx?.aqueceFora?.(J.camada); for (const id of lembra()) { const i = J.infos.find(i => i.o.id === id); if (i) poeEfeito(i, ACOES[i.acao].liga).ligado = true; } escreveLugar();
   const id = D.id, k = D.k, n = D.n; clearTimeout(J.adianta); J.adianta = setTimeout(async () => { for (const q of [k + 1, k - 1]) if (J.vivo && S.dentro?.id === id && q >= 0 && q < n) await c.antecipa(id, q); }, 700);
 }
@@ -219,19 +222,32 @@ function poePortas() {
     q.instanceMatrix.setUsage(T.DynamicDrawUsage); J.camada.add(q); J.lotesPortas.push(q);
   }
 }
-const matrizPorta = new T.Matrix4();
+const matrizPorta = new T.Matrix4(), mudaram = new Set();
 function atualizaPortas() {
-  let mudou = false;
+  mudaram.clear();
   for (const p of J.portas) {
     const h = p.g.visible ? p.g.scale.y : 0;
     if (h === p.altura && p.u === p.abertura) continue;
-    mudou = true; p.altura = h; p.abertura = p.u; p.g.updateMatrixWorld(true);
+    mudaram.add(p.g); p.altura = h; p.abertura = p.u; p.g.updateMatrixWorld(true);
   }
-  if (!mudou) return;
+  if (!mudaram.size) return;
   for (const q of J.lotesPortas) {
-    q.count = 0;
-    for (const { g, pai, local } of q.pecas) if (g.visible) q.setMatrixAt(q.count++, matrizPorta.multiplyMatrices(pai.matrixWorld, local));
-    q.instanceMatrix.needsUpdate = true; q.boundingSphere = null;
+    let n = 0, primeiro = Infinity, ultimo = -1;
+    for (const p of q.pecas) if (p.g.visible) {
+      // Quando uma parede some, as peças seguintes mudam de posição no lote.
+      if (p.indice !== n || mudaram.has(p.g)) {
+        p.indice = n; q.setMatrixAt(n, matrizPorta.multiplyMatrices(p.pai.matrixWorld, p.local));
+        primeiro = Math.min(primeiro, n); ultimo = n;
+      }
+      n++;
+    }
+    if (q.count !== n || ultimo >= 0) q.boundingSphere = null;
+    q.count = n;
+    if (ultimo < 0) continue;
+    // Sem desenho (fora da câmera), o three ainda não consumiu a faixa anterior.
+    const a = q.instanceMatrix, pendente = a.updateRanges[0];
+    if (pendente) { primeiro = Math.min(primeiro, pendente.start / 16); ultimo = Math.max(ultimo, (pendente.start + pendente.count) / 16 - 1); a.clearUpdateRanges(); }
+    a.addUpdateRange(primeiro * 16, (ultimo - primeiro + 1) * 16); a.needsUpdate = true;
   }
 }
 function passaPortas(dt) { for (const p of J.portas) { if (!p.i.passa) continue; const dx = J.pos.x - p.i.X, dz = J.pos.z - p.i.Z, [nx, nz] = CENTRO[p.i.giro], perto = !J.sumido && Math.hypot(dx, dz) < p.w / 2 + .75; if (perto && !p.abre) { p.lado = dx * nx + dz * nz > 0 ? 1 : -1; S.fx?.emite?.('porta', { x: p.i.X, y: p.i.Y, z: p.i.Z }); chiado(.12, 420, .07); } p.abre = perto; const alvo = perto ? 1 : 0; p.u += (alvo - p.u) * Math.min(1, dt * 7); if (Math.abs(alvo - p.u) < .00001) p.u = alvo; for (const [f, s] of p.folhas) if (p.vidro) f.position.x = s > 0 ? p.w / 4 : -p.w / 4 + p.u * p.w * .46; else f.rotation.y = p.u * 1.65 * p.lado; } }

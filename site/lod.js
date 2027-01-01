@@ -97,11 +97,37 @@ export class Faixas extends T.Mesh {
   }
   // Refaz só a lista de triângulos, com os níveis que já existem. Aos poucos: cada yield é uma parada possível.
   *refina() {
-    const { partes } = this, n = partes.length, velha = this.geometry.index.array, erro = new Float32Array(n * QTD), ini = new Uint32Array(n * QTD), qtd = new Uint32Array(n * QTD), de = []; let tot = 0;
-    for (let l = 0; l < QTD; l++) { for (let i = 0; i < n; i++) { ini[l * n + i] = tot; let e = 0, q = 0; for (const f of partes[i].l) { const v = l && f.k && leves.get(f.k); let I = null; if (v) { let j = l - 1; e = Math.max(e, v[j].e); while (j >= 0 && !v[j].I) j--; if (j >= 0) I = v[j].I; } de.push(I); q += I ? I.length : f.n; } erro[l * n + i] = e; qtd[l * n + i] = q; tot += q; } yield; }
-    const I = velha instanceof Uint32Array ? new Uint32Array(tot) : new Uint16Array(tot); let j = 0, d = 0;
-    for (let l = 0; l < QTD; l++) for (let i = 0; i < n; i++) { for (const f of partes[i].l) { const v = de[d++]; if (v) { for (let t = 0; t < v.length; t++) I[j + t] = v[t] + f.v0; j += v.length; } else { I.set(velha.subarray(f.i0, f.i0 + f.n), j); j += f.n; } } if (i % 64 === 0) yield; }
-    this.geometry.setIndex(new T.BufferAttribute(I, 1)); Object.assign(this, { erro, ini, qtd, niveis: QTD }); this.nivel.fill(0);
+    const { partes } = this, n = partes.length, velha = this.geometry.index.array, erro = new Float32Array(n * QTD), ini = new Uint32Array(n * QTD), qtd = new Uint32Array(n * QTD);
+    ini.set(this.ini); qtd.set(this.qtd); const copias = []; let tot = velha.length;
+    // Se nenhum pedaço do móvel ficou mais leve, o nível aponta para o trecho anterior.
+    for (let l = 1; l < QTD; l++) {
+      for (let i = 0; i < n; i++) {
+        const j = l * n + i, inicio = copias.length; let mudou = false, q = 0;
+        for (const f of partes[i].l) {
+          const v = leves.get(f.k); let I = null;
+          if (v) {
+            erro[j] = Math.max(erro[j], v[l - 1].e);
+            if (v[l - 1].I) mudou = true;
+            for (let k = l - 1; k >= 0 && !I; k--) I = v[k].I;
+          }
+          copias.push(f, I); q += I?.length ?? f.n;
+        }
+        if (!mudou) { copias.length = inicio; ini[j] = ini[j - n]; qtd[j] = qtd[j - n]; }
+        else { ini[j] = tot; qtd[j] = q; tot += q; }
+      }
+      yield;
+    }
+    if (copias.length) {
+      const I = new velha.constructor(tot); I.set(velha); let d = velha.length;
+      for (let i = 0; i < copias.length; i += 2) {
+        const f = copias[i], v = copias[i + 1];
+        if (v) { for (let t = 0; t < v.length; t++) I[d++] = v[t] + f.v0; }
+        else { I.set(velha.subarray(f.i0, f.i0 + f.n), d); d += f.n; }
+        if (i % 128 === 0) yield;
+      }
+      this.geometry.setIndex(new T.BufferAttribute(I, 1));
+    }
+    Object.assign(this, { erro, ini, qtd, niveis: QTD }); this.nivel.fill(0);
   }
 }
 

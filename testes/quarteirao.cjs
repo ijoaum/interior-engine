@@ -2,7 +2,7 @@
 const { chromium } = require('playwright'), V = require('gltf-validator'), fs = require('fs'); let falhas = 0; const ok = (n, v, x = '') => { if (!v) falhas++; console.log(v ? 'ok ' : 'FALHOU', n, x); };
 (async () => {
   fs.mkdirSync('saida', { recursive: true }); const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const abre = async v => { const c = await b.newContext({ viewport: v }), p = await c.newPage(); p.on('pageerror', e => ok('sem erro de script', false, e.stack)); await p.goto('http://127.0.0.1:8123/'); await p.waitForFunction('window.editor', null, { timeout: 60000 }); return p; };
+  const abre = async (v, busca = '') => { const c = await b.newContext({ viewport: v }), p = await c.newPage(); p.on('pageerror', e => ok('sem erro de script', false, e.stack)); await p.goto('http://127.0.0.1:8123/' + busca); await p.waitForFunction('window.editor', null, { timeout: 60000 }); return p; };
   const quadra = async p => { await p.click('#abrequarteirao'); await p.waitForFunction(() => !document.querySelector('#quarteirao').hidden && document.querySelector('#qnomes').children.length, null, { timeout: 60000 }); }, est = p => p.evaluate(async () => (await import('./quarteirao.js')).estado());
   await Promise.all([...['azul', 'esquina', 'marrom', 'creme1', 'creme2', 'branca1', 'branca2', 'bege'].map(async id => {
     const p = await abre({ width: 800, height: 600 }), r = await p.evaluate(async id => { const { planta } = await import('./quarteirao.js'), l = []; let n = 0; for (const k of id === 'bege' ? [0, 1, 2, 3] : [0, 1, 2, 3, 11]) { const a = planta(id, k, 'TESTE'), falta = a.rel; if (falta.length) l.push(k + ': ' + falta.join('; ')); n += a.estado.objetos.length; } return { l, n, igual: JSON.stringify(planta(id, 1, 'TESTE').estado) === JSON.stringify(planta(id, 1, 'TESTE').estado) }; }, id);
@@ -27,5 +27,19 @@ const { chromium } = require('playwright'), V = require('gltf-validator'), fs = 
     const v = await p.evaluate(async () => { let n = 0; const m = await import('./quarteirao.js'); (await m.glb()); for (const b of document.querySelectorAll('#qnomes button')) n++; return n; }); ok('exporta depois de sair', v === 8);
    
   })(), (async () => { const p = await abre({ width: 390, height: 800 }); await quadra(p); await p.locator('#qnomes button', { hasText: 'Torre azul' }).click(); await p.waitForTimeout(1200); await p.screenshot({ path: 'saida/quarteirao-celular.png' }); ok('celular sem rolagem lateral', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); })()]);
+  // Liga só a fusão, mesmo com WebGL por software, para verificar os buffers entre visitas.
+  const p = await abre({ width: 640, height: 480 }, '?qualidade=baixa&so=materiais'); await quadra(p);
+  await p.waitForFunction('window.fx?.predef === "baixa"');
+  const cache = await p.evaluate(async () => {
+    const { abrePredio } = await import('./quarteirao.js');
+    const abre = async k => { await abrePredio('azul', k); return fx.S.dentro.malhas.get(k + '/muros'); };
+    const g = await abre(5), m = g.children.find(o => o.name === 'fundido_piso');
+    let descartou = false; m.geometry.addEventListener('dispose', () => { descartou = true; });
+    await abre(0); const saiu = !g.parent && !descartou;
+    const voltou = await abre(5) === g && m.parent === g && !descartou;
+    await abre(0); fx.poeQualidade('desligada');
+    return { saiu, voltou, descartou };
+  });
+  ok('reusa o piso fora da cena e libera a reserva ao desligar os efeitos', cache.saiu && cache.voltou && cache.descartou, JSON.stringify(cache));
   await b.close(); console.log(falhas ? falhas + ' falhas' : 'tudo certo'); process.exitCode = falhas ? 1 : 0;
 })();

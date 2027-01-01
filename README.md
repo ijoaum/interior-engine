@@ -103,6 +103,8 @@ Com **Resolução automática**, a resolução cai quando o desenho fica lento e
 
 Pelo endereço dá para fixar tudo isso, sem gravar: `?qualidade=alta&hora=17&chuva=1`. A qualidade aceita `desligada`, `baixa`, `media`, `alta` e `maxima`, e `?visual=0`, `1` ou `2` equivalem a Desligada, Baixa e Máxima. Com `so=ceu,pos`, só esses módulos são carregados, o que ajuda a achar um defeito.
 
+Ao sair de um prédio, os andares recentes ficam fora da cena, sem recalcular suas matrizes. A reserva reutiliza os buffers de vértices e índices das malhas fundidas (até dois andares e 128 MiB; um andar e 64 MiB em telas de toque ou com até 4 GB de memória informada). Esse limite não inclui texturas nem o andar aberto. O jogo reaproveita também a grade de colisão. As versões leves dos móveis ficam no IndexedDB, dentro dos 96 MiB compartilhados com os outros efeitos; sem acesso ao banco, o Worker calcula normalmente.
+
 As ferramentas usam o Chrome e a placa de vídeo. A variável `PORTA` troca a porta (padrão 8123).
 
 ```sh

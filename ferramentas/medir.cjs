@@ -34,9 +34,14 @@ async function mede([QUADROS, RODADAS]) {
     const m = { mediana: parte(M.quadros, .5), p95: parte(M.quadros, .95), js: parte(M.js, .5), jsP95: parte(M.js, .95), gpu: parte(M.gpu, .5), gpuP95: parte(M.gpu, .95) }; if (!tempo || m.mediana < tempo.mediana) tempo = m;
   }
   // Contagem à parte, para não pesar no tempo
-  let chamadas = 0, tri = 0; const soma = (modo, n, k = 1) => { chamadas++; if (modo === gl.TRIANGLES) tri += n / 3 * k; else if (modo === gl.TRIANGLE_STRIP) tri += Math.max(0, n - 2) * k; }, nomes = { drawElements: a => soma(a[0], a[1]), drawArrays: a => soma(a[0], a[2]), drawRangeElements: a => soma(a[0], a[3]), drawElementsInstanced: a => soma(a[0], a[1], a[4]), drawArraysInstanced: a => soma(a[0], a[2], a[3]) };
+  let chamadas = 0, tri = 0; const soma = (modo, n, k = 1, chamada = true) => { if (chamada) chamadas++; if (modo === gl.TRIANGLES) tri += n / 3 * k; else if (modo === gl.TRIANGLE_STRIP) tri += Math.max(0, n - 2) * k; }, nomes = { drawElements: a => soma(a[0], a[1]), drawArrays: a => soma(a[0], a[2]), drawRangeElements: a => soma(a[0], a[3]), drawElementsInstanced: a => soma(a[0], a[1], a[4]), drawArraysInstanced: a => soma(a[0], a[2], a[3]) };
   for (const n in nomes) { const f = gl[n]; gl[n] = function (...a) { nomes[n](a); return f.apply(gl, a); }; }
-  const desenha = fx.desenha; let n = 0; await new Promise(ok => { chamadas = tri = 0; fx.desenha = () => { desenha(); if (++n === 60) { fx.desenha = desenha; ok(); } }; fx.S.sujo = true; const cutuca = setInterval(() => { if (n >= 60) clearInterval(cutuca); fx.S.sujo = true; }, 5); }); for (const k in nomes) delete gl[k];
+  const multi = gl.getExtension('WEBGL_multi_draw'), original = multi?.multiDrawElementsWEBGL;
+  if (original) multi.multiDrawElementsWEBGL = function (modo, contagens, inicio, tipo, deslocamentos, base, total) {
+    chamadas++; for (let i = 0; i < total; i++) soma(modo, contagens[inicio + i], 1, false);
+    return original.apply(this, arguments);
+  };
+  const desenha = fx.desenha; let n = 0; await new Promise(ok => { chamadas = tri = 0; fx.desenha = () => { desenha(); if (++n === 60) { fx.desenha = desenha; ok(); } }; fx.S.sujo = true; const cutuca = setInterval(() => { if (n >= 60) clearInterval(cutuca); fx.S.sujo = true; }, 5); }); for (const k in nomes) delete gl[k]; if (original) multi.multiDrawElementsWEBGL = original;
   const i = fx.S.render.info, c = fx.S.canvas;
   return { ...tempo, chamadas: Math.round(chamadas / 60), triangulos: Math.round(tri / 60), programas: i.programs.length, texturas: i.memory.textures, geometrias: i.memory.geometries, tela: c.width + 'x' + c.height, quebrados: Object.keys(fx.modulos).filter(k => fx.modulos[k].quebrou) };
 }

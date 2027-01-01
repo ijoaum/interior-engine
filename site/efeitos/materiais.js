@@ -242,17 +242,53 @@ function fusao(F, familiaDe) {
   }
   // Manda uma malha para a placa sem desenhar nada
   const palco = new T.Scene(), olho = new T.OrthographicCamera(), leva = new T.Mesh(undefined, new T.MeshBasicMaterial()), alvo = new T.WebGLRenderTarget(1, 1); leva.frustumCulled = false; palco.add(leva);
-  const envia = geo => { const R = S.render, volta = R.getRenderTarget(), sm = R.shadowMap.needsUpdate, cl = R.autoClear, { start, count } = geo.drawRange; leva.geometry = geo; geo.setDrawRange(0, 0); R.shadowMap.needsUpdate = false; R.autoClear = false; R.setRenderTarget(alvo); try { R.render(palco, olho); } finally { R.setRenderTarget(volta); R.shadowMap.needsUpdate = sm; R.autoClear = cl; geo.setDrawRange(start, count); } };
+  const envia = geo => { const R = S.render, volta = R.getRenderTarget(), sm = R.shadowMap.needsUpdate, cl = R.autoClear, { start, count } = geo.drawRange; leva.geometry = geo; geo.setDrawRange(0, 0); R.shadowMap.needsUpdate = false; R.autoClear = false; R.setRenderTarget(alvo); try { R.render(palco, olho); } finally { leva.geometry = null; R.setRenderTarget(volta); R.shadowMap.needsUpdate = sm; R.autoClear = cl; geo.setDrawRange(start, count); } };
   // Em pedaços: passo() para quando acaba o tempo do quadro. Um yield 'quadro' encerra o quadro, para os envios não se juntarem.
   function* fundePiso(g, f) {
     const res = f.camadas = cam.pega(f.l.map(({ o }) => o.material.map).filter(Boolean)); yield* res.pinta(); yield 'quadro'; for (const q of f.l) q.camada = q.o.material.map ? res.de(q.o.material.map) : 0;
-    const r = yield* fundeAndar(f.l, f.muros, piso); for (const o of r.malhas) { o.name = 'fundido_piso'; envia(o.geometry); yield 'quadro'; } f.l = []; f.malhas = r.malhas; g.add(...r.malhas); g.updateMatrixWorld(true); f.pede = r.pede;
+    const r = yield* fundeAndar(f.l, f.muros, piso);
+    f.l = []; f.malhas = r.malhas; // se o andar mudar durante os envios, para() já consegue liberar os buffers
+    for (const o of r.malhas) { o.name = 'fundido_piso'; envia(o.geometry); yield 'quadro'; }
+    g.add(...r.malhas); g.updateMatrixWorld(true); f.pede = r.pede;
   }
-  // As versões leves chegam do Worker com o andar já à vista
-  function* afina(f) { for (; ;) { const p = f.pede(); if (!p) break; let foi = false; p.then(() => { foi = true; }); while (!foi) yield 'quadro'; } for (const o of f.malhas) { yield* o.refina(); yield 'quadro'; } F.S.sujo = true; }
+  // O mesmo Worker pode ler o próximo lote do IndexedDB enquanto simplifica o atual.
+  function* afina(f) {
+    let pendentes = 0;
+    for (;;) {
+      while (pendentes === 2) yield 'quadro';
+      const p = f.pede(); if (!p) break;
+      pendentes++; p.then(() => pendentes--);
+    }
+    while (pendentes) yield 'quadro';
+    for (const o of f.malhas) { yield* o.refina(); yield 'quadro'; }
+    F.S.sujo = true;
+  }
   const roda = (vai, ms) => { for (const ate = performance.now() + ms; performance.now() < ate;) { const r = vai.next(); if (r.done) return true; if (r.value === 'quadro') return false; } return false; };
   const para = () => { obra.vai?.return(); tira(obra.f); obra = null; };
-  const larga = g => { const f = pisos.get(g); if (f) tira(f); pisos.delete(g); if (obra?.g === g) para(); avisos.get(g)?.(); avisos.delete(g); const i = fila.indexOf(g); if (i >= 0) fila.splice(i, 1); };
+  const larga = g => { const f = pisos.get(g); pisos.delete(g); if (f) { tira(f); f.reserva?.limpa(g); } if (obra?.g === g) para(); avisos.get(g)?.(); avisos.delete(g); const i = fila.indexOf(g); if (i >= 0) fila.splice(i, 1); };
+  // A reserva fica fora da cena, mas usa as mesmas quatro vagas da fusão. Conta os buffers
+  // fixos e, enquanto o Worker não termina, espaço para até cinco listas de índices.
+  const pequeno = F.celular || navigator.deviceMemory <= 4, teto = (pequeno ? 64 : 128) * 2 ** 20;
+  function reserva(g, e, jogo, limpa) {
+    const f = pisos.get(g); if (!f?.malhas.length) return false;
+    let bytes = 0;
+    for (const o of f.malhas) {
+      for (const a of Object.values(o.geometry.attributes)) bytes += a.array.byteLength;
+      bytes += o.geometry.index.array.byteLength * (o.niveis === 1 ? 5 : 1);
+    }
+    if (bytes > teto) return false;
+    g.removeFromParent(); f.reserva = { e, jogo, limpa, bytes }; pisos.delete(g); pisos.set(g, f);
+    const guardados = [...pisos].filter(([, p]) => p.reserva);
+    let total = guardados.reduce((s, [, p]) => s + p.reserva.bytes, 0);
+    while (guardados.length > (pequeno ? 1 : 2) || total > teto) { const [v, p] = guardados.shift(); total -= p.reserva.bytes; larga(v); }
+    return true;
+  }
+  function reservado(e, jogo, retira) {
+    for (const [g, f] of pisos) if (f.reserva?.e === e && f.reserva?.jogo === jogo) {
+      if (retira) { f.reserva = null; pisos.delete(g); pisos.set(g, f); }
+      return g;
+    }
+  }
   const aVista = () => { const D = S.dentro; if (D) for (const g of D.malhas.values()) if (g.visible) return g; };
   // Enquanto o andar que se abriu não fica pronto, o último quadro continua na tela. Um andar montado antes da hora (aqueceFora) é fundido fora da cena.
   function engancha() {
@@ -269,14 +305,19 @@ function fusao(F, familiaDe) {
 
   return {
     // Só refaz o prédio que mudou: cada grupo da cena é desenhado uma vez e trocado inteiro
-    refez() { velho = true; },
+    reserva, reservado,
+    refez() { velho = true; for (const [g, f] of pisos) if (f.reserva) larga(g); },
     funde() { velho = false; if (!F.nivel) return; const vivos = new Set([...S.fixos, ...S.predios.values()].filter(g => !g.position.lengthSq() && !g.rotation.y)); /* as torres do bairro são giradas: ficam como estão */ vivos.forEach(g => { if (g.name === 'plantas') vivos.delete(g); }); for (const [g, f] of feitos) if (!vivos.has(g)) { tira(f); feitos.delete(g); } for (const g of vivos) if (!feitos.has(g)) feitos.set(g, fundePredio(g)); },
-    nivel(n) { velho = true; if (n) return; for (const f of [...feitos.values(), ...pisos.values()]) tira(f); if (obra) para(); for (const f of avisos.values()) f(); avisos.clear(); fila.length = 0; feitos.clear(); pisos.clear(); cam.limpa(); poeVisiveis(null, null); },
+    nivel(n) { velho = true; if (n) return; for (const f of feitos.values()) tira(f); for (const g of pisos.keys()) larga(g); if (obra) para(); for (const f of avisos.values()) f(); avisos.clear(); fila.length = 0; feitos.clear(); pisos.clear(); cam.limpa(); poeVisiveis(null, null); },
     passo() {
       if (!enganchado) engancha(); if (velho) this.funde(); cam.confere(); AJUSTE.camera = S.cam; const D = S.dentro, vivas = D ? [...D.malhas.values()] : [], g = aVista();
-      for (const [p, f] of pisos) if (f.entrou ||= vivas.includes(p)) if (!vivas.includes(p)) larga(p);
+      for (const [p, f] of pisos) if (!f.reserva && (f.entrou ||= vivas.includes(p)) && !vivas.includes(p)) larga(p);
       comodos(); this.abre(g); if (!obra && fila.length) { const q = fila.shift(); obra = { g: q, f: separa(q) }; obra.vai = fundePiso(q, obra.f); }
-      if (!obra) { for (const f of pisos.values()) if (f.afina) { if (roda(f.afina, 3)) f.afina = null; break; } return; }
+      if (!obra) {
+        let f = pisos.get(g); if (!f?.afina) { f = null; for (const p of pisos.values()) if (p.afina) { f = p; break; } }
+        if (f && roda(f.afina, 3)) f.afina = null;
+        return;
+      }
       let fim = true; try { fim = !obra.f.l.length && !obra.f.malhas.length || roda(obra.vai, obra.visto ? 14 : 4); } catch (x) { console.error('fusão do andar', x); tira(obra.f); obra.f = { malhas: [], originais: [] }; } if (!fim) return;
       const { g: q, f } = obra; obra = null; pisos.delete(q); pisos.set(q, f); if (f.pede) f.afina = afina(f); avisos.get(q)?.(); avisos.delete(q); for (const [v] of pisos) { if (pisos.size < 5) break; if (v !== g && v !== q) larga(v); }
       if (frio) { frio = false; if (q === g) F.segura(F.aqueceFora(q)); } S.render.shadowMap.needsUpdate = true;
@@ -312,6 +353,7 @@ export function cria(F) {
   const funde = fusao(F, { qual: m => usados.has(m) && Object.hasOwn(m, 'onBeforeCompile') && !m.onBeforeCompile.veg ? familia.get(m.name) ?? REBOCO : undefined, veste(m, f) { m.onBeforeCompile = compila[f]; m.customProgramCacheKey = chave[f]; usados.add(m); }, larga: m => usados.delete(m) });
   const antes = S.cena.onBeforeRender; S.cena.onBeforeRender = function (...a) { antes.apply(this, a); if (F.nivel) funde.sincroniza(); };
   return {
+    reserva: funde.reserva, reservado: funde.reservado,
     refez() {
       const folhas = new Set(); for (const g of S.fixos) if (g.name === 'plantas') g.traverse(o => o.isMesh && folhas.add((o.userData.inteiro || o.material).name));
       for (const m of F.materiais.values()) remenda(m, folhas);
