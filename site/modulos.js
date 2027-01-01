@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { ESTILOS, ACABAMENTOS, LEDS } from './estilo.js';
 import { moveis, AMBIENTES } from './moveis.js';
 import { carregar, criarAtlas, acabamentos } from './atlas.js';
+import { junta } from './lod.js';
 
 let estilo = ESTILOS.atlas, cache = {};
 export const usarEstilo = id => { estilo = ESTILOS[id] || ESTILOS.atlas; cache = {}; };
@@ -224,14 +225,7 @@ export function compacta(g, fixa) {
   const r = new T.Group(); r.name = g.name; Object.assign(r.userData, g.userData);
   for (const l of por.values()) {
     if (Array.isArray(l[0].material) || l.some(o => o.isInstancedMesh)) return g;
-    let nv = 0, ni = 0; for (const o of l) { const a = o.geometry; nv += a.attributes.position.count; ni += a.index ? a.index.count : a.attributes.position.count; }
-    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), K = l[0].geometry.attributes.color ? new Float32Array(nv * 3) : null, I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let v = 0, i = 0; const p = new T.Vector3(), nm = new T.Matrix3(), mt = new T.Matrix4();
-    for (const o of l) {
-      const a = o.geometry, A = a.attributes; mt.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(mt); const vira = mt.determinant() < 0; if (!A.normal) a.computeVertexNormals();
-      for (let j = 0; j < A.position.count; j++) { p.fromBufferAttribute(A.position, j).applyMatrix4(mt).toArray(P, (v + j) * 3); p.fromBufferAttribute(a.attributes.normal, j).applyMatrix3(nm).normalize().toArray(N, (v + j) * 3); if (A.uv) { U[(v + j) * 2] = A.uv.getX(j); U[(v + j) * 2 + 1] = A.uv.getY(j); } if (K) { K[(v + j) * 3] = A.color.getX(j); K[(v + j) * 3 + 1] = A.color.getY(j); K[(v + j) * 3 + 2] = A.color.getZ(j); } }
-      const n = a.index ? a.index.count : A.position.count; for (let j = 0; j < n; j++) { const q = vira ? j - j % 3 + 2 - j % 3 : j; I[i + j] = v + (a.index ? a.index.getX(q) : q); } i += n; v += A.position.count;
-    }
-    const b = new T.BufferGeometry(); b.setAttribute('position', new T.BufferAttribute(P, 3)); b.setAttribute('normal', new T.BufferAttribute(N, 3)); b.setAttribute('uv', new T.BufferAttribute(U, 2)); if (K) b.setAttribute('color', new T.BufferAttribute(K, 3)); b.setIndex(new T.BufferAttribute(I, 1));
+    const b = junta(l, inv, fixa && !g.name);      // os vértices só são calculados quando alguém os lê (lod.js)
     b.userData.fixa = !!fixa; const q = new T.Mesh(b, l[0].material); q.castShadow = l[0].castShadow; q.receiveShadow = l[0].receiveShadow; q.renderOrder = l[0].renderOrder; r.add(q);
   }
   g.traverse(o => { if (o.geometry && !o.geometry.userData.fixa) o.geometry.dispose(); }); return r;

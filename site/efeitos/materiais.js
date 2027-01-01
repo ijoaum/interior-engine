@@ -1,6 +1,7 @@
 // Materiais do quarteirão: textura procedural, desgaste, interior das janelas, água da chuva e pele. Tudo em espaço de mundo,
 // porque as malhas só têm posição e normal. Cada cor pertence a uma família, e cada família é um único programa de shader.
 import * as T from 'three';
+import { AJUSTE, campo, comodosVisiveis, criaAlturas, fundeAndar, poeAlturas, poeVisiveis, semLote, visto } from '../lod.js';
 
 const VIDROS = ['#5f7785', '#6d8794', '#54697a', '#7c95a0', '#4b5f6e'];
 const REBOCO = 0, CALCADA = 1, ASFALTO = 2, TELHA = 3, MADEIRA = 4, METAL = 5, JANELA = 6, GRAMA = 7, CARRO = 8, VIDRO = 9, PISO = 10, FAIXA = 11;
@@ -168,38 +169,49 @@ export function pele(F, m) {
 // Cada prédio tem uma malha por cor, e cada andar, uma por acabamento. Aqui as que usam o mesmo programa viram uma malha só, com a cor no vértice.
 // As originais continuam na cena para o clique, os cortes e o GLB: só saem da vista, por uma esfera de contorno que nunca está no quadro
 // (o Raycaster usa a esfera da geometria, e não a da malha).
-const LONGE = new T.Sphere(new T.Vector3(0, 1e7, 0), 0), LUZ_POSTE = '#d9dcdc', CEL = 5.5, LADO = 256;
+const LONGE = new T.Sphere(new T.Vector3(0, 1e7, 0), 0), LUZ_POSTE = '#d9dcdc', LADO = 256;
 const some = (o, v) => { if (v) o.boundingSphere = LONGE; else delete o.boundingSphere; };
 const u16 = v => Math.round(Math.min(1, Math.max(0, v)) * 65535), i16 = v => Math.round(Math.min(1, Math.max(-1, v)) * 32767);
 const atributos = (g, l) => { for (const [k, a, n, norma] of l) g.setAttribute(k, new T.BufferAttribute(a, n, !!norma)); return g; };
 
-// Texturas dos móveis, todas de 256 x 256, em camadas de uma textura só. A camada 0 é branca.
+// Texturas dos móveis, todas de 256 x 256, em camadas de uma textura só. A camada 0 é branca. Cada imagem vai direto para a placa, sem passar por um canvas.
 function camadas(R) {
-  const onde = new Map(), livres = [], tela = document.createElement('canvas'), x = tela.getContext('2d', { willReadFrequently: true }); tela.width = tela.height = LADO; let n = 1, tex = null, nova = false;
-  const cresce = q => { const v = tex, d = new Uint8Array(LADO * LADO * 4 * q); if (v) d.set(v.image.data); else d.fill(255, 0, LADO * LADO * 4); tex = new T.DataArrayTexture(d, LADO, LADO, q); Object.assign(tex, { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: Math.min(4, R.capabilities.getMaxAnisotropy()), needsUpdate: true, onUpdate() { nova = false; } }); nova = true; v?.dispose(); };
+  const onde = new Map(), livres = []; let n = 1, tex = null, vazia = false;
+  const nova = q => Object.assign(new T.DataArrayTexture(null, LADO, LADO, q), { colorSpace: T.SRGBColorSpace, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: Math.min(4, R.capabilities.getMaxAnisotropy()), needsUpdate: true, onUpdate() { vazia = true; } });
+  // Com dataReady falso, o three.js só reserva o espaço
+  const abre = t => { t.source.dataReady = false; R.initTexture(t); vazia = false; return t; }, liga = t => { const gl = R.getContext(); R.state.activeTexture(gl.TEXTURE0); R.state.bindTexture(gl.TEXTURE_2D_ARRAY, R.properties.get(t).__webglTexture); return gl; };
+  const poe = (t, i, f, vira) => { const gl = liga(t); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, vira); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, LADO, LADO, 1, gl.RGBA, gl.UNSIGNED_BYTE, f); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); }, fecha = t => { const gl = liga(t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); R.state.unbindTexture(); };
+  const pinta = (t, { i, de }) => poe(t, i, de.image, de.flipY), branca = t => poe(t, 0, new Uint8Array(LADO * LADO * 4).fill(255), false);
   return {
-    get tex() { return tex; }, cabe: t => t.image?.width === LADO && t.image.height === LADO && t.wrapS === T.RepeatWrapping && t.wrapT === T.RepeatWrapping && !t.repeat.x !== !t.offset.x && t.repeat.x === 1 && t.repeat.y === 1 && !t.offset.y && !t.rotation && t.colorSpace === T.SRGBColorSpace,
+    get tex() { return tex; }, cabe: t => t.image?.width === LADO && t.image.height === LADO && !t.image.data && t.wrapS === T.RepeatWrapping && t.wrapT === T.RepeatWrapping && !t.repeat.x !== !t.offset.x && t.repeat.x === 1 && t.repeat.y === 1 && !t.offset.y && !t.rotation && t.colorSpace === T.SRGBColorSpace,
     // Reserva as camadas de uma lista de texturas; devolve quem ficou com qual. As que ninguém usa são reaproveitadas.
     pega(l) {
       const novas = [...new Map(l.map(t => [t.source.uuid, t])).values()], falta = novas.filter(t => !onde.has(t.source.uuid)); for (const t of novas) { const o = onde.get(t.source.uuid); if (o) o.usos++; }
       if (falta.length > livres.length + (tex?.image.depth || 0) - n) for (const [k, o] of onde) if (!o.usos) { livres.push(o.i); onde.delete(k); }
-      const precisa = n + Math.max(0, falta.length - livres.length); if (!tex || precisa > tex.image.depth) cresce(Math.min(256, Math.ceil(precisa / 32) * 32));
-      const faz = falta.map(t => { const i = livres.pop() ?? n++; onde.set(t.source.uuid, { i, usos: 1 }); return [t, i]; }); let feitas = 0;
-      const pinta = function* () { for (const [t, i] of faz) { x.setTransform(1, 0, 0, t.flipY ? -1 : 1, 0, t.flipY ? LADO : 0); x.clearRect(0, 0, LADO, LADO); x.drawImage(t.image, 0, 0); tex.image.data.set(x.getImageData(0, 0, LADO, LADO).data, i * LADO * LADO * 4); if (!nova) tex.addLayerUpdate(i); feitas++; yield 8e3; } if (feitas) tex.needsUpdate = true; };
-      return { pinta, de: t => onde.get(t.source.uuid).i, solta() { for (const [t, i] of faz.slice(feitas)) { onde.delete(t.source.uuid); livres.push(i); } feitas = faz.length; for (const t of novas) { const o = onde.get(t.source.uuid); if (o) o.usos--; } } };
-    }, limpa() { tex?.dispose(); tex = null; onde.clear(); livres.length = 0; n = 1; }
+      for (const t of falta) onde.set(t.source.uuid, { i: livres.pop() ?? n++, usos: 1, de: t }); const minhas = new Set(falta.map(t => onde.get(t.source.uuid))); let solto = false;
+      return {
+        // Se a textura tem de crescer, a antiga segue valendo até a nova estar pronta
+        *pinta() {
+          let t = tex, faz = [...minhas]; if (!t || n > t.image.depth) { t = abre(nova(Math.min(256, Math.ceil(n / 64) * 64))); branca(t); faz = [...onde.values()]; }
+          try { for (const o of faz) { pinta(t, o); minhas.delete(o); yield; } if (faz.length) fecha(t); } finally { if (t !== tex) { if (minhas.size) t.dispose(); else { tex?.dispose(); tex = t; } } }
+        },
+        de: t => onde.get(t.source.uuid).i, solta() { if (solto) return; solto = true; for (const t of novas) { const o = onde.get(t.source.uuid); if (!o) continue; o.usos--; if (minhas.has(o)) { onde.delete(t.source.uuid); livres.push(o.i); } } }
+      };
+    },
+    // O navegador pode tirar a placa da página e devolver depois: o three.js reserva a textura de novo, e ela é pintada outra vez
+    confere() { if (!vazia || !tex) return; vazia = false; branca(tex); for (const o of onde.values()) pinta(tex, o); fecha(tex); }, limpa() { tex?.dispose(); tex = null; onde.clear(); livres.length = 0; n = 1; }
   };
 }
 
 function fusao(F, familiaDe) {
-  const { S } = F, grupo = new T.Group(), feitos = new Map(), pisos = new Map(), mats = new Map(), planos = new Map(), cam = camadas(S.render); let velho = false, obra = null, frio = false; grupo.name = 'fundidos'; grupo.matrixAutoUpdate = false; F.grupo.add(grupo);
+  const { S } = F, grupo = new T.Group(), feitos = new Map(), pisos = new Map(), mats = new Map(), planos = new Map(), cam = camadas(S.render), fila = [], avisos = new Map(); let velho = false, obra = null, frio = false, desde = 0, enganchado = false; grupo.name = 'fundidos'; grupo.matrixAutoUpdate = false; F.grupo.add(grupo);
   const idPlano = p => { if (!planos.has(p)) planos.set(p, planos.size); return planos.get(p); };
   // Uma família e um corte por material. O corte copia os planos do material que a cena pôs nas malhas originais.
   const material = (fam, lado, corte) => {
     const k = fam + '|' + lado + (corte ? '|' + corte.clippingPlanes.map(idPlano) + corte.clipIntersection + corte.clipShadows : ''); let m = mats.get(k); if (m) return m;
     m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .88, side: lado }); m.name = 'fundido_' + fam; familiaDe.veste(m, fam); if (corte) Object.assign(m, { clippingPlanes: corte.clippingPlanes, clipIntersection: corte.clipIntersection, clipShadows: corte.clipShadows }); mats.set(k, m); frio = true; return m;
   };
-  const tira = f => { for (const m of f.malhas) { m.removeFromParent(); m.geometry.dispose(); } for (const o of f.originais) some(o, false); f.camadas?.solta(); };
+  const tira = f => { for (const m of f.malhas) { m.removeFromParent(); m.geometry.dispose(); } for (const o of f.originais) some(o, false); f.camadas?.solta(); f.alturas?.dispose(); };
 
   function fundePredio(g) {
     const por = new Map(), originais = []; for (const o of g.children) {
@@ -213,49 +225,67 @@ function fusao(F, familiaDe) {
     return { malhas, originais, corte: null, cores: originais.map(o => o.material.name).join() };
   }
 
-  // Andar: as malhas opacas viram células de 5,5 m, para a câmera do jogo desenhar só o que vê. Aspereza no alfa da cor; metal e camada em aCam.
+  // Andar: as malhas opacas viram poucos blocos, e a cada desenho lod.js escolhe os trechos à vista e o detalhe de cada um. Aspereza no alfa da cor; metal e camada em aCam.
   const piso = (lado) => {
     const k = 'piso' + lado; let m = mats.get(k); if (m) return m; m = new T.MeshStandardMaterial({ vertexColors: true, side: lado }); m.name = 'fundido_piso'; mats.set(k, m); frio = true; m.customProgramCacheKey = () => 'fundido_piso';
     m.onBeforeCompile = s => {
-      F.injeta(s); s.uniforms.uCamadas = { get value() { return cam.tex; } }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv, aCam; varying vec3 vCam; varying float vMetal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCam=vec3(aUv,aCam.x); vMetal=aCam.y/255.;');
+      F.injeta(s); semLote(s); s.uniforms.uCamadas = { get value() { return cam.tex; } }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; varying vec3 vCam; varying float vMetal;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCam=vec3(aUv,aCam.x); vMetal=aCam.y/255.;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform mediump sampler2DArray uCamadas; varying vec3 vCam; varying float vMetal;').replace('#include <map_fragment>', 'diffuseColor*=texture(uCamadas,vec3(vCam.xy,floor(vCam.z+.5)));').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vColor.a;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMetal;');
     }; return m;
   };
   const NADA = 'normalMap roughnessMap metalnessMap emissiveMap aoMap alphaMap bumpMap lightMap displacementMap envMap'.split(' ');
-  // Em pedaços: cada yield diz quanto trabalho fez, e passo() para quando a cota do quadro acaba. Até o fim, as originais continuam à vista.
+  const serve = o => { const m = o.isMesh && o.material, G = o.geometry; return m && !Array.isArray(m) && m.type === 'MeshStandardMaterial' && !m.transparent && !m.alphaTest && !m.vertexColors && !m.flatShading && !Object.hasOwn(m, 'onBeforeCompile') && !m.emissive.getHex() && !NADA.some(k => m[k]) && !m.clippingPlanes && (G.junta || G.index && G.attributes.uv) && o.receiveShadow && !o.renderOrder && (!m.map || cam.cabe(m.map)); };
+  // O que entra na fusão sai da vista na hora: assim ninguém calcula nem envia os vértices das originais.
+  function separa(g) {
+    const f = { malhas: [], originais: [], muros: [], l: [] }, olha = (p, muro) => { for (const o of p.children) if (o.visible && serve(o)) f.l.push({ o, muro }); }; olha(g, -1); for (const m of g.children) if (m.userData.muro || m.name === 'soleiras') { olha(m, f.muros.length); f.muros.push({ g: m }); } f.alturas = criaAlturas(f.muros);
+    if (f.l.length < 12 || new Set(f.l.map(({ o }) => o.material.map?.source.uuid)).size > 250) f.l = []; for (const { o } of f.l) { some(o, true); f.originais.push(o); } return f;
+  }
+  // Manda uma malha para a placa sem desenhar nada
+  const palco = new T.Scene(), olho = new T.OrthographicCamera(), leva = new T.Mesh(undefined, new T.MeshBasicMaterial()), alvo = new T.WebGLRenderTarget(1, 1); leva.frustumCulled = false; palco.add(leva);
+  const envia = geo => { const R = S.render, volta = R.getRenderTarget(), sm = R.shadowMap.needsUpdate, cl = R.autoClear, { start, count } = geo.drawRange; leva.geometry = geo; geo.setDrawRange(0, 0); R.shadowMap.needsUpdate = false; R.autoClear = false; R.setRenderTarget(alvo); try { R.render(palco, olho); } finally { R.setRenderTarget(volta); R.shadowMap.needsUpdate = sm; R.autoClear = cl; geo.setDrawRange(start, count); } };
+  // Em pedaços: passo() para quando acaba o tempo do quadro. Um yield 'quadro' encerra o quadro, para os envios não se juntarem.
   function* fundePiso(g, f) {
-    const l = []; g.traverse(o => { const m = o.isMesh && o.material, G = o.geometry; if (m && !Array.isArray(m) && m.type === 'MeshStandardMaterial' && !m.transparent && !m.alphaTest && !m.vertexColors && !m.flatShading && !Object.hasOwn(m, 'onBeforeCompile') && !m.emissive.getHex() && !NADA.some(k => m[k]) && G.index && G.attributes.uv && o.parent === g && o.visible && o.receiveShadow && !o.renderOrder && (!m.map || cam.cabe(m.map))) l.push(o); }); if (l.length < 12) return;
-    const mapas = l.map(o => o.material.map).filter(Boolean); if (new Set(mapas.map(t => t.source.uuid)).size > 250) return; const res = f.camadas = cam.pega(mapas), partes = new Map(), malhas = []; yield* res.pinta();
-    // separa os triângulos por lado, sombra e célula
-    for (const o of l) {
-      const G = o.geometry, P = G.attributes.position.array, I = G.index.array, nt = I.length / 3, cel = new Int32Array(nt), conta = new Map(); for (let t = 0; t < nt; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = Math.floor((P[a] + P[b]) * .5 / CEL) + 64 << 8 | Math.floor((P[a + 2] + P[b + 2]) * .5 / CEL) + 64; cel[t] = c; conta.set(c, (conta.get(c) || 0) + 1); }
-      const base = (o.material.side ? 2 : 0) + (o.castShadow ? 1 : 0), mapa = new Int32Array(P.length / 3).fill(-1); for (const [c, q] of conta) {
-        const k = base + ':' + c; if (!partes.has(k)) partes.set(k, { lado: o.material.side, sombra: o.castShadow, v: [], nv: 0, ni: 0 }); const p = partes.get(k), idx = new Uint32Array(q * 3), vs = []; let j = 0;
-        for (let t = 0; t < nt; t++) if (conta.size === 1 || cel[t] === c) for (let e = 0; e < 3; e++) { const i = I[t * 3 + e]; if (mapa[i] < 0) { mapa[i] = vs.length; vs.push(i); } idx[j++] = mapa[i]; } for (const i of vs) mapa[i] = -1; p.v.push({ o, vs, idx }); p.nv += vs.length; p.ni += j;
-      } yield nt * 2;
-    }
-    for (const p of partes.values()) {
-      const n = p.nv, pos = new Float32Array(n * 3), N = new Int16Array(n * 4), c = new Uint16Array(n * 4), uv = new Float32Array(n * 2), a = new Uint8Array(n * 4), I = n > 65535 ? new Uint32Array(p.ni) : new Uint16Array(p.ni); let v = 0, j = 0;
-      for (const { o, vs, idx } of p.v) { const A = o.geometry.attributes, P = A.position.array, M = A.normal.array, U = A.uv.array, m = o.material, r = u16(m.color.r), gg = u16(m.color.g), b = u16(m.color.b), as = u16(m.roughness), me = Math.round(m.metalness * 255), ca = m.map ? res.de(m.map) : 0, v0 = v; for (const i of vs) { const x = v * 3, w = v * 4; pos[x] = P[i * 3]; pos[x + 1] = P[i * 3 + 1]; pos[x + 2] = P[i * 3 + 2]; N[w] = i16(M[i * 3]); N[w + 1] = i16(M[i * 3 + 1]); N[w + 2] = i16(M[i * 3 + 2]); c[w] = r; c[w + 1] = gg; c[w + 2] = b; c[w + 3] = as; if (ca) { uv[v * 2] = U[i * 2]; uv[v * 2 + 1] = U[i * 2 + 1]; } a[w] = ca; a[w + 1] = me; v++; } for (let i = 0; i < idx.length; i++) I[j++] = idx[i] + v0; }
-      const G = atributos(new T.BufferGeometry(), [['position', pos, 3], ['normal', N, 4, 1], ['color', c, 4, 1], ['aUv', uv, 2], ['aCam', a, 4]]); G.setIndex(new T.BufferAttribute(I, 1)); const o = new T.Mesh(G, piso(p.lado)); o.name = 'fundido_piso'; o.castShadow = p.sombra; o.receiveShadow = true; o.matrixAutoUpdate = false; o.raycast = () => { }; malhas.push(o); yield n;
-    }
-    g.add(...malhas); for (const o of l) { some(o, true); o.geometry.dispose(); } f.malhas = malhas; f.originais = l; g.updateMatrixWorld(true);      // dispose solta só a cópia da GPU
+    const res = f.camadas = cam.pega(f.l.map(({ o }) => o.material.map).filter(Boolean)); yield* res.pinta(); yield 'quadro'; for (const q of f.l) q.camada = q.o.material.map ? res.de(q.o.material.map) : 0;
+    const r = yield* fundeAndar(f.l, f.muros, piso); for (const o of r.malhas) { o.name = 'fundido_piso'; envia(o.geometry); yield 'quadro'; } f.l = []; f.malhas = r.malhas; g.add(...r.malhas); g.updateMatrixWorld(true); f.pede = r.pede;
+  }
+  // As versões leves chegam do Worker com o andar já à vista
+  function* afina(f) { for (; ;) { const p = f.pede(); if (!p) break; let foi = false; p.then(() => { foi = true; }); while (!foi) yield 'quadro'; } for (const o of f.malhas) { yield* o.refina(); yield 'quadro'; } F.S.sujo = true; }
+  const roda = (vai, ms) => { for (const ate = performance.now() + ms; performance.now() < ate;) { const r = vai.next(); if (r.done) return true; if (r.value === 'quadro') return false; } return false; };
+  const para = () => { obra.vai?.return(); tira(obra.f); obra = null; };
+  const larga = g => { const f = pisos.get(g); if (f) tira(f); pisos.delete(g); if (obra?.g === g) para(); avisos.get(g)?.(); avisos.delete(g); const i = fila.indexOf(g); if (i >= 0) fila.splice(i, 1); };
+  const aVista = () => { const D = S.dentro; if (D) for (const g of D.malhas.values()) if (g.visible) return g; };
+  // Enquanto o andar que se abriu não fica pronto, o último quadro continua na tela. Um andar montado antes da hora (aqueceFora) é fundido fora da cena.
+  function engancha() {
+    enganchado = true; const desenha = F.desenha, fora = F.aqueceFora; F.desenha = () => { if (obra?.visto && performance.now() - desde < 3000) { S.sujo = true; return; } desenha(); };
+    if (fora) F.aqueceFora = async g => { if (F.nivel && g?.userData.donos && !pisos.has(g)) { const solta = () => larga(g); g.children.find(o => o.userData.muro)?.children[0]?.geometry.addEventListener('dispose', solta); fila.push(g); await Promise.race([new Promise(f => avisos.set(g, f)), new Promise(f => setTimeout(f, 8000))]); } const f = pisos.get(g), fez = new Set(), tipos = new Set(); for (const o of f?.originais || []) { const k = !!o.material.map + '|' + o.material.side; if (tipos.has(k)) fez.add(o); tipos.add(k); }      /* uma de cada tipo ainda é compilada: as portas do jogo usam os mesmos shaders */ return fora(f ? { traverse: q => g.traverse(o => fez.has(o) || q(o)), traverseVisible() { } } : g); };
+  }
+
+  // Em terceira pessoa, só os cômodos com linha de vista pelos vãos, e as portas deles
+  function comodos() { const J = F.jogo(); veComodos(J); for (const p of J?.portas || []) { const v = visto(p.i.X, p.i.Z); if (v !== (p.aVista ?? true)) { p.aVista = v; p.g.traverse(o => { if (o.isMesh) some(o, !v); }); } } }
+  function veComodos(J) {
+    const D = S.dentro, A = J?.andar; if (!A || !D?.aberto || !S.cam.isPerspectiveCamera || Math.abs(A.y - (D.k ? D.h + .02 : .28)) > .01) return poeVisiveis(null, null);
+    A.vaos ||= A.infos.filter(i => /^(porta|passagem|janela)/.test(i.o.modulo)).map(i => ({ x: i.X, z: i.Z, giro: i.giro, L: i.L })); const g = aVista(), abertas = []; if (g) for (const m of g.children) if ((!m.visible || m.scale.y < 1) && m.userData.muro?.[0] === 'm') abertas.push(m.userData.muro); S.cam.updateMatrixWorld(); poeVisiveis(A.salas, comodosVisiveis(A.salas, A.vaos, S.cam.position, A.y, abertas, campo(S.cam)));
   }
 
   return {
     // Só refaz o prédio que mudou: cada grupo da cena é desenhado uma vez e trocado inteiro
     refez() { velho = true; },
     funde() { velho = false; if (!F.nivel) return; const vivos = new Set([...S.fixos, ...S.predios.values()].filter(g => !g.position.lengthSq() && !g.rotation.y)); /* as torres do bairro são giradas: ficam como estão */ vivos.forEach(g => { if (g.name === 'plantas') vivos.delete(g); }); for (const [g, f] of feitos) if (!vivos.has(g)) { tira(f); feitos.delete(g); } for (const g of vivos) if (!feitos.has(g)) feitos.set(g, fundePredio(g)); },
-    nivel(n) { velho = true; if (n) return; for (const f of [...feitos.values(), ...pisos.values()]) tira(f); if (obra) tira(obra.f); obra = null; feitos.clear(); pisos.clear(); cam.limpa(); },
+    nivel(n) { velho = true; if (n) return; for (const f of [...feitos.values(), ...pisos.values()]) tira(f); if (obra) para(); for (const f of avisos.values()) f(); avisos.clear(); fila.length = 0; feitos.clear(); pisos.clear(); cam.limpa(); poeVisiveis(null, null); },
     passo() {
-      if (velho) this.funde(); const D = S.dentro; for (const [g] of pisos) if (!D || ![...D.malhas.values()].includes(g)) { tira(pisos.get(g)); pisos.delete(g); }
-      let novo = null; if (D) for (const g of D.malhas.values()) if (g.visible && !pisos.has(g)) novo = g;
-      if (obra && obra.g !== novo) { tira(obra.f); obra = null; } if (!novo) return;
-      if (!obra) { const f = { malhas: [], originais: [] }; obra = { g: novo, f, vai: fundePiso(novo, f) }; }
-      for (const ate = performance.now() + 4; performance.now() < ate;) { const r = obra.vai.next(); if (!r.done) continue; for (const [v, f] of pisos) if (pisos.size > 1) { tira(f); pisos.delete(v); } pisos.set(novo, obra.f); obra = null; if (frio) { frio = false; F.aquece?.(); } break; }
+      if (!enganchado) engancha(); if (velho) this.funde(); cam.confere(); AJUSTE.camera = S.cam; const D = S.dentro, vivas = D ? [...D.malhas.values()] : [], g = aVista();
+      for (const [p, f] of pisos) if (f.entrou ||= vivas.includes(p)) if (!vivas.includes(p)) larga(p);
+      comodos(); this.abre(g); if (!obra && fila.length) { const q = fila.shift(); obra = { g: q, f: separa(q) }; obra.vai = fundePiso(q, obra.f); }
+      if (!obra) { for (const f of pisos.values()) if (f.afina) { if (roda(f.afina, 3)) f.afina = null; break; } return; }
+      let fim = true; try { fim = !obra.f.l.length && !obra.f.malhas.length || roda(obra.vai, obra.visto ? 14 : 4); } catch (x) { console.error('fusão do andar', x); tira(obra.f); obra.f = { malhas: [], originais: [] }; } if (!fim) return;
+      const { g: q, f } = obra; obra = null; pisos.delete(q); pisos.set(q, f); if (f.pede) f.afina = afina(f); avisos.get(q)?.(); avisos.delete(q); for (const [v] of pisos) { if (pisos.size < 5) break; if (v !== g && v !== q) larga(v); }
+      if (frio) { frio = false; if (q === g) F.aquece?.(); } S.render.shadowMap.needsUpdate = true;
     },
+    // Um andar que acabou de aparecer passa na frente. Chamado também antes do desenho, para as originais nunca chegarem a ser vistas.
+    abre(g) { if (!g || pisos.has(g) || obra?.visto && obra.g === g) return; if (obra?.g === g) { obra.visto = true; desde = performance.now(); return; } if (obra) { const q = obra.g; para(); if (avisos.has(q)) fila.unshift(q); } const i = fila.indexOf(g); if (i >= 0) fila.splice(i, 1); desde = performance.now(); obra = { g, visto: true, f: separa(g) }; obra.vai = fundePiso(g, obra.f); },
     // Logo antes do desenho: acompanha quem a cena escondeu ou cortou
     sincroniza() {
+      const v = aVista(); this.abre(v); const p = pisos.get(v); if (p?.alturas) poeAlturas(p.alturas, p.muros);
       for (const [g, f] of feitos) { const o = f.originais[0]; if (!o) continue; const c = o.userData.inteiro ? o.material : null; if (c !== f.corte) { f.corte = c; for (const m of f.malhas) m.material = material(m.userData.fam, m.userData.lado, c); } for (const m of f.malhas) m.visible = g.visible; }
 // Os materiais cortados ficam guardados: são poucos, e recompilar a cada entrada num prédio trava
     }
