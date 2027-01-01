@@ -50,9 +50,24 @@ const { chromium } = require('playwright'), fs = require('fs'); let falhas = 0; 
       return { altos: altos.length, livres: altos.every(i => !g.userData.donos.has(i.o.id)), decoracao, soMuros: M.fixos.every(w => w.paredes.length > 0) };
     });
     ok('móveis altos fora da animação e decoração sem esticar', fixos.altos > 0 && fixos.livres && fixos.decoracao && fixos.soMuros, JSON.stringify(fixos));
+    const circuito = await p.evaluate(() => {
+      const I = jogo.iluminacao, c = [...I.salas.values()].find(c => c.sala.ap === 1);
+      const tecla = jogo.infos.find(i => i.acao === 'interruptor' && i.o.sala === c.sala.id);
+      const quadro = jogo.infos.find(i => i.acao === 'quadroLuz' && I.salas.get(i.o.sala).sala.ap === 1);
+      const antes = I.textura.version;
+      jogo.usa(tecla);
+      const ok = c.nivel === 1 && I.textura.version > antes && I.textura.image.data.some((v, i) => i % 4 === 0 && v > 0);
+      jogo.usa(quadro);
+      return { id: c.sala.id, ok, total: [...I.salas.values()].filter(q => q.sala.ap === 1).length };
+    });
+    ok('o interruptor controla o cômodo e a janela recebe luz externa', circuito.ok);
+    ok('o quadro atende só o apartamento', await p.locator('.jcircuitos section').count() === circuito.total);
+    await p.locator('.jcircuitos section').first().getByText('50%', { exact: true }).click();
+    await p.keyboard.press('Escape');
     const mapa5 = await p.evaluateHandle(() => jogo.mapa);
     await p.evaluate(() => jogo.usa(jogo.infos.find(i => i.acao === 'escada'))); await p.getByText('▲ Subir').click(); await parado(p); await p.waitForTimeout(300); ok('escada para o 6º', /6º andar/.test((await est(p)).lugar)); await p.evaluate(() => jogo.pelaEscada(jogo.infos.find(i => i.acao === 'escada'), false)); await parado(p); await p.waitForTimeout(300); e = await est(p); ok('escada de volta ao 5º', /5º andar/.test(e.lugar) && Math.abs(e.y) < .1, e.lugar);
     ok('reaproveita as colisões do 5º', await p.evaluate(m => m === jogo.mapa, mapa5)); await mapa5.dispose();
+    ok('mantém a meia luz ao voltar ao andar', await p.evaluate(id => jogo.iluminacao.salas.get(id).nivel === .5, circuito.id));
     // as paredes vão até em cima, e somem inteiras só as da frente do cômodo, nas quatro posições da câmera
     const paredes = await p.evaluate(async () => {
       const l = []; for (let q = 0; q < 4; q++) { await new Promise(f => setTimeout(f, 700)); const g = []; jogo.camada.parent.traverse(o => { if (o.parent?.visible && o.userData.muro?.startsWith('m:')) g.push(o); }); const az = Math.PI / 4 + (jogo.volta || 0) * Math.PI / 2, d = { 0: [0, -1], 90: [-1, 0], 180: [0, 1], 270: [1, 0] }, s = jogo.sala, alto = Math.max(...g.map(o => { let m = 0; o.traverse(x => { if (x.isMesh) { x.geometry.computeBoundingBox(); m = Math.max(m, x.geometry.boundingBox.max.y); } }); return m; }));
