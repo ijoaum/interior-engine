@@ -265,7 +265,7 @@ function monta() {
   S.luzes = Array.from({ length: 6 }, () => { const l = new T.PointLight('#ffd9a0', 0, 7, 1.6); cena.add(l); return l; });      // apagadas até o jogo usar: mudar a quantidade de luzes recompila todos os shaders
   import('./efeitos/index.js').then(m => m.inicia({ S, Q, materiais, anoitece, sombra, PISO })).catch(x => console.error('efeitos', x));
 }
-const limpa = g => { g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); };
+const limpa = g => { g.removeFromParent(); const l = []; g.traverse(o => { if (o.geometry) l.push(o.geometry); }); l.forEach(x => x.dispose()); };      // junta antes de descartar: quem ouve o descarte pode tirar malhas do grupo
 function poeTorre(id) { const B = achaB(id), v = S.e.mudou[id] || {}, a = S.predios.get(id); if (a) limpa(a); const g = B.mundo ? S.bairro.torre(B, v) : B.p ? torre(B, S.e.codigo, v.andares, { ...B.cores, ...(v.cor && { parede: v.cor }) }) : baixo(B, S.e.codigo, Q.baixos.indexOf(B)); S.predios.set(id, g); S.mundo.add(g); sombra(); if (!S.refazendo) S.fx?.refez?.(); }
 function refaz() { S.refazendo = true; const c = S.e.codigo; S.fixos.forEach(limpa); solidos = []; S.fixos = [chao(c), cercas(c), verde(c), rua(c), ...Q.baixos.map((b, i) => b.id ? null : baixo(b, c, i)).filter(Boolean)]; S.solidos = solidos; S.fixos.forEach(g => S.mundo.add(g)); for (const b of [...TODOS, ...doBairro()]) poeTorre(b.id); S.refazendo = false; S.fx?.refez?.(); nomes(); }
 const sombra = () => { S.render.shadowMap.needsUpdate = true; S.sujo = true; };
