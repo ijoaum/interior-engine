@@ -7,8 +7,10 @@ import { moveis, AMBIENTES } from './moveis.js';
 import { carregar, criarAtlas, acabamentos } from './atlas.js';
 import { junta } from './lod.js';
 
-let estilo = ESTILOS.atlas, cache = {};
-export const usarEstilo = id => { estilo = ESTILOS[id] || ESTILOS.atlas; cache = {}; };
+const porEstilo = new Map();
+let estilo, cache;
+export const usarEstilo = id => { estilo = ESTILOS[id] || ESTILOS.atlas; if (!porEstilo.has(estilo)) porEstilo.set(estilo, {}); cache = porEstilo.get(estilo); };
+usarEstilo('atlas');
 export const estiloAtual = () => estilo;
 
 function madeira(m) {
@@ -210,7 +212,8 @@ export function criarComodo(c, vaos = [], e = 10) {
     for (const [a, b] of [...portas].reverse()) { m.lineTo(cm(b), cm(MEIA)); m.lineTo(cm(b), 0); m.lineTo(cm(a), 0); m.lineTo(cm(a), cm(MEIA)); } m.lineTo(cm(ini), cm(MEIA)); m.closePath();
     const faz = (geo, n) => { const q = new T.Mesh(geo, material(c.parede)); q.name = n; q.receiveShadow = true; if (nx) { q.rotation.y = -Math.PI / 2; q.position.set(cm(x + e), 0, 0); } else q.position.set(0, 0, cm(z)); o.add(q); };
     const b0 = new T.Shape(); ret(b0, ini, fim, -8, 8);
-    faz(new T.ExtrudeGeometry(s, { depth: cm(e), bevelEnabled: false }), 'cheia'); faz(new T.ExtrudeGeometry(b0, { depth: cm(e), bevelEnabled: false }), 'baixa'); faz(new T.ExtrudeGeometry(m, { depth: cm(e), bevelEnabled: false }), 'meia');
+    faz(new T.ExtrudeGeometry(s, { depth: cm(e), bevelEnabled: false }), 'cheia');
+    if (!c.soInteiras) { faz(new T.ExtrudeGeometry(b0, { depth: cm(e), bevelEnabled: false }), 'baixa'); faz(new T.ExtrudeGeometry(m, { depth: cm(e), bevelEnabled: false }), 'meia'); }
     // medidas em metros para o modo das paredes. Fica fora de userData, que iria parar no GLB.
     o.muro = { nx, nz, giro, H: cm(H), cor: c.parede, r: nx ? [x, ini, x + e, fim].map(cm) : [ini, z, fim, z + e].map(cm), dentro: [0, cm(nx ? D : W)], vaos: vaos.filter(v => v[0] === giro).map(v => [Math.max(v[1], ini + 1), Math.min(v[2], fim - 1), Math.max(v[3], 0), Math.min(v[4], H - 1)].map(cm)).filter(v => v[1] > v[0] && v[3] > v[2]) };
     o.userData = { nx, nz, giro, comp: fim - ini, pe: nx ? [cm(x + e / 2), -.035, cm((ini + fim) / 2)] : [cm((ini + fim) / 2), -.035, cm(z + e / 2)] }; g.add(o); alturaParede(o, 0);

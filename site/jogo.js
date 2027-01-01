@@ -21,12 +21,28 @@ class Mapa {
     for (let j = c; j <= d; j++) { const z = this.z0 + (j + .5) * CEL, xs = []; for (let i = 0, k = p.length - 1; i < p.length; k = i++) { const [a, b] = p[i], [e, f] = p[k]; if ((b > z) !== (f > z)) xs.push((e - a) * (z - b) / (f - b) + a); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) { const a = Math.max(0, Math.ceil((xs[i] - this.x0) / CEL - .5)), b = Math.min(this.nx - 1, Math.floor((xs[i + 1] - this.x0) / CEL - .5)); if (b >= a) this.t.fill(v, a + j * this.nx, b + j * this.nx + 1); } }
   }
   // Distâncias a partir de um ponto, em passos de s células, numa janela de w metros
-  alcance(x, z, s, w) {
+  alcance(x, z, s, w, destino) {
     const { nx, nz, t } = this, ci = Math.floor((x - this.x0) / CEL / s), cj = Math.floor((z - this.z0) / CEL / s), R = Math.ceil(w / CEL / s), i0 = Math.max(0, ci - R), j0 = Math.max(0, cj - R), W = Math.min(Math.floor((nx - 1) / s), ci + R) - i0 + 1, H = Math.min(Math.floor((nz - 1) / s), cj + R) - j0 + 1, D = new Int32Array(W * H).fill(-1), meio = s >> 1;
     const ok = (i, j) => { const a = (i + i0) * s + meio, b = (j + j0) * s + meio; return a < nx && b < nz && !t[a + b * nx]; }, r = { D, W, H, cel: (x, z) => { const i = Math.floor((x - this.x0) / CEL / s) - i0, j = Math.floor((z - this.z0) / CEL / s) - j0; return i < 0 || j < 0 || i >= W || j >= H ? -1 : i + j * W; }, ponto: k => [this.x0 + ((k % W + i0) * s + meio + .5) * CEL, this.z0 + ((Math.floor(k / W) + j0) * s + meio + .5) * CEL], passo: s };
     let ini = r.cel(x, z); if (ini < 0) return r; if (!ok(ini % W, Math.floor(ini / W))) { let m = 1e9, q = -1; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const i = ini % W + a, j = Math.floor(ini / W) + b; if (i >= 0 && j >= 0 && i < W && j < H && a * a + b * b < m && ok(i, j)) { m = a * a + b * b; q = i + j * W; } } if (q < 0) return r; ini = q; }
-    const F = Array.from({ length: 16 }, () => []); F[0].push(ini); D[ini] = 0; let resta = 1;
-    for (let d = 0; resta > 0; d++) { const f = F[d & 15]; for (let n = 0; n < f.length; n++) { const k = f[n]; resta--; if (D[k] !== d) continue; const i = k % W, j = (k - i) / W; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= W || q >= H || !ok(p, q) || (a && b && !(ok(p, j) && ok(i, q)))) continue; const e = d + (a && b ? 14 : 10), m = p + q * W; if (D[m] < 0 || D[m] > e) { D[m] = e; F[e & 15].push(m); resta++; } } } f.length = 0; }
+    // Ao andar até um ponto basta fechar a distância dele. Se estiver obstruído, ainda procuramos as alternativas.
+    const fim = destino ? r.cel(...destino) : -1, F = Array.from({ length: 16 }, () => []); F[0].push(ini); D[ini] = 0; let resta = 1;
+    const visita = (m, e) => { if (D[m] < 0 || D[m] > e) { D[m] = e; F[e & 15].push(m); resta++; } };
+    for (let d = 0; resta > 0; d++) {
+      const f = F[d & 15];
+      for (let n = 0; n < f.length; n++) {
+        const k = f[n]; resta--; if (D[k] !== d) continue; if (k === fim) return r;
+        // As quatro diagonais reaproveitam os testes dos lados: não dá para atravessar uma quina.
+        const i = k % W, j = (k - i) / W, esq = i > 0 && ok(i - 1, j), dir = i + 1 < W && ok(i + 1, j), cima = j > 0 && ok(i, j - 1), baixo = j + 1 < H && ok(i, j + 1);
+        if (esq) visita(k - 1, d + 10); if (dir) visita(k + 1, d + 10);
+        if (cima) visita(k - W, d + 10); if (baixo) visita(k + W, d + 10);
+        if (esq && cima && ok(i - 1, j - 1)) visita(k - W - 1, d + 14);
+        if (esq && baixo && ok(i - 1, j + 1)) visita(k + W - 1, d + 14);
+        if (dir && cima && ok(i + 1, j - 1)) visita(k - W + 1, d + 14);
+        if (dir && baixo && ok(i + 1, j + 1)) visita(k + W + 1, d + 14);
+      }
+      f.length = 0;
+    }
     return r;
   }
   reta(a, b) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / .04); for (let i = 0; i <= n; i++) if (!this.livre(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false; return true; }
@@ -37,7 +53,7 @@ class Mapa {
 /* ---------- Início e fim ---------- */
 let c, S, J;                    // c: funções do quarteirão; S: cena; J: a partida
 export async function inicia(ctx) {
-  c = ctx; S = c.S; const base = c.Q.base || CASA; J = { t: 0, teclas: new Set(), rua: new Mapa(base[0], -base[3], base[2], -base[1]), entradasV: 0, casa: { terreos: new Map(), entradas: new Map() }, ru: [], memoria: new Map(), portas: [], camada: new T.Group(), efeitos: new Map(), infos: [], esperas: [], entradas: new Map(), terreos: new Map(), pos: new T.Vector3(3.4, .16, 50.4), rumo: PI, alvoCam: new T.Vector3(3.4, .9, 50.4), cortados: new Set(), zoomFora: 1, zoomDentro: 1, mapa: null, vivo: true, luzesTeto: new Set() };
+  c = ctx; S = c.S; const base = c.Q.base || CASA; J = { t: 0, get volta() { return c.volta4(); }, teclas: new Set(), rua: new Mapa(base[0], -base[3], base[2], -base[1]), entradasV: 0, casa: { terreos: new Map(), entradas: new Map() }, ru: [], memoria: new Map(), portas: [], camada: new T.Group(), efeitos: new Map(), infos: [], esperas: [], entradas: new Map(), terreos: new Map(), pos: new T.Vector3(3.4, .16, 50.4), rumo: PI, alvoCam: new T.Vector3(3.4, .9, 50.4), cortados: new Set(), zoomFora: 1, zoomDentro: 1, mapa: null, vivo: true, luzesTeto: new Set() };
   J.iso = S.cam; J.mov = new T.Vector3(); J.mapa = J.rua; J.p = await Personagem.cria(); J.p.altura = (x, z) => J.tarefa?.ocupa ? null : J.mapa === J.rua ? alturaRua(x, z) : J.y; J.p.pisou = f => { const casa = !!J.sala; S.fx?.emite?.('passo', { ...J.pos, corre: !!f, casa }); chiado(casa ? .045 : .06, casa ? 520 : 1100, f ? .075 : .045); }; S.cena.add(J.p.g, J.camada); J.luzes = S.luzes;
   J.terreos = J.casa.terreos; let t = performance.now(); for (const _ of pintaRua(J.rua, null, base)) if (performance.now() - t > 12) { await new Promise(f => setTimeout(f)); t = performance.now(); } J.ru = usaveis(null); bolas(null); perto(); await terreo('azul'); if (!J.mapa.livre(J.pos.x, J.pos.z)) solta();
   J.guarda = { quarto: S.quarto, zoom: S.zoom, pan: S.pan.clone(), nomes: $('qrotulos').ariaPressed }; S.zoom = 1; S.render.localClippingEnabled = true; S.jogo = { camera, quadro, fim }; tela(true); eventos(true); c.nomes(); c.luz();
@@ -169,27 +185,56 @@ function alturaRua(x, z) {
 }
 
 /* ---------- Andar aberto: objetos, portas e efeitos ---------- */
-function limpaCamada() { for (const f of J.efeitos.values()) f.fim(); J.efeitos.clear(); J.portas = []; for (const g of [...J.camada.children]) { J.camada.remove(g); g.traverse(o => { if (o.isMesh && !o.userData.fixa) o.geometry.dispose(); }); } realce(null); }
+function limpaCamada() { for (const f of J.efeitos.values()) f.fim(); J.efeitos.clear(); tiraPortas(); for (const g of [...J.camada.children]) { J.camada.remove(g); g.traverse(o => { if (o.isMesh && !o.userData.fixa) o.geometry.dispose(); }); } realce(null); }
 const chaveAndar = () => `${S.dentro.id}/${S.dentro.k}`, lembra = () => { const k = chaveAndar(); if (!J.memoria.has(k)) J.memoria.set(k, new Set()); return J.memoria.get(k); };
 function montaAndar() {
   const D = S.dentro; limpaCamada(); J.sala = null; const B = D.B, y = D.k ? D.h + .02 : .28, A = D.k ? leAndar(D.aberto, B, y) : J.terreos.get(D.id) || leAndar(D.aberto, B, y); J.andar = A; J.infos = A.infos; J.y = y; for (const i of A.infos) i.acao = acaoDe(i.o);
   if (D.k) { const [a, b, e, f] = [A.ox, A.oz, Math.max(...B.p.map(q => q[0])), -Math.min(...B.p.map(q => q[1]))]; J.mapa = new Mapa(a - 2.5, b - 2.5, e + 2.5, f + 2.5, 1); pintaAndar(J.mapa, A, B, D.k); } else J.mapa = J.rua;
-  poePortas(); cortaPredios(); for (const id of lembra()) { const i = J.infos.find(i => i.o.id === id); if (i) poeEfeito(i, ACOES[i.acao].liga).ligado = true; } escreveLugar();
+  poePortas(); cortaPredios(); atualizaPortas(); S.fx?.aqueceFora?.(J.camada); for (const id of lembra()) { const i = J.infos.find(i => i.o.id === id); if (i) poeEfeito(i, ACOES[i.acao].liga).ligado = true; } escreveLugar();
   const id = D.id, k = D.k, n = D.n; clearTimeout(J.adianta); J.adianta = setTimeout(async () => { for (const q of [k + 1, k - 1]) if (J.vivo && S.dentro?.id === id && q >= 0 && q < n) await c.antecipa(id, q); }, 700);
 }
 const malhaAndar = () => S.dentro?.malhas.get(`${S.dentro.k}/jogo`), quadroDe = i => { const g = new T.Group(); g.position.set(i.X, i.Y, i.Z); g.rotation.y = i.t; J.camada.add(g); return g; };
+function tiraPortas() {
+  for (const p of J.portas) { p.g.removeFromParent(); p.g.traverse(o => o.geometry?.dispose()); }
+  for (const q of J.lotesPortas || []) { q.removeFromParent(); q.dispose(); q.geometry.dispose(); }
+  J.portas = []; J.lotesPortas = [];
+}
+// Uma caixa instanciada por acabamento, inclusive nos passes de sombra. O vidro continua separado para ordenar a transparência.
 function poePortas() {
-  const anteriores = new Map(J.portas.map(p => [p.i, p]));
-  for (const p of J.portas) { J.camada.remove(p.g); p.g.traverse(o => { if (o.isMesh && !o.userData.fixa) o.geometry.dispose(); }); } J.portas = []; J.vistos = new Set(malhaAndar()?.userData.vistos || []); J.volta = c.volta4();
+  const lotes = new Map(); J.vistos = new Set(malhaAndar()?.userData.vistos || []);
   for (const i of J.infos) {
-    const m = i.o.modulo; if (!/^porta/.test(m)) continue; const alta = J.vistos.has(i.o.id), g = quadroDe(i), H = alta ? m === 'porta-vidro' ? 2.12 : 2.08 : .68, vidro = m === 'porta-vidro', w = i.L - .1, bx = (pai, a, b, d, x, y, z, mt) => { const o = new T.Mesh(new T.BoxGeometry(a, b, d), material(mt)); o.position.set(x, y, z); o.castShadow = false; o.receiveShadow = true; pai.add(o); return o; };
+    const m = i.o.modulo; if (!/^porta/.test(m)) continue; const alta = J.vistos.has(i.o.id), g = quadroDe(i), H = alta ? m === 'porta-vidro' ? 2.12 : 2.08 : .68, vidro = m === 'porta-vidro', w = i.L - .1, bx = (pai, a, b, d, x, y, z, mt) => {
+      const mat = material(mt);
+      if (mat.transparent) { const o = new T.Mesh(new T.BoxGeometry(a, b, d), mat); o.position.set(x, y, z); o.receiveShadow = true; pai.add(o); return; }
+      if (!lotes.has(mat)) lotes.set(mat, []);
+      lotes.get(mat).push({ g, pai, local: new T.Matrix4().makeScale(a, b, d).setPosition(x, y, z) });
+    };
     if (alta) { const b = vidro ? i.o.materiais?.perfil || 'preto' : i.o.materiais?.batente || 'branco'; for (const s of [-1, 1]) bx(g, .05, i.H, .12, s * (i.L / 2 - .025), i.H / 2, -.06, b); bx(g, i.L, .05, .12, 0, i.H - .025, -.06, b); } const folhas = [];
     if (vidro) for (const s of [-1, 1]) { const f = new T.Group(), p = i.o.materiais?.perfil || 'preto'; f.position.set(s * w / 4, 0, s > 0 ? -.045 : -.085); for (const e of [-1, 1]) bx(f, .035, H, .03, e * (w / 4 - .018), H / 2, 0, p); for (const y of [.02, H - .02]) bx(f, w / 2, .04, .03, 0, y, 0, p); bx(f, w / 2 - .06, H - .08, .008, 0, H / 2, 0, 'vidro'); g.add(f); folhas.push([f, s]); }
     else { const f = new T.Group(), cor = i.o.materiais?.folha || 'nogueira'; f.position.set(-w / 2, 0, -.08); bx(f, w, H, .04, w / 2, H / 2, 0, cor); if (alta) for (const s of [-1, 1]) { bx(f, .11, .02, .03, w - .11, 1.02, s * .04, 'latao'); for (const y of [.55, 1.5]) bx(f, w - .24, .74, .01, w / 2, y, s * .022, cor); } g.add(f); folhas.push([f, 0]); }
-    const p = anteriores.get(i); J.portas.push({ g, i, folhas, vidro, u: p?.u || 0, w, abre: p?.abre, lado: p?.lado || 1 });
+    J.portas.push({ g, i, folhas, vidro, u: 0, w, lado: 1 });
+  }
+  for (const [mat, pecas] of lotes) {
+    const q = new T.InstancedMesh(new T.BoxGeometry(), mat, pecas.length); q.pecas = pecas; q.name = 'portas'; q.receiveShadow = true; q.count = 0;
+    q.instanceMatrix.setUsage(T.DynamicDrawUsage); J.camada.add(q); J.lotesPortas.push(q);
   }
 }
-function passaPortas(dt) { for (const p of J.portas) { if (!p.i.passa) continue; const dx = J.pos.x - p.i.X, dz = J.pos.z - p.i.Z, [nx, nz] = CENTRO[p.i.giro], perto = !J.sumido && Math.hypot(dx, dz) < p.w / 2 + .75; if (perto && !p.abre) { p.lado = dx * nx + dz * nz > 0 ? 1 : -1; S.fx?.emite?.('porta', { x: p.i.X, y: p.i.Y, z: p.i.Z }); chiado(.12, 420, .07); } p.abre = perto; const a = Math.min(1, dt * 7); p.u += ((perto ? 1 : 0) - p.u) * a; for (const [f, s] of p.folhas) if (p.vidro) f.position.x = s > 0 ? p.w / 4 : -p.w / 4 + p.u * p.w * .46; else f.rotation.y = p.u * 1.65 * p.lado; } }
+const matrizPorta = new T.Matrix4();
+function atualizaPortas() {
+  let mudou = false;
+  for (const p of J.portas) {
+    const h = p.g.visible ? p.g.scale.y : 0;
+    if (h === p.altura && p.u === p.abertura) continue;
+    mudou = true; p.altura = h; p.abertura = p.u; p.g.updateMatrixWorld(true);
+  }
+  if (!mudou) return;
+  for (const q of J.lotesPortas) {
+    q.count = 0;
+    for (const { g, pai, local } of q.pecas) if (g.visible) q.setMatrixAt(q.count++, matrizPorta.multiplyMatrices(pai.matrixWorld, local));
+    q.instanceMatrix.needsUpdate = true; q.boundingSphere = null;
+  }
+}
+function passaPortas(dt) { for (const p of J.portas) { if (!p.i.passa) continue; const dx = J.pos.x - p.i.X, dz = J.pos.z - p.i.Z, [nx, nz] = CENTRO[p.i.giro], perto = !J.sumido && Math.hypot(dx, dz) < p.w / 2 + .75; if (perto && !p.abre) { p.lado = dx * nx + dz * nz > 0 ? 1 : -1; S.fx?.emite?.('porta', { x: p.i.X, y: p.i.Y, z: p.i.Z }); chiado(.12, 420, .07); } p.abre = perto; const alvo = perto ? 1 : 0; p.u += (alvo - p.u) * Math.min(1, dt * 7); if (Math.abs(alvo - p.u) < .00001) p.u = alvo; for (const [f, s] of p.folhas) if (p.vidro) f.position.x = s > 0 ? p.w / 4 : -p.w / 4 + p.u * p.w * .46; else f.rotation.y = p.u * 1.65 * p.lado; } }
 function poeEfeito(i, nome) {
   const g = quadroDe(i), e = EFEITOS[nome]({ g, L: i.L, P: i.P, H: i.H, o: i.o }) || {}, som0 = ACOES[i.acao]?.liga === nome ? ACOES[i.acao].som?.() : null, x = { ...e, i, g, t: 0, fim() { J.camada.remove(g); g.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.map?.dispose(); if (!o.userData.fixa) o.material.dispose(); } }); som0?.(); J.efeitos.delete(x.k); } }; x.k = Symbol(nome); J.efeitos.set(x.k, x); e.passo?.(.01, .01); return x;
 }
@@ -203,7 +248,7 @@ const espera = (t, seg) => new Promise((ok, nao) => t.morta ? nao(new Parou()) :
 function anda(t, rota) { if (!rota.length) return Promise.resolve(); return new Promise((ok, nao) => { if (t.morta) return nao(new Parou()); J.rota = rota; t.chegou = { ok, nao }; }); }
 async function tarefa(fn) { interrompe(); const t = J.tarefa = { sai: [], morta: false }; try { await fn(t); if (J.tarefa === t) { J.tarefa = null; limpaTarefa(t); } } catch (x) { if (!(x instanceof Parou)) { console.error(x); if (J.tarefa === t) { J.tarefa = null; limpaTarefa(t); } } } }
 // Leva o personagem até um ponto do chão
-function rotaAte(x, z) { const M = J.mapa, d = Math.hypot(x - J.pos.x, z - J.pos.z), s = M === J.rua && d > 14 ? 4 : 1, r = M.alcance(J.pos.x, J.pos.z, s, s > 1 ? 400 : 17); let k = r.cel(x, z), m = 1e9; if (k < 0 || r.D[k] < 0) { const q = k; k = -1; if (q >= 0) for (let a = -14; a <= 14; a++) for (let b = -14; b <= 14; b++) { const i = q % r.W + a, j = Math.floor(q / r.W) + b, e = i + j * r.W; if (i >= 0 && j >= 0 && i < r.W && j < r.H && r.D[e] >= 0 && a * a + b * b < m) { m = a * a + b * b; k = e; } } } return k < 0 ? null : M.volta(r, k, [J.pos.x, J.pos.z]); }
+function rotaAte(x, z) { const M = J.mapa, d = Math.hypot(x - J.pos.x, z - J.pos.z), s = M === J.rua && d > 14 ? 4 : 1, r = M.alcance(J.pos.x, J.pos.z, s, s > 1 ? 400 : 17, [x, z]); let k = r.cel(x, z), m = 1e9; if (k < 0 || r.D[k] < 0) { const q = k; k = -1; if (q >= 0) for (let a = -14; a <= 14; a++) for (let b = -14; b <= 14; b++) { const i = q % r.W + a, j = Math.floor(q / r.W) + b, e = i + j * r.W; if (i >= 0 && j >= 0 && i < r.W && j < r.H && r.D[e] >= 0 && a * a + b * b < m) { m = a * a + b * b; k = e; } } } return k < 0 ? null : M.volta(r, k, [J.pos.x, J.pos.z]); }
 // Melhor lugar em pé ao lado de um objeto: perto, alcançável e, se der, na frente dele
 function chegada(i, ate = .8) {
   const b = new T.Box3(); (i.caixas).forEach(q => b.union(q)); const M = J.mapa, r = M.alcance(J.pos.x, J.pos.z, 1, 17), fx = Math.sin(i.t ?? 0), fz = Math.cos(i.t ?? 0); let m = 1e9, k = -1;
@@ -350,7 +395,7 @@ const noCanvas = {
   wheel: e => { e.preventDefault(); if (J.vista) { J.vista.zoom = T.MathUtils.clamp(J.vista.zoom * Math.exp(e.deltaY * .0012), .42, 2); return; } const k = S.dentro?.k ? 'zoomDentro' : 'zoomFora'; J[k] = Math.min(3, Math.max(.35, J[k] * Math.exp(-e.deltaY * .0012))); }
 };
 function eventos(v) { const f = v ? 'addEventListener' : 'removeEventListener'; for (const [k, h] of Object.entries(ouve)) window[f](k, h); for (const [k, h] of Object.entries(noCanvas)) S.canvas[f](k, h, k === 'wheel' ? { passive: false } : undefined); if (v) S.canvas.focus({ preventScroll: true }); else S.canvas.style.cursor = ''; }
-function gira(k) { if (J.vista) { J.vista.destino += k * PI / 2; return; } c.giraVista(k); if (S.dentro?.aberto) poePortas(); }
+function gira(k) { if (J.vista) { J.vista.destino += k * PI / 2; return; } c.giraVista(k); }
 const noite = () => { c.anoitece(!S.noite); $('jnoite').textContent = S.noite ? 'Dia' : 'Noite'; }, calar = () => { mudo(som.ligado); $('jsom').textContent = som.ligado ? 'Som ligado' : 'Som desligado'; };
 function luzTeto() { if (!J.sala) return; const k = chaveAndar() + J.sala.id; J.luzesTeto.has(k) ? J.luzesTeto.delete(k) : J.luzesTeto.add(k); nota(1400, 0, .04, .08, 'square'); }
 function marcaChao(x, z) { const m = new T.Mesh(new T.RingGeometry(.12, .17, 28), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthTest: false })); m.rotation.x = -PI / 2; m.position.set(x, J.pos.y + .03, z); m.renderOrder = 4; S.cena.add(m); const t0 = J.t; (J.marcas ||= []).push(() => { const u = (J.t - t0) / .6; if (u >= 1) { S.cena.remove(m); m.geometry.dispose(); m.material.dispose(); return true; } m.scale.setScalar(elastica(u * 2, .8) + (calmo.matches ? 0 : u * .8)); m.material.opacity = 1 - u; }); }
@@ -477,10 +522,10 @@ function acendeLuzes() {
 function quadro(agora = performance.now()) {
   J.dt = Math.max(.001, (agora - (J.antes || agora - 16)) / 1000); J.antes = agora; const dt = Math.min(.05, J.dt);
   if (J.pausa > 0) J.pausa -= J.dt; else for (let i = 0; i < (J.rapido || 1) && !(J.pausa > 0); i++) passo(dt);
-  if (S.dentro?.aberto && J.volta !== c.volta4() && J.andar) poePortas(); J.n = (J.n || 0) + 1;
+  J.n = (J.n || 0) + 1;
   if (!S.dentro && J.n % 30 === 0) { let m = 15, q = null; for (const e of J.entradas.values()) { const d = Math.hypot(e.x - J.pos.x, e.z - J.pos.z); if (d < m) { m = d; q = e; } } if (q) c.antecipa(q.id, 0); }      // chegando perto de uma entrada, o térreo já vai sendo montado
   if (J.n % 6 === 1 && (!J.vista || S.dentro)) cortaPredios(); if (S.bairro) { detalha(); vigia(); if (J.n % 3 === 1) desenhaMapinha(); } if (J.n % 3 === 0) { aponta(); acendeLuzes(); escreveLugar(); }
-  const i = J.real?.i || maisPerto(); J.p.fantasma.visible = !S.cam.isPerspectiveCamera; J.p.olhaPara?.(i ? i.caixas[0].getCenter(new T.Vector3()) : null);
+  atualizaPortas(); const i = J.real?.i || maisPerto(); J.p.fantasma.visible = !S.cam.isPerspectiveCamera; J.p.olhaPara?.(i ? i.caixas[0].getCenter(new T.Vector3()) : null);
   if (J.real) { if (!J.real.i.o) J.real.i.caixas[0].getCenter(J.real.g.position); J.real.g.scale.setScalar(elastica((J.t - J.real.inicio) / .29, .06)); }
 }
 function passo(dt) {

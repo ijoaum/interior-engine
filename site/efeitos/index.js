@@ -170,7 +170,17 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
     compilando = F.segura((async () => { do { denovo = false; await apronta(compila()); } while (denovo); })().catch(x => console.error('efeito aquece', x)).finally(() => { compilando = null; })); return compilando;
   };
   // O mesmo, para algo que ainda não está à vista: o desenho continua, e quem chamou mostra quando a promessa termina
-  F.aqueceFora = raiz => { if (!F.nivel || !paralelo || !pronto) return Promise.resolve(); try { return Promise.race([apronta(compila(malhas(raiz))).catch(() => { }), dorme(6000)]); } catch (x) { console.error('efeito aquece', x); return Promise.resolve(); } };
+  F.aqueceFora = async raiz => {
+    if (!F.nivel || !paralelo || !pronto) return;
+    try {
+      if (raiz === S.cena) return await Promise.race([apronta(compila(malhas(raiz))), dorme(6000)]);
+      // Na r188, compila só o andar, mas com os cortes, as luzes e o espaço de cor do desenho final.
+      const alvo = R.getRenderTarget(); let tarefa;
+      try { R.setRenderTarget(simples() ? null : F.modulos.pos.alvoCena); tarefa = R.compileAsync(raiz, S.cam, S.cena); }
+      finally { R.setRenderTarget(alvo); }
+      await Promise.race([tarefa, dorme(6000)]);
+    } catch (x) { console.error('efeito aquece', x); }
+  };
   // Com a cena parada na tela, deixa pronto o que o jogo vai pedir: os módulos, o personagem e os shaders com corte. Um passo curto por vez, só com o navegador à toa.
   // Qualquer gesto adia o próximo passo, e entrar no jogo encerra. Os clones ficam guardados, porque o three.js apaga o programa que ninguém usa.
   let mexeu = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove']) addEventListener(e, () => { mexeu = performance.now(); }, { passive: true, capture: true });
@@ -186,8 +196,8 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
     }
     F.adiantado = extra;
   }
-  // Trocas que mudam muitos shaders de uma vez (jogo, prédio aberto, câmera) passam pelo quadro seco antes de desenhar. O passo(1) faz materiais.js já pôr o remendo da pele do personagem
-  let cara = ''; const passo = F.passo; F.passo = agora => { if (pronto && F.nivel) { const c = [!!S.jogo, S.dentro?.id, S.cam.id, R.localClippingEnabled].join(); if (c !== cara) { cara = c; frio = true; chama('materiais', F.modulos.materiais || {}, 'passo', 1); } } passo(agora); };
+  // O jogo já preparou os cortes e o andar fora da cena. Entrar ou sair não exige compilar o bairro todo.
+  let cara = ''; const passo = F.passo; F.passo = agora => { if (pronto && F.nivel) { const c = [!!S.jogo, !S.jogo && S.dentro?.id, S.cam.id, R.localClippingEnabled].join(); if (c !== cara) { cara = c; frio = true; chama('materiais', F.modulos.materiais || {}, 'passo', 1); } } passo(agora); };
   F.desenha = () => { if (!pronto || aquecendo) { S.sujo = true; return; } feitos++; if (!simples()) { chama('pos', F.modulos.pos, 'desenha'); if (!F.modulos.pos.quebrou) return; S.render.setRenderTarget(null); S.render.toneMapping = T.NeutralToneMapping; } S.render.render(S.cena, S.cam); };
 
   // Painel "Visual". Clique ou toque solta o foco, para as teclas voltarem ao jogo; pelo teclado (detail 0) o foco fica, para seguir navegando.

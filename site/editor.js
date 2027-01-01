@@ -112,10 +112,12 @@ function vaosDe(S, lista = aberturas()) {
 }
 // Faixa que precisa ficar livre em frente às portas da sala vizinha
 const doOutroLado = S => vaosDe(S).filter(v => v[5]).map(([g, a, b, c0, c1]) => { const f = 12; return g === 0 ? [S.x + a, S.x + b, c0, c1, S.y, S.y + f] : g === 180 ? [S.x + a, S.x + b, c0, c1, S.y + S.profundidade - f, S.y + S.profundidade] : g === 90 ? [S.x, S.x + f, c0, c1, S.y + a, S.y + b] : [S.x + S.largura - f, S.x + S.largura, c0, c1, S.y + a, S.y + b]; });
-function cabe(o) {
+function cabe(o, porSala) {
   const C = salaDe(o), H = estado.comodo.altura, fam = [o, ...filhos(o)], ids = new Set(fam.map(f => f.id)), ab = MODULOS[o.modulo].apoio === 'abertura';
-  const vizinhas = estado.salas && !ab && !sobrepor ? doOutroLado(C) : [];
-  const todos = estado.objetos.filter(p => !estado.salas || salaDe(p) === C).map(p => ({ p, l: limites(p), casa: deTudo(p), cs: null }));
+  // Ao conferir a planta toda, os limites dos móveis e os vãos são os mesmos para cada objeto da sala.
+  const sala = porSala?.get(C.id) || {}; porSala?.set(C.id, sala);
+  const vizinhas = estado.salas && !ab && !sobrepor ? (sala.vaos ||= doOutroLado(C)) : [];
+  const todos = sala.todos ||= estado.objetos.filter(p => !estado.salas || salaDe(p) === C).map(p => ({ p, l: limites(p), casa: deTudo(p), cs: null }));
   for (const f of fam) {
     const eu = todos.find(t => t.p === f) || { p: f, l: limites(f), casa: deTudo(f) }, l = eu.l;
     if (l[0] < C.x - F || l[1] > C.x + C.largura + F || l[4] < C.y - F || l[5] > C.y + C.profundidade + F || l[3] > H + F) return false;
@@ -205,10 +207,10 @@ function poeModelos() {
 }
 const furoDe = S => { if (!estado.predio || (estado.predio.andar === 0 && !semFuro)) return; const o = estado.objetos.find(o => o.modulo === 'escada-predio' && o.sala === S.id); if (!o) return; const l = limites(o); return [l[0] - S.x, l[1] - S.x, l[4] - S.y, l[5] - S.y]; };
 let semFuro = false;
-function criarTudo() {
+function criarTudo(soInteiras = false) {
   if (!estado.salas) return criarComodo(estado.comodo, vaosDe(unica()));
   const g = new T.Group(), l = aberturas(); g.name = 'casa';
-  for (const S of estado.salas) { const c = criarComodo({ ...S, altura: estado.comodo.altura, furo: furoDe(S), laje: !!estado.predio }, vaosDe(S, l), 5); c.name = 'sala_' + S.id; c.userData.sala = S.id; c.position.set(S.x / 100, 0, S.y / 100); g.add(c); }
+  for (const S of estado.salas) { const c = criarComodo({ ...S, altura: estado.comodo.altura, furo: furoDe(S), laje: !!estado.predio, soInteiras }, vaosDe(S, l), 5); c.name = 'sala_' + S.id; c.userData.sala = S.id; c.position.set(S.x / 100, 0, S.y / 100); g.add(c); }
   return g;
 }
 function sincroniza() {
@@ -505,7 +507,7 @@ function mede(o, k, v) {
 function medeComodo(k, v) {
   const C = estado.comodo, a = JSON.stringify(estado.objetos), velho = C[k]; C[k] = v;
   for (const o of estado.objetos) { if (o.sobre) continue; const [hx, hy] = meio(o); if (k === 'largura' && (o.giro === 270 || o.x + hx > velho - 1)) o.x += v - velho; if (k === 'profundidade' && (o.giro === 180 || o.y + hy > velho - 1)) o.y += v - velho; }
-  if (estado.objetos.every(cabe)) return true; C[k] = velho; estado.objetos = JSON.parse(a); return false;
+  if (estado.objetos.every(o => cabe(o))) return true; C[k] = velho; estado.objetos = JSON.parse(a); return false;
 }
 
 /* ---------- Painel lateral ---------- */
@@ -662,7 +664,7 @@ const novoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b
 // Tira o que não coube, para o resultado sair sem nada sobreposto
 function semSobras(e) {
   const antes = estado, f = foco, a = apto, s = sobrepor; sobrepor = false; foco = apto = null;
-  const filtra = t => { estado = { ...e, predio: undefined, salas: t.salas, objetos: t.objetos }; const fora = new Set(t.objetos.filter(o => !cabe(o)).map(o => o.id)); return t.objetos.filter(o => !fora.has(o.id) && !fora.has(o.sobre)); };
+  const filtra = t => { estado = { ...e, predio: undefined, salas: t.salas, objetos: t.objetos }; const porSala = new Map(), fora = new Set(t.objetos.filter(o => !cabe(o, porSala)).map(o => o.id)); return t.objetos.filter(o => !fora.has(o.id) && !fora.has(o.sobre)); };
   try { for (const t of e.predio?.tipos || []) if (t.salas) t.objetos = filtra(t); e.objetos = filtra(e); } finally { estado = antes; foco = f; apto = a; sobrepor = s; } return e;
 }
 let gerando = false;
@@ -695,16 +697,21 @@ function mostraGerador(v) { $('gerar').hidden = !v; $('abregerar').ariaExpanded 
 $('gerar').onsubmit = e => { e.preventDefault(); geraAgora(); }; $('abregerar').onclick = () => mostraGerador($('gerar').hidden);
 /* ---------- Quarteirão ---------- */
 // Confere um andar gerado e espera os modelos 3D dele chegarem
-async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.tenta(n.objetos.map(o => o.modulo)); return n; }
+async function preparaPiso(e) {
+  const n = semSobras(limpar(e)), lista = [...new Set(n.objetos.map(o => o.modulo).filter(m => MODULOS[m].arquivo))];
+  // Limita os GLBs em voo sem esperar o mais lento de cada lote.
+  const proximo = async () => { while (lista.length) await MODELOS.tenta([lista.pop()]); };
+  await Promise.all(Array.from({ length: Math.min(lista.length, 8) }, proximo));
+  return n;
+}
 // Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
-function pisoDoJogo() {
-  const g = new T.Group(), w = criarTudo(), usados = [];
-  for (const c of w.children) { for (const o of c.children) if (o.name.startsWith('parede_')) { [...o.children].forEach((x, i) => { x.visible = true; if (i) { o.remove(x); x.geometry.dispose(); } }); } }
+function* pisoDoJogo() {
+  const g = new T.Group(), w = criarTudo(true), usados = []; yield;
   const vistos = [], muros = new Map(), donos = new Map(), muro = k => { if (!muros.has(k)) muros.set(k, new T.Group()); return muros.get(k); }; Object.assign(g.userData, { vistos, donos }); const lista = listaParedes(w), soleiras = new T.Group(), altos = new Map();
   for (const c of w.children) for (const x of [...c.children]) if (x.name.startsWith('parede_')) { const pe = x.clone(); soleiras.add(pe); pe.position.add(c.position); pe.children[0].geometry = new T.BoxGeometry(...(x.userData.nx ? [.1, .09, x.userData.comp / 100] : [x.userData.comp / 100, .09, .1])); pe.children[0].rotation.set(0, 0, 0); pe.children[0].position.set(...x.userData.pe); x.position.add(c.position); muro(`m:${c.userData.sala}:${x.userData.giro}`).add(x); }
   const base = o => o.sobre ? base(acha(o.sobre)) : o, some = o => MODULOS[base(o).modulo].apoio !== 'teto', dono = o => { const b = base(o); return suspenso(b) ? `m:${b.sala || salaDe(b).id}:${b.giro}` : !/^(escada|elevador)/.test(b.modulo) && medidasDe(b).altura > 150 ? 'a:' + b.id : null; };
-  g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = dono(o); if (k) { donos.set(o.id, k); if (k[0] === 'a') altos.set(k, medidasDe(base(o)).altura / 100); } if (/^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); }
-  const r = compacta(g, true), partes = new Map(); for (const [k, m] of muros) { const f = compacta(m, true); f.name = k; f.userData.muro = k; r.add(f); partes.set(k, [{ o: f, y: 0, b: 0 }]); } usados.forEach(larga);
+  g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = dono(o); if (k) { donos.set(o.id, k); if (k[0] === 'a') altos.set(k, medidasDe(base(o)).altura / 100); } if (/^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); yield; }
+  const r = compacta(g, true), partes = new Map(); for (const [k, m] of muros) { yield; const f = compacta(m, true); f.name = k; f.userData.muro = k; r.add(f); partes.set(k, [{ o: f, y: 0, b: 0 }]); } usados.forEach(larga);
   const M = r.userData.muros = new Muros([...lista.map(w => ({ ...w, chave: 'm:' + w.chave, objs: partes.get('m:' + w.chave) })), ...[...altos].map(([chave, H]) => ({ chave, H, objs: partes.get(chave) }))]), s = r.userData.soleiras = compacta(soleiras, true); s.name = 'soleiras'; r.add(M.g, s); return r;
 }
 // comJogo: todas as paredes até em cima, cada uma em um grupo com o que está preso nela, para o jogo poder sumir com a parede inteira. Os móveis altos também
@@ -713,17 +720,28 @@ function pisoDoJogo() {
 // comMuros: as paredes até em cima, para os modos que não são o "Cortadas". O desenho serve para os quatro lados. As paredes que sobem e baixam sempre juntas ficam
 // em um grupo só: a chave g:0110 diz em quais quartos de volta elas ficam em pé no modo automático.
 let pisoBase = null;
-function desenhaPiso(e, q, comJogo, comMuros) {
+// Devolve o estado ao editor entre fatias: ele e o jogo podem usar estilos e plantas diferentes.
+async function adiantaPiso(e, q, comJogo) {
+  const { cede } = await import('./efeitos/trabalho.js'), obra = comJogo ? pisoDoJogo() : pisoDeVisita(e, true); let g;
+  while (!(g = desenhaPiso(e, q, comJogo, !comJogo, obra))) await cede();
+  return g;
+}
+function desenhaPiso(e, q, comJogo, comMuros, obra) {
   const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo); regraAntiga = true;
   try {
-    if (comJogo) return pisoDoJogo(); const grupos = new Map(), salasM = estado.salas.map(s => ({ id: s.id, r: [s.x / 100, s.y / 100, (s.x + s.largura) / 100, (s.y + s.profundidade) / 100] })), frente = comMuros && [0, 1, 2, 3].map(v => paredesNaFrente(salasM, salasM, [Math.sin(Math.PI / 4 + v * Math.PI / 2), Math.cos(Math.PI / 4 + v * Math.PI / 2)]));
-    const junto = k => { const c = 'g:' + frente.map(f => f.baixas.has(k) ? 0 : 1).join(''); if (!grupos.has(c)) grupos.set(c, { chave: c, H: estado.comodo.altura / 100, g: new T.Group(), paredes: [] }); return grupos.get(c); };
-    const g = new T.Group(), w = criarTudo(), usados = [], pronta = pisoBase?.e === e, base = new T.Group();
-    for (const c of w.children) { const chao = c.children.filter(o => !o.name.startsWith('parede_')); if (pronta) chao.forEach(o => { c.remove(o); o.traverse(x => x.geometry?.dispose()); }); else { const b = new T.Group(); b.position.copy(c.position); b.quaternion.copy(c.quaternion); b.add(...chao); base.add(b); } const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = comMuros || alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
-    if (comMuros) for (const c of w.children) for (const o of [...c.children]) if (o.muro) { const m = junto(`${c.userData.sala}:${o.muro.giro}`); m.paredes.push(muroEm(o, c.position.x, c.position.z)); o.position.add(c.position); m.g.add(o); }
-    const vistos = []; g.userData.vistos = vistos; g.add(w); for (const o of estado.objetos) { let r = o; while (r.sobre) r = acha(r.sobre); if (comMuros ? MODULOS[r.modulo].apoio === 'teto' : !aparece(o)) continue; vistos.push(o.id); const gira = suspenso(r); if (!gira && pronta) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (!gira ? base : comMuros ? junto(`${r.sala}:${r.giro}`).g : g).add(x); }
-    const r = compacta(g, true); if (comMuros) { const l = [...grupos.values()].map(({ g, ...w }) => { const f = compacta(g, true); f.name = f.userData.muro = w.chave; r.add(f); return { ...w, objs: [{ o: f, y: 0, b: 0 }] }; }), M = r.userData.muros = new Muros(l); r.userData.frente = frente; r.add(M.g); } if (!pronta) pisoBase = { e, g: compacta(base, true) }; r.add(...pisoBase.g.clone().children); usados.forEach(larga); return r;
+    const p = obra || (comJogo ? pisoDoJogo() : pisoDeVisita(e, comMuros)), ate = performance.now() + 5;
+    do { const r = p.next(); if (r.done) return r.value; } while (!obra || performance.now() < ate);
+    return null;
   } finally { regraAntiga = false; [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
+}
+function* pisoDeVisita(e, comMuros) {
+  const grupos = new Map(), salasM = estado.salas.map(s => ({ id: s.id, r: [s.x / 100, s.y / 100, (s.x + s.largura) / 100, (s.y + s.profundidade) / 100] })), frente = comMuros && [0, 1, 2, 3].map(v => paredesNaFrente(salasM, salasM, [Math.sin(Math.PI / 4 + v * Math.PI / 2), Math.cos(Math.PI / 4 + v * Math.PI / 2)]));
+  const junto = k => { const c = 'g:' + frente.map(f => f.baixas.has(k) ? 0 : 1).join(''); if (!grupos.has(c)) grupos.set(c, { chave: c, H: estado.comodo.altura / 100, g: new T.Group(), paredes: [] }); return grupos.get(c); };
+  const g = new T.Group(), w = criarTudo(comMuros), usados = [], pronta = pisoBase?.e === e && pisoBase.g, base = new T.Group(); yield;
+  for (const c of w.children) { const chao = c.children.filter(o => !o.name.startsWith('parede_')); if (pronta) chao.forEach(o => { c.remove(o); o.traverse(x => x.geometry?.dispose()); }); else { const b = new T.Group(); b.position.copy(c.position); b.quaternion.copy(c.quaternion); b.add(...chao); base.add(b); } const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = comMuros || alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
+  if (comMuros) for (const c of w.children) for (const o of [...c.children]) if (o.muro) { const m = junto(`${c.userData.sala}:${o.muro.giro}`); m.paredes.push(muroEm(o, c.position.x, c.position.z)); o.position.add(c.position); m.g.add(o); }
+  const vistos = []; g.userData.vistos = vistos; g.add(w); for (const o of estado.objetos) { let r = o; while (r.sobre) r = acha(r.sobre); if (comMuros ? MODULOS[r.modulo].apoio === 'teto' : !aparece(o)) continue; vistos.push(o.id); const gira = suspenso(r); if (!gira && pronta) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (!gira ? base : comMuros ? junto(`${r.sala}:${r.giro}`).g : g).add(x); yield; }
+  const r = compacta(g, true); if (comMuros) { const l = [...grupos.values()].map(({ g, ...w }) => { const f = compacta(g, true); f.name = f.userData.muro = w.chave; r.add(f); return { ...w, objs: [{ o: f, y: 0, b: 0 }] }; }), M = r.userData.muros = new Muros(l); r.userData.frente = frente; r.add(M.g); } if (!pronta) pisoBase = { e, g: compacta(base, true) }; r.add(...(pronta || pisoBase.g).clone().children); usados.forEach(larga); return r;
 }
 // Onde está cada objeto de um andar, em cm, e as caixas que ele ocupa. Usado pelo jogo.
 function lePiso(e) { const antes = estado; estado = e; try { return estado.objetos.map(o => ({ o, ...mundo(o), d: medidasDe(o), caixas: caixas(o), lim: limites(o) })); } finally { estado = antes; } }
@@ -731,7 +749,7 @@ function abrePiso(e, nome) { const a = JSON.stringify(estado); foco = apto = sel
 // bairro: true abre o bairro, false só o quarteirão, vazio volta para o que estava aberto
 async function abreQuarteirao(bairro) {
   cancela(); const b = $(bairro ? 'abrebairro' : 'abrequarteirao'); b.disabled = true; fala(bairro ? 'Montando o bairro…' : 'Montando o quarteirão…');
-  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); await m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, desenhaPiso, lePiso, abrePiso }, bairro); $('aviso').textContent = ''; }
+  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); await m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, adiantaPiso, desenhaPiso, lePiso, abrePiso }, bairro); $('aviso').textContent = ''; }
   catch (x) { console.error(x); fala('Não consegui abrir o quarteirão. Tente de novo.'); } b.disabled = false;
 }
 $('abrequarteirao').onclick = () => abreQuarteirao(false); $('abrebairro').onclick = () => abreQuarteirao(true); $('volta').onclick = () => abreQuarteirao();

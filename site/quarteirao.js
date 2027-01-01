@@ -303,7 +303,7 @@ function luz() {
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro(agora) {
   if (!$('quarteirao').hidden) { if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } S.fx?.passo?.(agora); const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * (S.jogo && S.bairro ? .07 : .18); S.sujo = true; }
-    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); S.bairro?.enquadra(S); if (S.corteNovo) { S.corteNovo = false; S.fx?.aquece?.(); } S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
+    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); S.bairro?.enquadra(S); if (S.corteNovo) { S.corteNovo = false; if (S.jogo) S.fx?.aquece?.(); } S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
   requestAnimationFrame(quadro);
 }
 function nomes() { if (S.jogo) return $('qnomes').replaceChildren(); if (S.dentro) return nomesDentro(); $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? [...Q.predios, ...doBairro()] : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
@@ -361,20 +361,32 @@ function prepara(id, k) { const c = `${S.e.codigo}/${id}/${k}`; if (!preparados.
 // Monta um andar e compila os shaders dele antes de alguém chegar. Fica fora da cena até poePiso usar.
 const adiantados = new Map();
 function antecipa(id, k) {
-  const c = `${S.e.codigo}/${id}/${k}`; if (!S.jogo) return Promise.resolve(); if (adiantados.has(c)) return adiantados.get(c).pronto;
+  const c = `${S.e.codigo}/${id}/${k}`; if (!S.jogo || S.dentro?.id === id && S.dentro.malhas.has(k + '/jogo')) return Promise.resolve(); if (adiantados.has(c)) return adiantados.get(c).pronto;
   const a = { g: null, e: null }; adiantados.set(c, a); while (adiantados.size > 4) { const [v, x] = adiantados.entries().next().value; if (x.g && !x.g.parent) limpa(x.g); adiantados.delete(v); }
-  return a.pronto = (async () => { a.e = await prepara(id, k); await new Promise(f => setTimeout(f)); if (!S.jogo || adiantados.get(c) !== a) return; a.g = api.desenhaPiso(a.e, volta4(), true); await S.fx?.aqueceFora?.(a.g); })().catch(x => { adiantados.delete(c); console.error(x); });
+  const vale = () => S.jogo && adiantados.get(c) === a;
+  return a.pronto = (async () => {
+    a.e = await prepara(id, k); await new Promise(f => setTimeout(f)); if (!vale()) return;
+    const g = await api.adiantaPiso(a.e, volta4(), true); if (!vale()) return limpa(g);
+    a.g = g; await S.fx?.aqueceFora?.(g);
+  })().catch(x => console.error(x)).finally(() => { if (!a.g && adiantados.get(c) === a) adiantados.delete(c); });
 }
 async function vaiPiso(k) {
   const D = S.dentro; if (!D || k < 0 || k >= D.n) return; const vez = ++D.vez; D.k = k; D.foco = 0; painelDentro(); const passo = () => new Promise(f => setTimeout(f, 16)), valeu = () => S.dentro === D && D.vez === vez;
   try {
     let e = D.pisos.get(k); if (!e) { if (!S.jogo) $('qaviso').textContent = `Abrindo o ${nomeAndar(k).toLowerCase()}…`; await passo(); if (!valeu()) return; e = await prepara(D.id, k); D.pisos.set(k, e); if (!valeu()) return; }
-    D.aberto = e; D.h = alturaDo(D.B, k); if (D.tampa) limpa(D.tampa); S.cena.add(D.tampa = tampa(D)); poePiso(); luz(); painelDentro(); nomes(); if (!S.jogo) $('qaviso').textContent = ''; return true;
+    // Na visita, mantenha o andar anterior desenhando enquanto o novo é montado fora da cena.
+    let pronto;
+    if (!S.jogo && modoParede() !== 'cortadas' && !D.malhas.has(k + '/muros')) {
+      pronto = await api.adiantaPiso(e, volta4(), false);
+      if (valeu()) await S.fx?.aqueceFora?.(pronto);
+      if (!valeu() || modoParede() === 'cortadas') { limpa(pronto); pronto = null; if (!valeu()) return; }
+    }
+    D.aberto = e; D.h = alturaDo(D.B, k); if (D.tampa) limpa(D.tampa); S.cena.add(D.tampa = tampa(D)); poePiso(pronto); luz(); painelDentro(); nomes(); if (!S.jogo) $('qaviso').textContent = ''; return true;
   } catch (x) { console.error(x); if (valeu()) $('qaviso').textContent = 'Não consegui montar este andar. Tente outro.'; }
 }
 // No modo Cortadas, fora do jogo, o andar é redesenhado a cada quarto de volta, porque as paredes da frente mudam. Nos outros modos é um desenho só, e as paredes sobem e baixam.
-function poePiso() {
-  const D = S.dentro; if (!D?.aberto) return; const modo = modoParede(), sobe = !S.jogo && modo !== 'cortadas', c = D.k + (S.jogo ? '/jogo' : sobe ? '/muros' : '/' + volta4()), nova = !D.malhas.has(c); let g = D.malhas.get(c); if (!g) { const q = `${S.e.codigo}/${D.id}/${D.k}`, a = S.jogo && adiantados.get(q); if (a?.g && a.e === D.aberto) { g = a.g; adiantados.delete(q); } else { g = api.desenhaPiso(D.aberto, volta4(), !!S.jogo, sobe); S.fx?.aquece?.(); } S.cena.add(g); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
+function poePiso(pronto) {
+  const D = S.dentro; if (!D?.aberto || D.aberto !== D.pisos.get(D.k)) return; const modo = modoParede(), sobe = !S.jogo && modo !== 'cortadas', c = D.k + (S.jogo ? '/jogo' : sobe ? '/muros' : '/' + volta4()), nova = !D.malhas.has(c); let g = D.malhas.get(c); if (!g) { const q = `${S.e.codigo}/${D.id}/${D.k}`, a = S.jogo && adiantados.get(q); if (a?.g && a.e === D.aberto) { g = a.g; adiantados.delete(q); } else g = pronto || api.desenhaPiso(D.aberto, volta4(), !!S.jogo, sobe); S.cena.add(g); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
   for (const x of D.malhas.values()) x.visible = x === g; g.position.set(D.caixa[0], D.h + (D.k ? .02 : .13), -D.caixa[3]); if (D.tampa && D.tampa.userData.fachada !== (!!S.jogo || sobe)) { limpa(D.tampa); S.cena.add(D.tampa = tampa(D)); }
   const M = g.userData.muros; if (M) M.mexeu = fim => { S.sujo = true; if (fim) sombra(); }; if (M && sobe) { const q = volta4(), troca = M.tampa !== D.tampa; if (troca) juntaFachada(D, g); M.poe(modo === 'inteiras' ? () => false : modo === 'baixas' ? () => true : c => c[2 + q] === '0', nova || troca); } sombra();
 }

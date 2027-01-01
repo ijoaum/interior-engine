@@ -115,6 +115,8 @@ export function criaSombras(F) {
   /* ---------- Quem se mexe ---------- */
   const opaca = o => o.isMesh && o.userData.semSombra !== true && !o.geometry.attributes.aVida && ![o.material].flat().some(m => m.transparent || m.isMeshBasicMaterial || m.isShaderMaterial || m.depthWrite === false);
   function junta() {
+    // Não reter portas e efeitos de andares já desmontados.
+    for (const o of ligados) o.castShadow = false; ligados.clear();
     const J = F.jogo(), vida = F.grupo.getObjectByName('vida'), l = [J?.p?.g, J?.camada, ...(J?.bolas || []).map(b => b.g), vida, ...S.fixos.flatMap(g => g.children.filter(o => o.userData.portao)), ...marcados].filter(Boolean); raizes = new Set(l); moveis = [];
     for (const r of raizes) r.traverse(o => { if (!o.isMesh || !(o.castShadow || opaca(o)) || o.userData.semSombra) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (!o.isSkinnedMesh && o.geometry.boundingSphere.radius < .04) return; if (!o.castShadow) { o.castShadow = true; ligados.add(o); } moveis.push({ o, r, ser: r === J?.p?.g && o.isSkinnedMesh ? J.p : null }); });
     // As manchas pintadas no chão viram só um contato discreto
@@ -177,7 +179,7 @@ export function criaSombras(F) {
     const a = perto && P[atual].ok; u.ceuTemPerto.value = a ? 1 : 0;
 
     // Móveis: no mapa próximo a cada quadro (ou a cada dois, na qualidade 1), no distante com menos pressa
-    const J = F.jogo(), chaveM = `${J?.camada.children.length}|${J?.portas.length}|${J?.p?.item?.uuid}|${!!J}|${J?.bolas?.[0]?.g.id}`; if (chaveM !== chaveMoveis) { chaveMoveis = chaveM; junta(); } if (J) { J.p.chao.material.opacity = .5 + .3 * u.uNoite.value; }
+    const J = F.jogo(), chaveM = `${J?.camada.children.length}|${J?.lotesPortas?.[0]?.id}|${J?.p?.item?.uuid}|${!!J}|${J?.bolas?.[0]?.g.id}`; if (chaveM !== chaveMoveis) { chaveMoveis = chaveM; junta(); } if (J) { J.p.chao.material.opacity = .5 + .3 * u.uNoite.value; }
     const jaP = perto && (agora - tPerto > (q > 1 ? 6 : 24) || P[atual].cheio), jaL = agora - tLonge > (q > 1 ? 24 : 45) || L[distante].cheio; if (!jaP && !jaL) return lampada.passo(J, false);
     for (const x of moveis) if (x.vivo = naCena(x.o) && !!(x.o.count ?? 1)) esferas(x);
     if (jaP) { tPerto = agora; if (a) poeMoveis(P[atual]); } if (jaL) { tLonge = agora; poeMoveis(L[distante]); } lampada.passo(J, jaP);

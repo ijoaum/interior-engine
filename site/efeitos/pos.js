@@ -197,7 +197,7 @@ export function cria(F) {
       M.final.uniforms.uGrao.value = F.calmo ? 0 : .02 * A.grao; M.final.uniforms.uNitidez.value = Math.min(1.5, .55 * A.nitidez); passa(M.final, null);
     } finally { R.autoClear = limpava; R.setRenderTarget(null); Object.assign(info, { calls, triangles, points, lines }); }
   }
-  return { desenha, nivel(n) {
+  return { desenha, alvoCena: cena, nivel(n) {
     const novo = n < 2 ? 0 : F.q?.pos ?? 2; if (novo === q) return; q = novo; todos.forEach(t => t.dispose()); W = H = 0; if (!q) return;
     // Médio: brilho a partir de 1/4 e menos amostras
     nm = q > 1 ? 6 : 5; M.ao.uniforms.uTomadas.value.set(...q > 1 ? [12, 9] : [7, 5]);

@@ -257,7 +257,7 @@ function fusao(F, familiaDe) {
   // Enquanto o andar que se abriu não fica pronto, o último quadro continua na tela. Um andar montado antes da hora (aqueceFora) é fundido fora da cena.
   function engancha() {
     enganchado = true; const desenha = F.desenha, fora = F.aqueceFora; F.desenha = () => { if (obra?.visto && performance.now() - desde < 3000) { S.sujo = true; return; } desenha(); };
-    if (fora) F.aqueceFora = async g => { if (F.nivel && g?.userData.donos && !pisos.has(g)) { const solta = () => larga(g); g.children.find(o => o.userData.muro)?.children[0]?.geometry.addEventListener('dispose', solta); fila.push(g); await Promise.race([new Promise(f => avisos.set(g, f)), new Promise(f => setTimeout(f, 8000))]); } const f = pisos.get(g), fez = new Set(), tipos = new Set(); for (const o of f?.originais || []) { const k = !!o.material.map + '|' + o.material.side; if (tipos.has(k)) fez.add(o); tipos.add(k); }      /* uma de cada tipo ainda é compilada: as portas do jogo usam os mesmos shaders */ return fora(f ? { traverse: q => g.traverse(o => fez.has(o) || q(o)), traverseVisible() { } } : g); };
+    if (fora) F.aqueceFora = async g => { if (F.nivel && g?.userData.muros && !pisos.has(g)) { const solta = () => larga(g); g.children.find(o => o.userData.muro)?.children[0]?.geometry.addEventListener('dispose', solta); fila.push(g); await Promise.race([new Promise(f => avisos.set(g, f)), new Promise(f => setTimeout(f, 8000))]); } const f = pisos.get(g), fez = new Set(), tipos = new Set(); for (const o of f?.originais || []) { const k = !!o.material.map + '|' + o.material.side; if (tipos.has(k)) fez.add(o); tipos.add(k); }      /* uma de cada tipo ainda é compilada: as portas do jogo usam os mesmos shaders */ return fora(f ? { traverse: q => g.traverse(o => fez.has(o) || q(o)), traverseVisible() { } } : g); };
   }
 
   // Em terceira pessoa, só os cômodos com linha de vista pelos vãos, e as portas deles
@@ -279,7 +279,7 @@ function fusao(F, familiaDe) {
       if (!obra) { for (const f of pisos.values()) if (f.afina) { if (roda(f.afina, 3)) f.afina = null; break; } return; }
       let fim = true; try { fim = !obra.f.l.length && !obra.f.malhas.length || roda(obra.vai, obra.visto ? 14 : 4); } catch (x) { console.error('fusão do andar', x); tira(obra.f); obra.f = { malhas: [], originais: [] }; } if (!fim) return;
       const { g: q, f } = obra; obra = null; pisos.delete(q); pisos.set(q, f); if (f.pede) f.afina = afina(f); avisos.get(q)?.(); avisos.delete(q); for (const [v] of pisos) { if (pisos.size < 5) break; if (v !== g && v !== q) larga(v); }
-      if (frio) { frio = false; if (q === g) F.aquece?.(); } S.render.shadowMap.needsUpdate = true;
+      if (frio) { frio = false; if (q === g) F.segura(F.aqueceFora(q)); } S.render.shadowMap.needsUpdate = true;
     },
     // Um andar que acabou de aparecer passa na frente. Chamado também antes do desenho, para as originais nunca chegarem a ser vistas.
     abre(g) { if (!g || pisos.has(g) || obra?.visto && obra.g === g) return; if (obra?.g === g) { obra.visto = true; desde = performance.now(); return; } if (obra) { const q = obra.g; para(); if (avisos.has(q)) fila.unshift(q); } const i = fila.indexOf(g); if (i >= 0) fila.splice(i, 1); desde = performance.now(); obra = { g, visto: true, f: separa(g) }; obra.vai = fundePiso(g, obra.f); },
