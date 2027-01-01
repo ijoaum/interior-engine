@@ -67,6 +67,8 @@ Wall decorations disappear while their wall is lowered and return when it rises;
 
 Quality presets are **Desligada**, **Baixa**, **Média**, **Alta** and **Máxima**, with individual settings for resolution, shadows, vegetation, post-processing, particles and life. Automatic resolution adapts up to the selected resolution. Mobile optimization is independent: it changes antialiasing, effect resolution and reflection update frequency. FPS reports frame intervals and a five-second 1% low; GPU timing may be unavailable and CPU/GPU timings can overlap.
 
+Advanced **Visual** controls are shared by desktop and mobile and remain subject to their master effects. They cover lighting and interior corner shading, city and planar reflections, AO and GTAO, anti-aliasing and other image adjustments. Water, wet roads and glossy interior floors share the planar reflection budget; the river edge is decorative. See [architecture](docs/architecture.md#visual-rendering-controls) for the rendering model and [performance](docs/performance.md#advanced-visual-comparisons) for comparison and manual QA guidance.
+
 Room lighting uses ceiling fixtures, switches and a panel; the game remembers circuit choices for the session. Common areas start at 50% and apartments with ceiling lights off; lamps have independent controls. Floors are assembled incrementally, with LOD work delegated to a Worker. Recent floor geometry is cached within device-dependent limits. See [performance](docs/performance.md) before changing rendering or caches.
 
 ## Character and exports
