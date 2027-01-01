@@ -1,6 +1,6 @@
 # Architecture
 
-Interior Engine publishes `site/` as a static application: native ES modules, Three.js, workers and a site-root service worker, with no application build. Technical documentation uses English; player-facing text and accessibility remain in Brazilian Portuguese.
+Interior Engine stages `site/` and its model assets in `dist/` as a static application: native ES modules, Three.js, workers and a site-root service worker, with no application build. Technical documentation uses English; player-facing text and accessibility remain in Brazilian Portuguese.
 
 ## Entry points and ownership
 
@@ -9,7 +9,7 @@ Interior Engine publishes `site/` as a static application: native ES modules, Th
 - `site/src/generation/index.js` coordinates furnishing and lighting; `layout.js`, `procedural.js`, `templates/` and other generation modules implement layouts and placement. Keep seeded random consumption and object ordering stable, including generated IDs and references.
 - `site/src/world/` owns neighborhood and block data, coordinates, floor loading, visibility and floor sessions. `world/city-block.js` remains a large coordinator with state, interface and export responsibilities. Precomputed floors and neighborhood data live in `site/data/`.
 - `site/src/game/session.js` coordinates game state, input, navigation, interactions, lighting and UI; `game/character.js` and its subdirectory handle character behavior. Session and character still coordinate several concerns.
-- `site/src/assets/` maps catalog IDs to model files and owns furniture definitions and loading. Authored assets and catalog are in `site/models/`; `site/optimized-models/` contains optimized variants and their index. `site/src/rendering/` owns geometry, materials, lighting and effects; `effects/registry.js` registers effects and exposes their runtime interface. Large effects and rendering modules still combine lifecycle, GPU resources and presentation.
+- `site/src/assets/` maps catalog IDs to model files and owns furniture definitions and loading. Original assets and catalog are in `assets/models/`; ignored `site/optimized-models/` contains generated variants and their index. The development server maps `/models/` to the originals; the publication is staged in `dist/`. `site/src/rendering/` owns geometry, materials, lighting and effects; `effects/registry.js` registers effects and exposes their runtime interface. Large effects and rendering modules still combine lifecycle, GPU resources and presentation.
 - `site/src/workers/` contains worker entry points, pool and tasks. `site/data/` holds published floors, rooms, atlas, neighborhood and character data; `site/vendor/` holds third-party dependencies. `tools/` is development tooling, `tests/` is verification, and `output/` is local evidence, not published source.
 
 ## Boundaries

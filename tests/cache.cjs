@@ -8,7 +8,7 @@ const ok = (n, v, x = '') => {
   if (!v) failures++;
   console.log(v ? 'ok ' : 'FAIL', n, x);
 };
-const SITE_ROOT = path.join(__dirname, '../site');
+const SITE_ROOT = path.join(__dirname, process.env.SITE_DIR === 'dist' ? '../dist' : '../site');
 (async () => {
   let browser, server;
   try {

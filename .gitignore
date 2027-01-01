@@ -1,4 +1,6 @@
 node_modules/
+/site/optimized-models/
+/dist/
 saida/*
 output/*
 !output/.gitkeep

@@ -4,7 +4,9 @@
   "private": true,
   "description": "Browser-based isometric interior editor and procedural room, house and building generator",
   "scripts": {
-    "start": "python3 -m http.server 8123 --bind 127.0.0.1 -d site",
+    "start": "node tools/serve.cjs",
+    "preview": "node tools/serve.cjs --preview",
+    "build:site": "npm run models:optimize && npm run models:optimize -- --check && node tools/build-site.cjs",
     "generate:houses": "node tools/generate-houses.cjs",
     "generate:buildings": "node tools/generate-buildings.cjs",
     "generate:floors": "node tools/generate-floors.cjs",

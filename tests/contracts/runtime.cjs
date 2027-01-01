@@ -4,9 +4,11 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-const site = path.resolve(__dirname, '../../site');
+const source = path.resolve(__dirname, '../../site');
+const originals = path.resolve(__dirname, '../../assets/models');
+const dist = path.resolve(__dirname, '../../dist');
 
-test('the service worker precaches the complete runtime at exact published paths', async () => {
+async function assertOfflineShell(site) {
   const listeners = new Map();
   const shell = new Set();
   vm.runInNewContext(
@@ -24,7 +26,7 @@ test('the service worker precaches the complete runtime at exact published paths
         }),
       },
     },
-    { filename: 'site/sw.js' },
+    { filename: path.join(site, 'sw.js') },
   );
 
   let installation;
@@ -35,6 +37,8 @@ test('the service worker precaches the complete runtime at exact published paths
   assert.ok(shell.has('./'), 'The site root must be available offline');
   for (const file of [
     'manifest.webmanifest',
+    'models/catalog.json',
+    'optimized-models/index.json',
     'src/world/block-geometry.js',
     'src/world/coordinates.js',
     'src/game/lighting-circuits.js',
@@ -43,9 +47,21 @@ test('the service worker precaches the complete runtime at exact published paths
   }
 
   for (const entry of shell) {
-    const file = entry === './' ? 'index.html' : entry;
+    let file = entry === './' ? 'index.html' : entry;
     assert.ok(typeof file === 'string' && !file.includes('\\'), `Invalid offline entry: ${file}`);
     let current = site;
+    if (site === source && file.startsWith('models/')) {
+      current = originals;
+      file = file.slice('models/'.length);
+    }
+    if (
+      site === source &&
+      file === 'optimized-models/index.json' &&
+      !fs.existsSync(path.join(site, file))
+    ) {
+      // The development server supplies an empty index before optimization has run.
+      continue;
+    }
     // Compare directory entries so case mismatches fail on Windows as well.
     for (const segment of file.split('/')) {
       assert.ok(fs.readdirSync(current).includes(segment), `Missing published path: ${file}`);
@@ -54,14 +70,22 @@ test('the service worker precaches the complete runtime at exact published paths
     assert.ok(fs.statSync(current).isFile(), `Expected a published file: ${file}`);
   }
 
-  const sourceDirectory = path.join(site, 'src');
+  const sourceDirectory = path.join(source, 'src');
   for (const entry of fs.readdirSync(sourceDirectory, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile() || !['.js', '.css'].includes(path.extname(entry.name))) continue;
-    const relative = path.relative(site, path.join(entry.parentPath, entry.name));
+    const relative = path.relative(source, path.join(entry.parentPath, entry.name));
     const file = relative.split(path.sep).join('/');
     assert.ok(shell.has(file), `Missing offline entry: ${file}`);
   }
-});
+}
+
+test('the service worker precaches the complete development runtime', () =>
+  assertOfflineShell(source));
+test(
+  'the published service worker precaches the complete runtime at exact paths',
+  { skip: !fs.existsSync(dist) && process.env.SITE_DIR !== 'dist' },
+  () => assertOfflineShell(dist),
+);
 
 test('block and building coordinates round-trip through a translated, rotated frame', async () => {
   const { BLOCK_FRAME, fromLocalFrame, toLocalFrame } =

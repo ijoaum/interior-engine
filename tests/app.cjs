@@ -2,36 +2,20 @@
 const { chromium } = require('playwright'),
   http = require('http'),
   fs = require('fs'),
-  path = require('path');
+  path = require('path'),
+  { createRequestHandler } = require('../tools/serve.cjs');
 let failures = 0;
 const ok = (n, v, x = '') => {
   if (!v) failures++;
   console.log(v ? 'ok ' : 'FAIL', n, x);
 };
-const SITE_ROOT = path.join(__dirname, '../site'),
-  CONTENT_TYPES = {
-    '.css': 'text/css',
-    '.html': 'text/html',
-    '.js': 'text/javascript',
-    '.json': 'application/json',
-    '.webmanifest': 'application/manifest+json',
-    '.png': 'image/png',
-    '.glb': 'model/gltf-binary',
-  };
+const preview = process.env.SITE_DIR === 'dist',
+  SITE_ROOT = path.join(__dirname, preview ? '../dist' : '../site');
 (async () => {
   let browser, server;
   try {
     fs.mkdirSync('output', { recursive: true });
-    const s = (server = http.createServer((q, r) => {
-      const u = decodeURIComponent(q.url.split('?')[0]),
-        f = path.join(SITE_ROOT, u.endsWith('/') ? u + 'index.html' : u);
-      fs.readFile(f, (e, d) => {
-        r.writeHead(e ? 404 : 200, {
-          'content-type': CONTENT_TYPES[path.extname(f)] || 'application/octet-stream',
-        });
-        r.end(e ? '' : d);
-      });
-    }));
+    const s = (server = http.createServer(createRequestHandler({ preview })));
     await new Promise((f) => s.listen(0, '127.0.0.1', f));
     const URL = `http://127.0.0.1:${s.address().port}/?app`;
     const b = (browser = await chromium.launch({

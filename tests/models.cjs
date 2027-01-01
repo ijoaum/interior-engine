@@ -1,7 +1,9 @@
-// Places each model from site/models/ in a room and saves two views to output/modelos-N.png.
+// Places each catalog model in a room and saves two views to output/modelos-N.png.
 const { chromium } = require('playwright'),
   fs = require('fs'),
-  cat = JSON.parse(fs.readFileSync('site/models/catalog.json'));
+  path = require('node:path'),
+  models = process.env.SITE_DIR === 'dist' ? '../dist/models' : '../assets/models',
+  cat = JSON.parse(fs.readFileSync(path.join(__dirname, models, 'catalog.json'), 'utf8'));
 fs.mkdirSync('output', { recursive: true });
 (async () => {
   let browser;

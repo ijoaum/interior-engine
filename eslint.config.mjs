@@ -35,10 +35,9 @@ export default [
   {
     ignores: [
       'site/vendor/**',
-      'site/models/**',
+      'assets/models/**',
       'site/optimized-models/**',
-      'site/modelos/**',
-      'site/modelos-leves/**',
+      'dist/**',
       'node_modules/**',
     ],
   },

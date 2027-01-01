@@ -1,11 +1,11 @@
-// Register new furniture GLBs in site/models/catalog.json and validate the catalog.
+// Register new furniture GLBs in assets/models/catalog.json and validate the catalog.
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 
 const ROOT = path.resolve(__dirname, path.basename(__dirname) === 'assets' ? '../..' : '..');
 const SITE = path.join(ROOT, 'site');
-const MODELS_DIR = path.join(SITE, 'models');
+const MODELS_DIR = path.join(ROOT, 'assets', 'models');
 const CATALOG_PATH = path.join(MODELS_DIR, 'catalog.json');
 const OPTIMIZED_INDEX = path.join(SITE, 'optimized-models', 'index.json');
 const FURNITURE_MODULE = path.join(SITE, 'src/assets/furniture.js');
@@ -465,6 +465,6 @@ console.log(
 );
 if (added.length)
   console.log(
-    'Check nome, apoio, medidas_cm and giro for new entries in site/models/catalog.json and run again.',
+    'Check nome, apoio, medidas_cm and giro for new entries in assets/models/catalog.json and run again.',
   );
 process.exitCode = errors.length ? 1 : 0;

@@ -1,11 +1,13 @@
 # Adding 3D assets
 
-An asset is a GLB and an entry in the model catalog. Asset-only work is restricted to `site/models/`; do not change other `site/` files, tools, tests, Atlas sources or exported furniture. If an asset requires an engine change, stop and explain why.
+An asset is a GLB and an entry in the model catalog. Asset-only work is restricted to `assets/models/`; do not change other `site/` files, tools, tests, Atlas sources or exported furniture. If an asset requires an engine change, stop and explain why.
 
-1. Copy the model into the appropriate room category under `site/models/`. Use lowercase, hyphenated, unaccented file names and the existing category directories: `living-room`, `dining-room`, `kitchen`, `bedroom`, `kids-room`, `bathroom`, `laundry`, `office`, `balcony-and-garden`, `recreation`, `lighting` and `decor`.
-2. Run `npm run assets` (Node 20 or newer; registration itself does not require `npm install`). Edit the new catalog entry, then rerun until it reports zero errors and review warnings.
+1. Copy the model into the appropriate room category under `assets/models/`. Use lowercase, hyphenated, unaccented file names and the existing category directories: `living-room`, `dining-room`, `kitchen`, `bedroom`, `kids-room`, `bathroom`, `laundry`, `office`, `balcony-and-garden`, `recreation`, `lighting` and `decor`.
+2. Run `npm run assets` (Node 24; registration itself does not require `npm install`). Edit the new catalog entry, then rerun until it reports zero errors and review warnings.
 3. Inspect the model visually with `npm run test:models` or `npm run test:models -- sofa-italiano,outro-id`. This requires dependencies, Playwright Chromium and the site running with `npm start`. Inspect the generated `output/modelos-*.png` images: the object should be upright, complete, correctly textured and proportioned; the bottom row must show its front. Alternatively place it in the editor manually.
-4. Commit the GLB and catalog together. Confirm the asset-only diff stays within the permitted directory. If generation roles changed, tell the integrator to run `npm run generate:floors`; otherwise existing floors are generated on demand.
+4. Keep the original GLB and catalog together in the contribution; do not commit generated optimized GLBs. Confirm the asset-only diff stays within the permitted directory. If generation roles changed, tell the integrator to run `npm run generate:floors`; otherwise existing floors are generated on demand.
+
+For editable sources, replacement and provenance see [editing models](editing-models.md). For generated variants and release checks see [optimizing models](optimizing-models.md).
 
 ## Catalog fields
 
@@ -36,4 +38,4 @@ The registration tool derives an initial ID from the file name, adding the categ
 
 A role-bearing model participates in random selection among models with that role, with a preference for the house style; it keeps its original size and the generator tries another when it does not fit. A model can have multiple roles. Styles include `Contemporâneo`, `Moderno`, `Moderno brasileiro`, `Urbano compacto`, `Industrial`, `Retrô`, `Art déco`, `Clássico`, `Provençal`, `Escandinavo`, `Japandi`, `Minimalista`, `Orgânico`, `Boho`, `Rústico` and `Praiano`. Inspect generated examples with `node tools/capture-generator.cjs casa teste1,teste2`; use `comodo` or `predio` for other types. Images go to `output/`.
 
-For a replacement, inspect existing IDs and dimensions in `site/src/assets/furniture/` and choose similar proportions; the registration tool warns about excessive stretching. A new model cannot create a wall opening, so use `substitui` with an existing door or window ID when requested. On completion, report zero registration errors, review warnings and visual evidence, and check that the asset-only changes are confined to `site/models/`. If roles changed, floor regeneration is a separate integration task outside that scope.
+For a replacement, inspect existing IDs and dimensions in `site/src/assets/furniture/` and choose similar proportions; the registration tool warns about excessive stretching. A new model cannot create a wall opening, so use `substitui` with an existing door or window ID when requested. On completion, report zero registration errors, review warnings and visual evidence, and check that the asset-only changes are confined to `assets/models/`. If roles changed, floor regeneration is a separate integration task outside that scope.

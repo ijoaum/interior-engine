@@ -1,25 +1,24 @@
 # Interior Engine
 
-A browser-based isometric interior editor with procedural room, house and building generation, a playable neighborhood and GLB export. The player interface is in Brazilian Portuguese. The site uses native JavaScript modules and Three.js r188; there is no build step.
+A browser-based isometric interior editor with procedural room, house and building generation, a playable neighborhood and GLB export. The player interface is in Brazilian Portuguese. The site uses native JavaScript modules and Three.js r188; there is no JavaScript compilation step. Publication stages the site and models in `dist/`.
 
 ## Start
 
-Serve `site/` over HTTP; opening `index.html` directly does not work.
+Use Node 24 and run the development server from the repository root; it needs no dependency installation. Opening `index.html` directly does not work.
 
 ```sh
 npm start
-# Alternatively: python3 -m http.server 8123 -d site
 ```
 
-Open http://127.0.0.1:8123. For browser tests install Node dependencies and Chromium first: `npm install` and `npx playwright install chromium`.
+Open http://127.0.0.1:8123. The server maps `/models/` to `assets/models/` and supplies an empty `{}` index when optimized models have not been generated. The former `python3 -m http.server 8123 -d site` does not provide this mapping and is unsuitable for development. For browser tests install Node dependencies and Chromium first: `npm install` and `npx playwright install chromium`.
 
 ## Project map
 
-- `site/`: static application and service worker; `site/src/` contains application code, `site/data/` generated data, `site/models/` input models, `site/optimized-models/` compact copies and `site/vendor/` third-party code.
+- `site/`: static application and service worker; `site/src/` contains application code, `site/data/` generated data and `site/vendor/` third-party code. `assets/models/` holds original GLBs and `catalog.json`; ignored `site/optimized-models/` holds generated compact variants and their index. `dist/` is the staged publication.
 - `tools/`: generation, asset, screenshot and measurement scripts. `tests/`: Node and Playwright tests. `output/`: local generated evidence.
 - `exports/`: exported furniture GLBs; this is not the catalog read by the editor. `atlas/source/` and `atlas/extraction/`: Atlas originals and extraction scripts.
 
-See [architecture](docs/architecture.md), [testing](docs/testing.md), [performance](docs/performance.md), [glossary](docs/glossary.md), [contracts](docs/contracts/README.md), and the [asset guide](docs/guides/adding-assets.md).
+See [architecture](docs/architecture.md), [testing](docs/testing.md), [performance](docs/performance.md), [glossary](docs/glossary.md), [contracts](docs/contracts/README.md), the [asset guide](docs/guides/adding-assets.md), [editing models](docs/guides/editing-models.md), and [optimizing models](docs/guides/optimizing-models.md).
 
 ## Commands
 
@@ -32,7 +31,11 @@ See [architecture](docs/architecture.md), [testing](docs/testing.md), [performan
 | `npm run test:random` | Exercise randomized generation |
 | `npm run generate:houses`, `generate:buildings`, `generate:floors` | Rebuild generated houses, buildings or floors |
 | `npm run generate:assets` | Export code-built furniture; requires the running site |
-| `npm run models:optimize` | Produce compact models; missing copies fall back to originals |
+| `npm run models:optimize` | Generate ignored optimized models and their index |
+| `npm run models:optimize -- --check` | Validate generated optimized models and index |
+| `npm run build:site` | Optimize, validate and stage the publication in `dist/` |
+| `npm run preview` | Serve the staged `dist/` publication |
+| `npm start -- --originals` | Serve original models only for comparison |
 | `npm run assets` | Register and validate input models |
 
 Floor generation also needs the site on port 8123. Generated files are overwritten; inspect changes before committing. The same generator code and parameters must produce the same result; changing the model catalog can change selection.

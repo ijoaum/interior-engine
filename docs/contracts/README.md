@@ -6,7 +6,7 @@ These contracts describe the current implementation. Read the referenced code be
 
 `site/src/persistence/project-codec.js` normalizes saved projects to version 3 and handles legacy input. Preserve serialized Portuguese keys, existing storage keys, furniture and model IDs, and references between objects. Exercise an older project through load, edit, save and reload when changing the codec.
 
-`site/models/catalog.json` maps stable IDs to files and player-facing names; dimensions are `[width, depth, height]` in centimeters. See [adding assets](../guides/adding-assets.md). A physical rename must preserve the logical ID and resolution of original and optimized variants. The same generator code, catalog and parameters must retain random consumption order and output order. In `site/src/generation/index.js`, generated objects use sequential `c` IDs and `sobre` refers to another generated ID; do not replace these with nondeterministic IDs or reorder assignments. Catalog changes may intentionally alter generated selections.
+`assets/models/catalog.json` maps stable IDs to files and player-facing names; dimensions are `[width, depth, height]` in centimeters. See [adding assets](../guides/adding-assets.md). A physical rename must preserve the logical ID and resolution of original and optimized variants. The same generator code, catalog and parameters must retain random consumption order and output order. In `site/src/generation/index.js`, generated objects use sequential `c` IDs and `sobre` refers to another generated ID; do not replace these with nondeterministic IDs or reorder assignments. Catalog changes may intentionally alter generated selections.
 
 ## Paths with legacy names
 
