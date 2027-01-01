@@ -289,6 +289,8 @@ function camera() {
   const alvo = new T.Vector3((x0 + x1) / 2, D ? D.h + 1 : 8, -(y0 + y1) / 2), dir = new T.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); cam.left = -w * u / 2; cam.right = w * u / 2; cam.top = h * u / 2; cam.bottom = -h * u / 2; cam.position.copy(alvo).addScaledVector(dir, S.bairro ? 1100 : 420); cam.lookAt(alvo); cam.updateMatrixWorld();
   const dx = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), dy = new T.Vector3().setFromMatrixColumn(cam.matrixWorld, 1); cam.position.addScaledVector(dx, (-S.pan.x + (S.dentro && w > 640 ? 138 : 0)) * u).addScaledVector(dy, (S.pan.y - (w <= 640 && !$('qficha').hidden ? $('qficha').offsetHeight / 2 + 20 : 0)) * u); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   if (D) tiraDaFrente(); const longe = S.bairro && !D && u > .16;
+  // Os nomes só são arrumados de novo quando a câmera, a escolha ou a lista muda: no bairro são mais de cem botões
+  const E = cam.matrixWorld.elements, lista = $('qnomes').children, agora = [E[0], E[1], E[2], E[12], E[13], E[14], u, w, h, lista.length, lista[0], S.sel, S.predios.get(S.sel)?.userData.topo, S.quadro]; if (S.nomesEm?.every((v, i) => v === agora[i])) return; S.nomesEm = agora;
   const postos = [];          // nomes que se cobririam ficam escondidos até aproximar
   for (const b of [...$('qnomes').children].sort((a, b) => (b.dataset.id === S.sel) - (a.dataset.id === S.sel))) { const g = S.predios.get(b.dataset.id), [cx, cy] = b.onde ? [] : noQuadro(g.userData.centro), v = (b.onde ? b.onde.clone() : new T.Vector3(cx, g.userData.topo + 3, -cy)).project(cam), X = (v.x + 1) / 2 * w, Y = (1 - v.y) / 2 * h, l = (b.larg ||= b.offsetWidth || 120) / 2; if (longe && b.dataset.id !== S.sel || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { b.style.visibility = 'hidden'; continue; } b.style.left = X + 'px'; b.style.top = Y + 'px'; const livre = !postos.some(([x, y, m]) => Math.abs(x - X) < l + m && Math.abs(y - Y) < 26); b.style.visibility = livre ? '' : 'hidden'; if (livre) postos.push([X, Y, l]); }
 }
@@ -299,7 +301,7 @@ function luz() {
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro(agora) {
   if (!$('quarteirao').hidden) { if (S.jogo) { S.jogo.quadro(agora); S.sujo = true; } S.fx?.passo?.(agora); const alvo = Math.PI / 4 + S.quarto * Math.PI / 2, d = alvo - S.az; if (d) { S.az = Math.abs(d) < .004 || calmo.matches ? alvo : S.az + d * (S.jogo && S.bairro ? .07 : .18); S.sujo = true; }
-    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); if (S.corteNovo) { S.corteNovo = false; S.fx?.aquece?.(); } S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
+    if (S.sujo) { S.sujo = false; const c = S.canvas, r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1); if (c.width !== Math.floor(c.clientWidth * r) || c.height !== Math.floor(c.clientHeight * r)) { S.render.setPixelRatio(r); S.render.setSize(c.clientWidth, c.clientHeight, false); } camera(); detalhes(); S.bairro?.enquadra(S); if (S.corteNovo) { S.corteNovo = false; S.fx?.aquece?.(); } S.fx?.desenha ? S.fx.desenha() : S.render.render(S.cena, S.cam); } }
   requestAnimationFrame(quadro);
 }
 function nomes() { if (S.jogo) return $('qnomes').replaceChildren(); if (S.dentro) return nomesDentro(); $('qnomes').replaceChildren(...($('qrotulos').ariaPressed === 'true' ? [...Q.predios, ...doBairro()] : []).map(B => { const b = el('button', { type: 'button', textContent: B.nome }); b.dataset.id = B.id; b.onclick = () => escolhe(B.id); return b; })); S.sujo = true; }
@@ -329,7 +331,7 @@ export function corta(g, plano) { const varios = Array.isArray(plano), antes = c
 const inteira = g => { g.visible = true; g.traverse(o => { if (o.userData.inteiro) { o.material = o.userData.inteiro; delete o.userData.inteiro; } }); };
 // Esconde os prédios que ficariam na frente do andar aberto; nos andares baixos, também as árvores, os muros e os carros
 function tiraDaFrente() {
-  const D = S.dentro, f = [Math.sin(S.az), Math.cos(S.az)], [cx, cy] = D.centro; planoTopo.constant = D.h - .2; planoAlto.constant = Math.max(1.1, D.h - .2); planoFrente.normal.set(-f[0], 0, -f[1]); planoFrente.constant = D.h < 13 ? f[0] * cx - f[1] * cy : 1e4;
+  const D = S.dentro, f = [Math.sin(S.az), Math.cos(S.az)], [cx, cy] = D.centro; planoTopo.constant = D.h - .2; S.bairro?.abre(D.id, planoTopo); planoAlto.constant = Math.max(1.1, D.h - .2); planoFrente.normal.set(-f[0], 0, -f[1]); planoFrente.constant = D.h < 13 ? f[0] * cx - f[1] * cy : 1e4;
   for (const [id, g] of S.predios) { if (id === D.id) { g.visible = D.h > 1; continue; } const [x, y] = noQuadro(g.userData.centro), dx = x - cx, dz = cy - y, fundo = dx * f[0] + dz * f[1], lado = Math.abs(dx * f[1] - dz * f[0]); g.visible = !(fundo > 0 && lado < D.raio + 15 && g.userData.topo - (fundo - D.raio - 14) * .7 > D.h - 2); }
 }
 function caixaDentro() {

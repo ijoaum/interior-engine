@@ -257,20 +257,20 @@ export function cria(F) {
   }
   /* As cópias fora do quadro ou pequenas demais vão para o fim da lista e não são desenhadas; na sombra entram todas.
      A conta usa o mesmo tamanho em pixels que o shader usa para sumir com a peça. */
-  const enxutas = [], tronco = new T.Frustum(), PV = new T.Matrix4();
+  const enxutas = [], tronco = new T.Frustum(), PV = new T.Matrix4(), VC = new T.Matrix4();
   function enxuga(m, l, tam, parede) {      // parede: presa em fachada; vista de costas, o prédio a esconde
     m.geometry.computeBoundingSphere(); const s = m.geometry.boundingSphere, e = { m, l, tam, vis: new Uint8Array(l.length).fill(1), bolas: l.map(x => s.clone().applyMatrix4(x.m)), A: m.geometry.attributes.aInst, C: m.geometry.attributes.aCor, frente: parede && l.map(x => new T.Vector3(0, 0, 1).transformDirection(x.m)) }; m.computeBoundingSphere(); enxutas.push(e);
     let n = 0; if (m.castShadow) { m.onBeforeShadow = () => { n = m.count; m.count = l.length; }; m.onAfterShadow = () => { m.count = n; }; }
   }
   function escolhe(cam) {
-    PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); tronco.setFromProjectionMatrix(PV); const k = cam.projectionMatrix.elements[5] * u.uCenAltura.value * .5 * u.uCenMin.value, e = PV.elements, C = cam.matrixWorld.elements, orto = e[15] === 1 && !cam.isPerspectiveCamera;
+    const W = S.mundo.matrixWorld; PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(W); VC.copy(W).invert().multiply(cam.matrixWorld);      /* no bairro o mundo gira: a conta é nas coordenadas do quarteirão */ tronco.setFromProjectionMatrix(PV); const k = cam.projectionMatrix.elements[5] * u.uCenAltura.value * .5 * u.uCenMin.value, e = PV.elements, C = VC.elements, orto = e[15] === 1 && !cam.isPerspectiveCamera;
     for (const x of enxutas) {
       if (!x.m.parent.visible) continue; let n = 0, mudou = false; for (let i = 0; i < x.l.length; i++) { const b = x.bolas[i], c = b.center, w = Math.max(.01, e[3] * c.x + e[7] * c.y + e[11] * c.z + e[15] - (orto ? 0 : b.radius)); let v = k / w * x.tam > 2.4 && tronco.intersectsSphere(b) ? 1 : 0;
         if (v && x.frente) { const f = x.frente[i], X = orto ? C[8] : C[12] - c.x, Y = orto ? C[9] : C[13] - c.y, Z = orto ? C[10] : C[14] - c.z; if (f.x * X + f.y * Y + f.z * Z < -.3 * Math.hypot(X, Y, Z)) v = 0; } n += v; if (v !== x.vis[i]) { x.vis[i] = v; mudou = true; } }
       x.m.count = n; if (!mudou) continue; let a = 0, z = n; for (let i = 0; i < x.l.length; i++) { const j = x.vis[i] ? a++ : z++, q = x.l[i]; x.m.setMatrixAt(j, q.m); x.A.set(q.i, j * 4); q.cor.toArray(x.C.array, j * 3); } x.m.instanceMatrix.needsUpdate = x.A.needsUpdate = x.C.needsUpdate = true;
     }
   }
-  const antes = S.cena.onBeforeRender; S.cena.onBeforeRender = function (r, c, cam, alvo) { antes.call(this, r, c, cam, alvo); if (F.nivel && cam === S.cam) escolhe(cam); else for (const x of enxutas) x.m.count = x.l.length; };
+  const antes = S.cena.onBeforeRender; S.cena.onBeforeRender = function (r, c, cam, alvo) { antes.call(this, r, c, cam, alvo); if (F.nivel && cam === S.cam) { if (!F.visivel || F.visivel.ativo) escolhe(cam); else for (const x of enxutas) x.m.count = 0; } else for (const x of enxutas) x.m.count = x.l.length; };
   function poeMalha(m, nome, sombra, pai) { m.name = nome; m.castShadow = sombra; m.receiveShadow = true; if (sombra) m.customDepthMaterial = mSombra; m.matrixAutoUpdate = false; m.raycast = () => { }; pai.add(m); }
   // Os obstáculos só existem quando o cenário aparece. S.solidos é refeito a cada sorteio, mas não quando mudam os andares.
   function obstaculos(n) { if (!S.solidos) return; const l = S.solidos.filter(s => s.que !== 'cenario'); S.solidos.length = 0; S.solidos.push(...l, ...(n ? meus : [])); }
