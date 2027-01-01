@@ -2,7 +2,7 @@
 // Faz o mesmo que desenhaPiso (no modo de jogo) e lePiso de editor.js. O teste testes/celular.cjs compara os dois: mudou lá, mude aqui.
 // Os andares de andares-celular/ já vêm conferidos, então aqui não há limpeza nem teste de encaixe.
 import * as T from 'three';
-import { MODULOS, medidasDe, criarModulo, criarComodo, compacta, niveis } from './modulos.js';
+import { MODULOS, medidasDe, criarModulo, criarComodo, compacta, compactaAos, niveis } from './modulos.js';
 import { comLeve } from './moveis.js';
 
 const roda = (x, y, g) => { const c = Math.round(Math.cos(g * Math.PI / 180)), s = Math.round(Math.sin(g * Math.PI / 180)); return [x * c + y * s, -x * s + y * c]; };
@@ -42,21 +42,23 @@ function peca(o, leve) {
 function esquece() { for (const [c, g] of modelos) { if (modelos.size <= GUARDA) break; modelos.delete(c); g.traverse(o => o.geometry?.dispose()); } }
 
 // Todas as paredes até em cima, cada uma em um grupo com o que está preso nela, para o jogo sumir com a parede inteira
-export function desenhaPiso(e, leve = true) {
+export function desenhaPiso(e, leve = true) { const p = montaPiso(e, leve); for (;;) { const r = p.next(); if (r.done) return r.value; } }
+// O mesmo, com pausas, para montar o andar aos poucos enquanto o jogo segue
+export function* montaPiso(e, leve = true) {
   const k = contas(e), g = new T.Group(), muros = new Map(), donos = new Map(), vistos = [], lista = aberturas(e, k), muro = n => { if (!muros.has(n)) muros.set(n, new T.Group()); return muros.get(n); };
   for (const S of e.salas) {
     const c = criarComodo({ ...S, altura: e.comodo.altura, laje: true }, vaosDe(S, lista), 5); c.position.set(S.x / 100, 0, S.y / 100); g.add(c);
     for (const x of [...c.children]) if (x.name.startsWith('parede_')) {
       for (const q of x.children.slice(1)) { x.remove(q); q.geometry.dispose(); } const u = x.userData, pe = x.clone(), q = pe.children[0]; x.children[0].visible = true;
       q.geometry = new T.BoxGeometry(...(u.nx ? [.1, .09, u.comp / 100] : [u.comp / 100, .09, .1])); q.rotation.set(0, 0, 0); q.position.set(...u.pe); c.add(pe); x.position.add(c.position); muro(`m:${S.id}:${u.giro}`).add(x);
-    }
+    } yield;
   }
   for (const o of e.objetos) {
     const b = k.base(o), M = MODULOS[b.modulo]; if (M.apoio === 'teto') continue; vistos.push(o.id);
     const dono = ['parede', 'abertura', 'alto'].includes(M.apoio) ? `m:${b.sala}:${b.giro}` : !/^(escada|elevador)/.test(b.modulo) && medidasDe(b).altura > 150 ? 'a:' + b.id : null; if (dono) donos.set(o.id, dono);
-    if (/^porta/.test(o.modulo)) continue; const x = peca(o, leve), m = k.mundo(o); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (dono ? muro(dono) : g).add(x);
+    if (/^porta/.test(o.modulo)) continue; const x = peca(o, leve), m = k.mundo(o); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (dono ? muro(dono) : g).add(x); yield;
   }
-  const r = compacta(g, true); Object.assign(r.userData, { vistos, donos }); for (const [n, m] of muros) { const f = compacta(m, true); f.name = f.userData.muro = n; r.add(f); } esquece(); return r;
+  const r = yield* compactaAos(g, true); Object.assign(r.userData, { vistos, donos }); for (const [n, m] of muros) { const f = yield* compactaAos(m, true); f.name = f.userData.muro = n; r.add(f); yield; } esquece(); return r;
 }
 // Onde está cada objeto do andar e as caixas que ele ocupa
 export function lePiso(e) { const k = contas(e); return e.objetos.map(o => ({ o, ...k.mundo(o), d: medidasDe(o), caixas: k.caixas(o) })); }

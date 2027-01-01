@@ -1,7 +1,7 @@
 // Versão para celular: abre direto no jogo do bairro, na vertical, sem o editor. A tela é desta página; o jogo em si é o mesmo de jogo.js.
 import { MODULOS } from './modulos.js';
 import * as QUADRA from './quarteirao.js';
-import { desenhaPiso, lePiso } from './piso.js';
+import { desenhaPiso, montaPiso, lePiso } from './piso.js';
 
 const $ = id => document.getElementById(id), el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
 const botao = (id, rotulo, icone, f) => { const b = el('button', { type: 'button', id, ariaLabel: rotulo }); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${icone}</svg>`; b.onclick = () => { b.blur(); f(); }; return b; };
@@ -60,8 +60,8 @@ function falhou(x) { console.error(x); $('abre').hidden = false; $('abre').class
 (async () => {
   const terreos = le('terreos'); terreos.catch(() => { }); await passo(.25, 'Montando as ruas…');
   // Os arquivos de cada prédio trazem só os andares de cima; os térreos vêm juntos, porque o jogo precisa de todos ao abrir
-  const api = { celular, andar: async (id, k) => k ? le(`${id}-${k}`) : (await terreos)[id], preparaPiso: e => e, desenhaPiso: e => desenhaPiso(e), lePiso };
-  await QUADRA.mostra(true, api, true); await passo(.75, 'Preparando o personagem…'); await QUADRA.joga(); if (!window.jogo) throw Error('o jogo não começou'); await passo(1);
+  const api = { celular, andar: async (id, k) => k ? le(`${id}-${k}`) : (await terreos)[id], preparaPiso: e => e, desenhaPiso: e => desenhaPiso(e), montaPiso: e => montaPiso(e), lePiso };
+  await QUADRA.mostra(true, api, true); await passo(.75, 'Preparando o personagem…'); await QUADRA.joga(); if (!window.jogo) throw Error('o jogo não começou'); await passo(.9); await window.jogo.aquece(); await passo(1);
   $('qcena').addEventListener('webglcontextlost', e => { e.preventDefault(); $('abre').hidden = false; $('abre').classList.add('erro'); $('etapa').textContent = 'O celular fechou o jogo para liberar memória.'; });
   $('abre').hidden = true; tutorial.comeca(); ajustaResolucao();
 })().catch(falhou);

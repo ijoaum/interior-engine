@@ -21,13 +21,23 @@ class Mapa {
     const Z = p.map(q => q[1]), c = Math.max(0, Math.ceil((Math.min(...Z) - this.z0) / CEL - .5)), d = Math.min(this.nz - 1, Math.floor((Math.max(...Z) - this.z0) / CEL - .5));
     for (let j = c; j <= d; j++) { const z = this.z0 + (j + .5) * CEL, xs = []; for (let i = 0, k = p.length - 1; i < p.length; k = i++) { const [a, b] = p[i], [e, f] = p[k]; if ((b > z) !== (f > z)) xs.push((e - a) * (z - b) / (f - b) + a); } xs.sort((a, b) => a - b); for (let i = 0; i + 1 < xs.length; i += 2) { const a = Math.max(0, Math.ceil((xs[i] - this.x0) / CEL - .5)), b = Math.min(this.nx - 1, Math.floor((xs[i + 1] - this.x0) / CEL - .5)); if (b >= a) this.t.fill(v, a + j * this.nx, b + j * this.nx + 1); } }
   }
-  // Distâncias a partir de um ponto, em passos de s células, numa janela de w metros
-  alcance(x, z, s, w) {
+  // Distâncias a partir de um ponto, em passos de s células, numa janela de w metros. Com destino, para assim que chega nele.
+  alcance(x, z, s, w, destino) {
     const { nx, nz, t } = this, ci = Math.floor((x - this.x0) / CEL / s), cj = Math.floor((z - this.z0) / CEL / s), R = Math.ceil(w / CEL / s), i0 = Math.max(0, ci - R), j0 = Math.max(0, cj - R), W = Math.min(Math.floor((nx - 1) / s), ci + R) - i0 + 1, H = Math.min(Math.floor((nz - 1) / s), cj + R) - j0 + 1, D = new Int32Array(W * H).fill(-1), meio = s >> 1;
     const ok = (i, j) => { const a = (i + i0) * s + meio, b = (j + j0) * s + meio; return a < nx && b < nz && !t[a + b * nx]; }, r = { D, W, H, cel: (x, z) => { const i = Math.floor((x - this.x0) / CEL / s) - i0, j = Math.floor((z - this.z0) / CEL / s) - j0; return i < 0 || j < 0 || i >= W || j >= H ? -1 : i + j * W; }, ponto: k => [this.x0 + ((k % W + i0) * s + meio + .5) * CEL, this.z0 + ((Math.floor(k / W) + j0) * s + meio + .5) * CEL], passo: s };
     let ini = r.cel(x, z); if (ini < 0) return r; if (!ok(ini % W, Math.floor(ini / W))) { let m = 1e9, q = -1; for (let a = -9; a <= 9; a++) for (let b = -9; b <= 9; b++) { const i = ini % W + a, j = Math.floor(ini / W) + b; if (i >= 0 && j >= 0 && i < W && j < H && a * a + b * b < m && ok(i, j)) { m = a * a + b * b; q = i + j * W; } } if (q < 0) return r; ini = q; }
-    const F = Array.from({ length: 16 }, () => []); F[0].push(ini); D[ini] = 0; let resta = 1;
-    for (let d = 0; resta > 0; d++) { const f = F[d & 15]; for (let n = 0; n < f.length; n++) { const k = f[n]; resta--; if (D[k] !== d) continue; const i = k % W, j = (k - i) / W; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= W || q >= H || !ok(p, q) || (a && b && !(ok(p, j) && ok(i, q)))) continue; const e = d + (a && b ? 14 : 10), m = p + q * W; if (D[m] < 0 || D[m] > e) { D[m] = e; F[e & 15].push(m); resta++; } } } f.length = 0; }
+    // livre: as células da janela com uma borda fechada em volta, para não testar os limites a cada vizinha
+    const L = W + 2, livre = new Uint8Array(L * (H + 2)); for (let j = 0; j < H; j++) for (let i = 0, n = (j + j0) * s * nx + meio * nx + i0 * s + meio, q = (j + 1) * L + 1; i < W; i++, n += s, q++) livre[q] = (i + i0) * s + meio < nx && (j + j0) * s + meio < nz && !t[n] ? 1 : 0;
+    const F = Array.from({ length: 16 }, () => []), fim = destino ? r.cel(...destino) : -1; F[0].push(ini); D[ini] = 0; let resta = 1;
+    for (let d = 0; resta > 0; d++) {
+      const f = F[d & 15], lado = F[d + 10 & 15], quina = F[d + 14 & 15], e = d + 10, v = d + 14; for (let n = 0; n < f.length; n++) {
+        const k = f[n]; resta--; if (D[k] !== d) continue; if (k === fim) return r; const g = k + 2 * (k / W | 0) + L + 1, a = livre[g - 1], b = livre[g + 1], c = livre[g - L], h = livre[g + L]; let m;
+        if (a && (D[m = k - 1] < 0 || D[m] > e)) { D[m] = e; lado.push(m); resta++; } if (b && (D[m = k + 1] < 0 || D[m] > e)) { D[m] = e; lado.push(m); resta++; }
+        if (c && (D[m = k - W] < 0 || D[m] > e)) { D[m] = e; lado.push(m); resta++; } if (h && (D[m = k + W] < 0 || D[m] > e)) { D[m] = e; lado.push(m); resta++; }
+        if (a && c && livre[g - L - 1] && (D[m = k - W - 1] < 0 || D[m] > v)) { D[m] = v; quina.push(m); resta++; } if (b && c && livre[g - L + 1] && (D[m = k - W + 1] < 0 || D[m] > v)) { D[m] = v; quina.push(m); resta++; }
+        if (a && h && livre[g + L - 1] && (D[m = k + W - 1] < 0 || D[m] > v)) { D[m] = v; quina.push(m); resta++; } if (b && h && livre[g + L + 1] && (D[m = k + W + 1] < 0 || D[m] > v)) { D[m] = v; quina.push(m); resta++; }
+      } f.length = 0;
+    }
     return r;
   }
   reta(a, b) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(d / .04); for (let i = 0; i <= n; i++) if (!this.livre(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false; return true; }
@@ -43,7 +53,13 @@ export async function inicia(ctx) {
   J.terreos = J.casa.terreos; for (const _ of pintaRua(J.rua, null, base)); J.ru = usaveis(null); bolas(null); perto(); await terreo('azul'); if (!J.mapa.livre(J.pos.x, J.pos.z)) solta();
   J.guarda = { quarto: S.quarto, zoom: S.zoom, pan: S.pan.clone(), nomes: $('qrotulos').ariaPressed }; S.zoom = 1; S.render.localClippingEnabled = true; S.jogo = { camera, quadro, fim }; tela(true); eventos(true); c.nomes(); c.luz();
   (async () => { for (const B of c.Q.predios) if (B.id !== 'azul' && J.vivo) try { await terreo(B.id); } catch (x) { console.error(x); } })();
-  if (S.bairro) { mapinha(); detalha(true); } Object.assign(J, { viaja, quadroAtual: () => S.quadro, sob, usa, usaRua, pelaEscada, peloElevador, rotaAte, torreEm: (x, y) => sob(x, y) ? null : torreSob(x, y, chao(x, y)) }); window.jogo = J;      // para os testes
+  if (S.bairro) { mapinha(); detalha(true); } Object.assign(J, { aquece, viaja, quadroAtual: () => S.quadro, sob, usa, usaRua, pelaEscada, peloElevador, rotaAte, torreEm: (x, y) => sob(x, y) ? null : torreSob(x, y, chao(x, y)) }); window.jogo = J;      // para os testes
+}
+// Abre e fecha um térreo por trás da tela de abertura: a placa de vídeo prepara ali o que a primeira entrada num prédio usa
+async function aquece() {
+  const quadros = async n => { while (n--) { S.sujo = true; await new Promise(f => requestAnimationFrame(f)); } }; J.preso = true;
+  try { if (await c.entraPredio('azul', 0)) { montaAndar(); await quadros(3); } } catch (x) { console.error(x); }
+  limpaCamada(); J.andar = null; J.infos = []; c.sai(false); S.render.localClippingEnabled = true; J.luzEm = null; cortaPredios(); await quadros(2); J.preso = false;
 }
 function fim() {
   if (!J?.vivo || TELA) return; J.vivo = false; interrompe(); if (S.dentro) c.sai(false); S.bairro?.someCasas(new Map()); for (const id of [...J.cortados]) descorta(id); limpaCamada(); for (const g of portoes()) g.position.set(0, 0, 0); S.cena.remove(J.p.g, J.camada, ...J.luzes, ...J.bolas.map(b => b.g)); som.laco.forEach(f => f()); som.laco.clear();
@@ -205,7 +221,7 @@ const espera = (t, seg) => new Promise((ok, nao) => t.morta ? nao(new Parou()) :
 function anda(t, rota) { if (!rota.length) return Promise.resolve(); return new Promise((ok, nao) => { if (t.morta) return nao(new Parou()); J.rota = rota; t.chegou = { ok, nao }; }); }
 async function tarefa(fn) { interrompe(); const t = J.tarefa = { sai: [], morta: false }; try { await fn(t); if (J.tarefa === t) { J.tarefa = null; limpaTarefa(t); } } catch (x) { if (!(x instanceof Parou)) { console.error(x); if (J.tarefa === t) { J.tarefa = null; limpaTarefa(t); } } } }
 // Leva o personagem até um ponto do chão
-function rotaAte(x, z) { const M = J.mapa, d = Math.hypot(x - J.pos.x, z - J.pos.z), s = M === J.rua && d > 14 ? 4 : 1, r = M.alcance(J.pos.x, J.pos.z, s, s > 1 ? 400 : 17); let k = r.cel(x, z), m = 1e9; if (k < 0 || r.D[k] < 0) { const q = k; k = -1; if (q >= 0) for (let a = -14; a <= 14; a++) for (let b = -14; b <= 14; b++) { const i = q % r.W + a, j = Math.floor(q / r.W) + b, e = i + j * r.W; if (i >= 0 && j >= 0 && i < r.W && j < r.H && r.D[e] >= 0 && a * a + b * b < m) { m = a * a + b * b; k = e; } } } if (k < 0 && TELA) k = maisPertoDe(M, r, x, z, s); return k < 0 ? null : M.volta(r, k, [J.pos.x, J.pos.z]); }
+function rotaAte(x, z) { const M = J.mapa, d = Math.hypot(x - J.pos.x, z - J.pos.z), s = M === J.rua && d > 14 ? 4 : 1, r = M.alcance(J.pos.x, J.pos.z, s, s > 1 ? 400 : 17, [x, z]); let k = r.cel(x, z), m = 1e9; if (k < 0 || r.D[k] < 0) { const q = k; k = -1; if (q >= 0) for (let a = -14; a <= 14; a++) for (let b = -14; b <= 14; b++) { const i = q % r.W + a, j = Math.floor(q / r.W) + b, e = i + j * r.W; if (i >= 0 && j >= 0 && i < r.W && j < r.H && r.D[e] >= 0 && a * a + b * b < m) { m = a * a + b * b; k = e; } } } if (k < 0 && TELA) k = maisPertoDe(M, r, x, z, s); return k < 0 ? null : M.volta(r, k, [J.pos.x, J.pos.z]); }
 // No celular, um toque num lugar fechado leva até onde der para chegar mais perto dele
 function maisPertoDe(M, r, x, z, s) { const p = r.ponto(0), i0 = (x - p[0]) / CEL / s, j0 = (z - p[1]) / CEL / s; let m = (Math.hypot(x - J.pos.x, z - J.pos.z) - .6) / CEL / s, k = -1; if (m <= 0) return -1; m *= m; for (let j = 0, n = 0; j < r.H; j++) for (let i = 0; i < r.W; i++, n++) if (r.D[n] >= 0) { const d = (i - i0) ** 2 + (j - j0) ** 2; if (d < m) { m = d; k = n; } } return k; }
 // Melhor lugar em pé ao lado de um objeto: perto, alcançável e, se der, na frente dele
@@ -283,7 +299,7 @@ const RAMPA = [[.575, 1.95, 0], [.575, -.65, 1.45], [.575, -1.2, 1.45], [-.575, 
 function pelaEscada(i, sobe) {
   const D = S.dentro, k = D.k + (sobe ? 1 : -1); if (k < 0 || k >= D.n) { diz(k < 0 ? 'Este já é o térreo.' : 'A cobertura está trancada.'); J.escadaEm = J.t + 1.2; return; } fechaPainel();
   return tarefa(async t => {
-    const lx = sobe ? .575 : -.575, [px, pz] = local(i, lx, 2.02); if (Math.hypot(px - J.pos.x, pz - J.pos.z) > .5) { const r = rotaAte(px, pz); if (!r) return diz('Não dá para chegar na escada.'); await anda(t, r); } J.preso = true; t.sai.push(() => { J.preso = false; J.yFixo = null; J.escadaEm = J.t + .5; }); t.ocupa = {}; c.prepara(D.id, k).catch(() => { });
+    const lx = sobe ? .575 : -.575, [px, pz] = local(i, lx, 2.02); if (Math.hypot(px - J.pos.x, pz - J.pos.z) > .5) { const r = rotaAte(px, pz); if (!r) return diz('Não dá para chegar na escada.'); await anda(t, r); } J.preso = true; t.sai.push(() => { J.preso = false; J.yFixo = null; J.escadaEm = J.t + .5; }); t.ocupa = {}; TELA ? c.adianta(D.id, k, true) : c.prepara(D.id, k).catch(() => { });
     const w = (i, [x, z, y]) => { const [X, Z] = local(i, x, z); return [X, J.y + y, Z]; }, acha = () => J.infos.filter(q => q.acao === 'escada').sort((a, b) => Math.hypot(a.X - i.X, a.Z - i.Z) - Math.hypot(b.X - i.X, b.Z - i.Z))[0];
     if (sobe) { await move(t, RAMPA.map(p => w(i, p)), 2.5); if (!await trocaAndar(k)) { J.pos.y = J.y; [J.pos.x, J.pos.z] = local(i, .575, 2.1); return; } const e = acha(); [J.pos.x, J.pos.z] = local(e, -.575, 1.8); J.pos.y = J.y; await move(t, [w(e, [-.575, 2.12, 0])], 1.8); }
     else { await move(t, [w(i, [-.575, 1.85, 0])], 1.8); if (!await trocaAndar(k)) return; const e = acha(); const v = [...RAMPA].reverse(); J.pos.set(...w(e, v[0])); await move(t, v.slice(1).map(p => w(e, p)), 2.7); await move(t, [w(e, [.575, 2.12, 0])], 2); }
@@ -293,7 +309,7 @@ function pelaEscada(i, sobe) {
 function portaElevador(i) { const g = quadroDe(i), f = [-1, 1].map(s => { const o = new T.Mesh(new T.BoxGeometry(.49, 2.06, .02), material(i.o.materiais?.porta || 'aco')); o.position.set(s * .248, 1.04, i.P / 2 + .012); g.add(o); return [o, s]; }), v = new T.Mesh(new T.PlaneGeometry(1, 2.08), new T.MeshBasicMaterial({ color: '#f3dfb4' })); v.position.set(0, 1.05, i.P / 2 + .002); g.add(v); const e = { g, i, u: 0, alvo: 0, t: 0, k: Symbol('elevador'), passo(t, dt) { e.u += Math.sign(e.alvo - e.u) * Math.min(Math.abs(e.alvo - e.u), dt * 1.9); for (const [o, s] of f) { o.scale.x = 1 - e.u * .86; o.position.x = s * (.248 + e.u * .21); } }, fim() { J.camada.remove(g); g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); J.efeitos.delete(e.k); } }; J.efeitos.set(e.k, e); return e; }
 function peloElevador(i, k) {
   const D = S.dentro; fechaPainel(); if (k === D.k) return;
-  return tarefa(async t => {
+  c.adianta(D.id, k); return tarefa(async t => {
     const [px, pz] = local(i, 0, 1.3), r = rotaAte(px, pz); if (!r) return diz('Não dá para chegar no elevador.'); await anda(t, r); J.preso = true; t.sai.push(() => { J.preso = false; J.sumido = false; J.p.g.visible = true; J.yFixo = null; }); t.ocupa = {}; const pronto = c.prepara(D.id, k).catch(() => { }); J.rumo = i.t + PI;
     let e = portaElevador(i); nota(1047, 0, .5, .14, 'sine'); nota(784, .18, .6, .14, 'sine'); e.alvo = 1; await espera(t, .55); const [ax, az] = local(i, 0, .35); await move(t, [[ax, J.y, az]], 1.9); J.sumido = true; J.p.g.visible = false; e.alvo = 0; await espera(t, .55);
     const n = Math.abs(k - D.k), tempo = Math.min(2.6, .7 + n * .12), t0 = J.t, de = D.k; while (J.t - t0 < tempo) { const u = (J.t - t0) / tempo; aviso(`${k > de ? '▲' : '▼'} ${c.nomeAndar(Math.round(de + (k - de) * u))}`); chiado(.1, 130, .06); await espera(t, .08); } await pronto; aviso(''); if (!await trocaAndar(k)) { [J.pos.x, J.pos.z] = local(i, 0, 1.3); return; }
@@ -349,9 +365,11 @@ function torreSob(x, y, p) {
   let g = h.object; while (g && !g.userData.id) g = g.parent; return g?.userData.id || null;
 }
 // Vai até a porta e entra. O térreo das torres do bairro só fica pronto quando o personagem chega perto.
+// O térreo do prédio mais próximo vai sendo montado enquanto o personagem ainda está na rua
+function adiantaTerreo() { if (S.dentro) return; let m = 20, id = null; for (const e of J.entradas.values()) { const d = Math.hypot(e.x - J.pos.x, e.z - J.pos.z); if (d < m) { m = d; id = e.id; } } if (id) c.adianta(id, 0); }
 function entraNa(id) {
   return tarefa(async t => {
-    const porta = () => J.entradas.get(id); if (!porta()) return; const e = porta(), r = rotaAte(e.x, e.z); if (!r) return diz('Não achei caminho até lá.'); marcaChao(e.x, e.z); await anda(t, r); for (let n = 0; n < 40 && !J.terreos.has(id); n++) await espera(t, .1); const A = J.terreos.get(id), q = porta(); if (!A || !q || Math.hypot(q.x - J.pos.x, q.z - J.pos.z) > 6) return;
+    const porta = () => J.entradas.get(id); if (!porta()) return; c.adianta(id, 0); const e = porta(), r = rotaAte(e.x, e.z); if (!r) return diz('Não achei caminho até lá.'); marcaChao(e.x, e.z); await anda(t, r); for (let n = 0; n < 40 && !J.terreos.has(id); n++) await espera(t, .1); const A = J.terreos.get(id), q = porta(); if (!A || !q || Math.hypot(q.x - J.pos.x, q.z - J.pos.z) > 6) return;
     const s = A.salas.map(s => [(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2]).sort((a, b) => Math.hypot(a[0] - q.x, a[1] - q.z) - Math.hypot(b[0] - q.x, b[1] - q.z))[0], d = rotaAte(...s); if (d) await anda(t, d);
   });
 }
@@ -419,7 +437,7 @@ function acendeLuzes() {
 function quadro(agora = performance.now()) {
   const dt = Math.min(.05, Math.max(.001, (agora - (J.antes || agora - 16)) / 1000)); J.antes = agora; for (let i = 0; i < (J.rapido || 1); i++) passo(dt); if (S.dentro?.aberto && J.volta !== c.volta4() && J.andar) poePortas(); J.n = (J.n || 0) + 1; if (J.n % 6 === 1) cortaPredios(); if (S.bairro) { detalha(); vigia(); if (J.n % (TELA ? 6 : 3) === 1) desenhaMapinha(); } if (J.n % 3 === 0) { aponta(); acendeLuzes(); escreveLugar(); } placas();
   // parado, o celular desenha metade dos quadros, para gastar menos bateria
-  if (TELA) { if (J.n % 12 === 0) TELA.acao(acaoAgora()); return !!(J.guia || J.rota || J.preso || J.desliza || J.marcas?.length || J.n % 2); }
+  if (TELA) { if (J.n % 12 === 0) TELA.acao(acaoAgora()); if (J.n % 30 === 0) adiantaTerreo(); return !!(J.guia || J.rota || J.preso || J.desliza || J.marcas?.length || J.n % 2); }
 }
 function passo(dt) {
   J.t += dt; const P = J.pos, az = PI / 4 + S.quarto * PI / 2; let vel = 0;
@@ -446,6 +464,6 @@ function pisaEscada(dx, dz) { if (!S.dentro?.aberto || J.t < (J.escadaEm || 0)) 
 // Em que cômodo está; abre o térreo ao entrar e fecha ao sair
 function lugar() {
   const D = S.dentro, P = J.pos; J.sala = D?.aberto && J.andar ? J.andar.salas.find(s => naCaixa(P.x, P.z, s.r, .06)) || null : null; if (J.mapa !== J.rua || J.preso) return;
-  if (!D) { for (const id of J.terreos.keys()) { const B = c.achaB(id); if (dentro(P.x, -P.z, c.desloca(B.p, .5))) { J.andar = null; for (const x of [...J.cortados]) descorta(x); c.entraPredio(id, 0).then(ok => { if (ok && S.dentro?.id === id && J.vivo) montaAndar(); }); return; } } }
+  if (!D) { for (const id of J.terreos.keys()) { const B = c.achaB(id); if (dentro(P.x, -P.z, c.desloca(B.p, .5))) { if (!c.adianta(id, 0, true)) return; J.andar = null; for (const x of [...J.cortados]) descorta(x); c.entraPredio(id, 0).then(ok => { if (ok && S.dentro?.id === id && J.vivo) montaAndar(); }); return; } } }
   else if (!D.k && !dentro(P.x, -P.z, c.desloca(D.B.p, 1.5))) { limpaCamada(); J.andar = null; J.infos = []; c.sai(false); S.render.localClippingEnabled = true; J.luzEm = null; cortaPredios(); }
 }
