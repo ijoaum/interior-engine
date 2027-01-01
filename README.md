@@ -103,6 +103,12 @@ O script gera `site/personagem.glb`, que o jogo carrega, e `assets/personagem/pe
 
 As roupas são cores e um corte de camisa (`camiseta`, `longa`, `moletom` ou `social`), na lista `ROUPAS` de `site/personagem.js`. Uma animação nova com o nome de uma pose passa a valer quando o jogo usa essa pose.
 
+## App de telefone
+
+O site pode ser instalado como app, com ícone e tela cheia, e abre sem internet com o que já foi usado antes. O navegador só permite isso em HTTPS ou em localhost. No Android e no computador aparece o botão **Instalar app**; no iPhone, a página explica o caminho pelo menu Compartilhar.
+
+`site/sw.js` guarda os arquivos e `site/app.js` faz a oferta. Um módulo novo carregado só depois, com `import()`, precisa entrar na lista `DEPOIS` do `sw.js`. Em localhost isso tudo fica desligado, a não ser com `?app` no endereço. Os ícones saem de `ferramentas/icones.cjs`, e o teste é `node testes/app.cjs`, que não precisa do servidor.
+
 ## Testes
 
 Rode a partir da raiz, com o editor servido na porta 8123 em outro terminal.

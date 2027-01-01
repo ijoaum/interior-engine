@@ -589,7 +589,7 @@ function zip(nome, bytes) {
   return new Blob([a, n, bytes, c, n, f]);
 }
 async function glb(so) {
-  await MODELOS.garante(so ? [so.modulo] : [...estado.objetos, ...(estado.predio?.tipos || []).flatMap(t => t.objetos || [])].map(o => o.modulo));
+  await MODELOS.tenta(so ? [so.modulo] : [...estado.objetos, ...(estado.predio?.tipos || []).flatMap(t => t.objetos || [])].map(o => o.modulo));
   if (!so && estado.predio) return glbPredio(); const fora = [], g = new T.Group(); g.name = so ? 'objeto' : 'cena';
   if (so) g.add(criarModulo(so)); else { g.add(criarTudo()); g.traverse(o => { if (o.name === 'baixa' || o.name === 'meia') fora.push(o); }); fora.forEach(o => o.removeFromParent()); for (const o of estado.objetos) { const q = criarModulo(o), m = mundo(o); q.position.set(m.x / 100, m.z / 100, m.y / 100); q.rotation.y = m.giro * Math.PI / 180; g.add(q); } }
   g.updateMatrixWorld(true); const r = await new GLTFExporter().parseAsync(g, { binary: true }); descarta(g); return new Uint8Array(r);
@@ -659,7 +659,7 @@ function mostraGerador(v) { $('gerar').hidden = !v; $('abregerar').ariaExpanded 
 $('gerar').onsubmit = e => { e.preventDefault(); geraAgora(); }; $('abregerar').onclick = () => mostraGerador($('gerar').hidden);
 /* ---------- Quarteirão ---------- */
 // Confere um andar gerado e espera os modelos 3D dele chegarem
-async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.garante(n.objetos.map(o => o.modulo)); return n; }
+async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.tenta(n.objetos.map(o => o.modulo)); return n; }
 // Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
 // comJogo: deixa as portas de fora, porque no jogo elas abrem e fecham
 // O que não muda com o giro (chão e móveis soltos) é juntado uma vez e reaproveitado nos outros três lados

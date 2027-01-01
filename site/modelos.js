@@ -99,6 +99,8 @@ function carrega(id) {
 }
 // Espera chegarem os arquivos dos módulos citados. Usado antes de exportar e de fotografar.
 export const garante = modulos => Promise.all([...new Set(modulos.map(m => MODULOS[m]?.arquivo))].filter(Boolean).map(carrega));
+// Espera o que der: sem internet, o modelo que não chega aparece como caixa provisória, e o resto da casa abre
+export const tenta = modulos => garante(modulos).catch(() => Promise.allSettled([...new Set(modulos.map(m => MODULOS[m]?.arquivo))].filter(Boolean).map(carrega)));
 export async function iniciar() {
   try { const q = await fetch('./modelos/catalogo.json', { cache: 'no-cache' }); if (q.ok) for (const f of await q.json()) try { registra(f); } catch (x) { console.error('modelos/catalogo.json', f, x); } } catch (x) { console.error('modelos/catalogo.json', x); }
 }
