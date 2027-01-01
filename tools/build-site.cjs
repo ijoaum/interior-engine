@@ -8,6 +8,7 @@ const OPTIMIZED = path.join(SITE, 'optimized-models');
 const DIST = path.join(ROOT, 'dist');
 const STATIC_FILES = [
   'index.html',
+  'celular.html',
   'manifest.webmanifest',
   'sw.js',
   'data/character.glb',
@@ -104,6 +105,7 @@ function collectFiles() {
     ...STATIC_FILES,
     ...staticGroup('src', ['.js', '.css'], true),
     ...staticGroup('data/floors', ['.json']),
+    ...staticGroup('data/mobile-floors', ['.json']),
     ...staticGroup('data/rooms', ['.webp']),
   ]) {
     files.set(relative, checkedPath(SITE, relative, 'isFile'));

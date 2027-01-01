@@ -65,11 +65,14 @@ export function createFloorSession({
   function releaseMesh(interior, key, mesh) {
     const walls = mesh.userData.muros;
     const project = interior.pisos.get(parseInt(key));
-    if (
+    const keepGround = getEditor().celular && key === '0/jogo';
+    if (keepGround) loader.keepGroundMesh(interior.id, project, mesh);
+    else if (
       !walls ||
       !state.fx?.modulos.materiais?.reserva(mesh, project, key.endsWith('/jogo'), dispose)
     )
       return dispose(mesh);
+    if (!walls) return;
     cancelAnimationFrame(walls.pedido);
     walls.pedido = 0;
     walls.junta([]);
@@ -125,6 +128,12 @@ export function createFloorSession({
       }
       // Leave the current floor in view while its replacement is built off-scene.
       let preparedMesh;
+      if (getEditor().celular && state.jogo && !interior.malhas.has(floor + '/jogo')) {
+        await loader.prewarmFloor(interior.id, floor, project);
+        if (!isCurrent()) return;
+        preparedMesh = loader.takePrewarmedMesh(interior.id, floor, project);
+        if (!preparedMesh) throw new Error(`Could not prepare floor ${interior.id}/${floor}`);
+      }
       if (
         !state.jogo &&
         modoParede() !== 'cortadas' &&
@@ -185,7 +194,7 @@ export function createFloorSession({
     }
     meshes.delete(key);
     meshes.set(key, mesh);
-    while (meshes.size > 6) {
+    while (meshes.size > (getEditor().celular ? 3 : 6)) {
       const [oldKey, oldMesh] = meshes.entries().next().value;
       releaseMesh(interior, oldKey, oldMesh);
       meshes.delete(oldKey);

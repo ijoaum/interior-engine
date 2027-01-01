@@ -2975,6 +2975,9 @@ function initializeEditor(guardado) {
 if (window.claude?.hot?.ready) window.claude.hot.ready(initializeEditor);
 else initializeEditor(window.claude?.hot?.data);
 window.editor = {
+  preparaPiso: prepareFloor,
+  desenhaPiso: drawFloor,
+  lePiso: readFloorObjects,
   gera: async (p) => {
     Object.assign(parameters, p);
     await generateProject();

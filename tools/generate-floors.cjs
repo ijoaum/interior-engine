@@ -1,9 +1,15 @@
 // Generate floor data for the city block and neighborhood tower models. Serve the editor first.
 // Regenerate after changing generation rules, layouts, or catalog roles.
+// Pass --mobile for procedural furniture and split floor files.
 const { chromium } = require('playwright');
 const fs = require('node:fs');
 const path = require('node:path');
-const destination = path.resolve(process.argv[2] || path.join(__dirname, '../site/data/floors'));
+const args = process.argv.slice(2);
+const mobile = args.includes('--mobile');
+const [output, prefix] = args.filter((arg) => arg !== '--mobile');
+const destination = path.resolve(
+  output || path.join(__dirname, '../site/data', mobile ? 'mobile-floors' : 'floors'),
+);
 const buildingIds = [
   'azul',
   'esquina',
@@ -16,9 +22,9 @@ const buildingIds = [
   ...['h20', 'h26', 'h28', 'duo18', 'duo21', 'duo25', 'largo30', 'largo37'].map(
     (id) => 'modelo-' + id,
   ),
-].filter((id) => !process.argv[3] || id.startsWith(process.argv[3]));
+].filter((id) => !prefix || id.startsWith(prefix));
 
-async function generateFloors(buildingId) {
+async function generateFloors({ buildingId, mobile }) {
   const { planta: generateLayout } = await import('./src/world/city-block.js');
   const { MODELOS: towerModels } = await import('./src/world/building-models.js');
   const { desobstrui: clearPaths } = await import('./src/game/session.js');
@@ -48,9 +54,10 @@ async function generateFloors(buildingId) {
       );
     }
     removedCount += result.tirados.length;
+    const prepared = mobile ? await window.editor.preparaPiso(result.e) : result.e;
     floors.push({
       salas: project.salas,
-      objetos: result.e.objetos.map(({ medidas, materiais, ...object }) => ({
+      objetos: prepared.objetos.map(({ medidas, materiais, ...object }) => ({
         ...object,
         ...(hasEntries(medidas) && { medidas }),
         ...(hasEntries(materiais) && { materiais }),
@@ -65,6 +72,14 @@ async function generateFloors(buildingId) {
   return { issues, removedCount, text, floorCount: floors.length };
 }
 
+function writeMobileFloors(id, text, groundFloors) {
+  const [groundFloor, ...upperFloors] = JSON.parse(text).pisos;
+  groundFloors[id] = groundFloor;
+  for (const [index, floor] of upperFloors.entries()) {
+    fs.writeFileSync(path.join(destination, `${id}-${index + 1}.json`), JSON.stringify(floor));
+  }
+}
+
 async function main() {
   const browser = await chromium.launch({
     args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
@@ -75,10 +90,17 @@ async function main() {
     let totalLength = 0;
     let issueCount = 0;
     if (buildingIds.length) {
-      const page = await browser.newPage();
+      const groundFile = path.join(destination, 'terreos.json');
+      const groundFloors =
+        mobile && prefix && fs.existsSync(groundFile)
+          ? JSON.parse(fs.readFileSync(groundFile, 'utf8'))
+          : {};
+      const page = await browser.newPage(mobile ? { serviceWorkers: 'block' } : {});
       page.on('pageerror', (error) => {
         throw error;
       });
+      if (mobile)
+        await page.route('**/models/catalog.json', (route) => route.fulfill({ json: [] }));
       await page.goto(process.env.EDITOR || 'http://127.0.0.1:8123/');
       await page.waitForFunction('window.editor', null, { timeout: 90000 });
       await page.click('#abrequarteirao');
@@ -87,8 +109,9 @@ async function main() {
       await page.click('#qjoga');
       await page.waitForFunction('window.jogo', null, { timeout: 60000 });
       for (const id of buildingIds) {
-        const result = await page.evaluate(generateFloors, id);
-        fs.writeFileSync(path.join(destination, id + '.json'), result.text);
+        const result = await page.evaluate(generateFloors, { buildingId: id, mobile });
+        if (mobile) writeMobileFloors(id, result.text, groundFloors);
+        else fs.writeFileSync(path.join(destination, id + '.json'), result.text);
         totalLength += result.text.length;
         issueCount += result.issues.length;
         console.log(
@@ -102,6 +125,7 @@ async function main() {
           result.issues.join('; '),
         );
       }
+      if (mobile) fs.writeFileSync(groundFile, JSON.stringify(groundFloors));
     }
     console.log((totalLength / 1e6).toFixed(1), 'MB');
     process.exitCode = issueCount ? 1 : 0;

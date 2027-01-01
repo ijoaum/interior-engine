@@ -108,7 +108,8 @@ class Neighborhood {
     this.c = ctx;
     this.quadras = mapData.quadras.map((q, i) => ({ q, i }));
     this.g = grupo('bairro');
-    this.caixa = polygonBounds(mapData.base);
+    this.base = mapData.base;
+    this.caixa = polygonBounds(this.base);
     this.centro = [(this.caixa[0] + this.caixa[2]) / 2, (this.caixa[1] + this.caixa[3]) / 2];
     this.vista = new Vista();
     this.luz = new Vista();

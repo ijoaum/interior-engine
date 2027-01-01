@@ -1,9 +1,11 @@
 // Keep the scope at the site root, including deployments below a Pages prefix.
-const cacheName = 'interiores-v2';
+const cacheName = 'interiores-v3';
 const shell = [
   './',
+  'celular.html',
   'manifest.webmanifest',
   'data/character.glb',
+  'data/mobile-floors/terreos.json',
   'data/neighborhood/neighborhood.json',
   'data/atlas/atlas.json',
   'data/atlas/meshes.json',
@@ -51,6 +53,7 @@ const shell = [
   'src/game/lighting-circuits.js',
   'src/game/navigation.js',
   'src/game/session.js',
+  'src/game/touch.js',
   'src/generation/building-assembly.js',
   'src/generation/clearance.js',
   'src/generation/furnishing.js',
@@ -72,6 +75,9 @@ const shell = [
   'src/generation/templates/seeded-random.js',
   'src/generation/tower-layouts.js',
   'src/i18n/pt-BR.js',
+  'src/mobile/floor.js',
+  'src/mobile/main.js',
+  'src/mobile/mobile.css',
   'src/persistence/project-codec.js',
   'src/persistence/project-storage.js',
   'src/persistence/zip.js',
@@ -192,7 +198,11 @@ self.addEventListener('fetch', (event) => {
     (url.origin !== self.location.origin && !isFont(url))
   )
     return;
-  const key = request.mode === 'navigate' ? self.registration.scope : request;
+  let key = request;
+  if (request.mode === 'navigate') {
+    const mobileEntry = new URL('./celular.html', self.registration.scope);
+    key = url.pathname === mobileEntry.pathname ? mobileEntry.href : self.registration.scope;
+  }
   const cached = () => caches.match(key, { cacheName, ignoreVary: true });
   const network = async () => {
     const response = await fetch(request);

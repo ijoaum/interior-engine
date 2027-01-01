@@ -1,0 +1,551 @@
+// Tests the standalone touch game and full-detail floor parity with the editor.
+const { mkdirSync } = require('node:fs');
+const { chromium } = require('playwright');
+
+const baseUrl = 'http://127.0.0.1:8123/';
+const floorUploadBudget = 3_000_000;
+let failures = 0;
+
+function check(name, passed, details = '') {
+  if (!passed) failures++;
+  console.log(passed ? 'ok ' : 'FAIL', name, details);
+}
+
+async function withPage(browser, options, scenario) {
+  const context = await browser.newContext(options);
+  try {
+    const page = await context.newPage();
+    page.on('pageerror', (error) => check('No page script errors', false, error.stack));
+    page.on('console', (message) => {
+      if (message.type() === 'error') check('No browser console errors', false, message.text());
+    });
+    await scenario(page);
+  } finally {
+    await context.close();
+  }
+}
+
+async function openMobile(page) {
+  await page.addInitScript((uploadBudget) => {
+    const gl = WebGL2RenderingContext.prototype;
+    const bufferData = gl.bufferData;
+    let uploadedBytes = 0;
+    let reportPending = false;
+    let uploads = [];
+    let thresholdStack;
+    window.peakUpload = null;
+    gl.bufferData = function (target, data, ...args) {
+      if (!reportPending) {
+        reportPending = true;
+        setTimeout(() => {
+          if (uploadedBytes > (window.peakUpload?.bytes ?? 0)) {
+            window.peakUpload = { bytes: uploadedBytes, uploads, thresholdStack };
+          }
+          uploadedBytes = 0;
+          uploads = [];
+          thresholdStack = undefined;
+          reportPending = false;
+        });
+      }
+      const bytes = data?.byteLength || 0;
+      if (bytes) {
+        uploadedBytes += bytes;
+        uploads.push({ target, bytes });
+        if (uploadedBytes >= uploadBudget && !thresholdStack) {
+          thresholdStack = new Error('GPU buffer upload exceeded the per-frame budget').stack;
+        }
+      }
+      return bufferData.call(this, target, data, ...args);
+    };
+
+    // Skip rasterization during interactions while keeping geometry uploads observable.
+    for (const name of [
+      'drawElements',
+      'drawArrays',
+      'drawElementsInstanced',
+      'drawArraysInstanced',
+    ]) {
+      const draw = gl[name];
+      gl[name] = function (...args) {
+        if (!window.skipTestDrawing) return draw.apply(this, args);
+      };
+    }
+    const getExtension = gl.getExtension;
+    const wrapped = new WeakSet();
+    gl.getExtension = function (name) {
+      const extension = getExtension.call(this, name);
+      if (name !== 'WEBGL_multi_draw' || !extension || wrapped.has(extension)) return extension;
+      for (const method of [
+        'multiDrawElementsWEBGL',
+        'multiDrawArraysWEBGL',
+        'multiDrawElementsInstancedWEBGL',
+        'multiDrawArraysInstancedWEBGL',
+      ]) {
+        const draw = extension[method];
+        extension[method] = function (...args) {
+          if (!window.skipTestDrawing) return draw.apply(this, args);
+        };
+      }
+      wrapped.add(extension);
+      return extension;
+    };
+  }, floorUploadBudget);
+  await page.goto(new URL('celular.html', baseUrl).href);
+  await page.waitForFunction('window.jogo && document.querySelector("#abre").hidden', null, {
+    timeout: 60000,
+  });
+}
+
+const distance = (from, to) => Math.hypot(to.x - from.x, to.z - from.z);
+
+async function testTouch(page) {
+  await openMobile(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, ...points) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
+  const readGame = () =>
+    page.evaluate(() => ({
+      x: jogo.pos.x,
+      z: jogo.pos.z,
+      location: document.querySelector('#jlugar').textContent,
+      pose: jogo.p.pose,
+      zoom: jogo.zoomFora,
+      walkable: jogo.mapa.livre(jogo.pos.x, jogo.pos.z),
+    }));
+  const waitForIdle = () =>
+    page.waitForFunction('!jogo.tarefa && !jogo.rota', null, { timeout: 30000 });
+  const screenshot = async (name) => {
+    await page.evaluate(async () => {
+      window.skipTestDrawing = false;
+      // The standalone view stops rendering once idle, even when the canvas was last drawn in test mode.
+      const { giraVista: turn } = await import('./src/world/city-block.js');
+      turn(0);
+    });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `output/celular-${name}.png` });
+    await page.evaluate(() => {
+      window.skipTestDrawing = true;
+    });
+  };
+  const moveToStreetSpawn = () =>
+    page.evaluate(() => {
+      jogo.pos.x = 3.4;
+      jogo.pos.z = 50.4;
+    });
+
+  check(
+    'Standalone mobile page does not load the editor or desktop assets',
+    await page.evaluate(() => {
+      const desktopPath =
+        /\/(?:src\/editor\/editor\.js$|data\/(?:atlas|floors)\/|(?:models|optimized-models)\/)/;
+      return (
+        !window.editor &&
+        !performance
+          .getEntriesByType('resource')
+          .some(({ name }) => desktopPath.test(new URL(name).pathname))
+      );
+    }),
+  );
+  await screenshot('rua');
+  await page.evaluate(() => {
+    jogo.rapido = 4;
+  });
+
+  const start = await readGame();
+  await page.touchscreen.tap(195, 470);
+  await page.waitForFunction('jogo.rota', null, { timeout: 5000 }).catch(() => {});
+  await waitForIdle();
+  const afterTap = await readGame();
+  check('Tap walks to a reachable point', distance(start, afterTap) > 0.8 && afterTap.walkable);
+  await page.waitForFunction(
+    () => document.querySelector('#dica').classList.contains('hold'),
+    null,
+    {
+      timeout: 5000,
+    },
+  );
+  check('Tutorial advances to the hold gesture', true);
+  await screenshot('tutorial-2');
+
+  await touch('touchStart', [195, 422]);
+  await touch('touchMove', [110, 340]);
+  await page.waitForTimeout(700);
+  const following = await page.evaluate(() => !!jogo.guia);
+  await touch('touchEnd');
+  const afterDrag = await readGame();
+  check(
+    'Hold and drag follows the finger',
+    following && distance(afterTap, afterDrag) > 0.8 && afterDrag.walkable,
+  );
+  await page.waitForFunction(
+    () => document.querySelector('#dica').hidden && localStorage.getItem('bairro-celular-tutorial'),
+    null,
+    { timeout: 5000 },
+  );
+  check('Tutorial saves completion', true);
+  await page.waitForTimeout(300);
+  const released = await readGame();
+  await page.waitForTimeout(300);
+  const beforePinch = await readGame();
+  check('Releasing the finger stops movement', distance(released, beforePinch) < 0.05);
+
+  await touch('touchStart', [150, 420], [240, 420]);
+  for (let step = 1; step < 6; step++) {
+    await touch('touchMove', [150 - step * 8, 420], [240 + step * 8, 420]);
+  }
+  await touch('touchEnd');
+  const afterPinch = await readGame();
+  check(
+    'Pinch zooms without walking',
+    afterPinch.zoom > 1.5 && distance(beforePinch, afterPinch) < 0.05,
+    afterPinch.zoom.toFixed(2),
+  );
+
+  const beforeTurn = await page.evaluate(() => jogo.volta);
+  await touch('touchStart', [110, 420], [280, 420]);
+  for (let step = 1; step < 7; step++) {
+    const angle = step * 0.11;
+    const x = 85 * Math.cos(angle);
+    const y = 85 * Math.sin(angle);
+    await touch('touchMove', [195 - x, 420 - y], [195 + x, 420 + y]);
+  }
+  await touch('touchEnd');
+  check(
+    'Two fingers rotate the view one quarter turn',
+    (await page.evaluate(() => jogo.volta)) === (beforeTurn + 1) % 4,
+  );
+  await page.evaluate(() => {
+    jogo.zoomFora = 1;
+  });
+
+  // Tap a visible facade outside its label, then dismiss the elevator without walking.
+  await moveToStreetSpawn();
+  await page.waitForTimeout(2500);
+  const facade = await page.evaluate(() => {
+    for (let y = 90; y < 640; y += 15) {
+      for (let x = 20; x < 380; x += 20) {
+        if (document.elementFromPoint(x, y)?.id === 'qcena' && jogo.torreEm(x, y)) return [x, y];
+      }
+    }
+    return null;
+  });
+  check('A building facade can be reached by a screen tap', !!facade);
+  if (facade) {
+    await page.touchscreen.tap(...facade);
+    await page.waitForFunction('jogo.andar && !jogo.tarefa', null, { timeout: 30000 });
+    const inside = await readGame();
+    check(
+      'Tapping the facade enters the building',
+      /Térreo/.test(inside.location),
+      inside.location,
+    );
+    await page.evaluate(() => {
+      void jogo.usa(jogo.infos.find((item) => item.acao === 'elevador'));
+    });
+    await page.waitForSelector('#jpainel button');
+    const beforeClose = await readGame();
+    await page.touchscreen.tap(195, 200);
+    await waitForIdle();
+    check(
+      'Tapping outside dismisses the panel without walking',
+      !(await page.isVisible('#jpainel')) && distance(beforeClose, await readGame()) < 0.05,
+    );
+    await moveToStreetSpawn();
+    await page.waitForFunction(
+      () => document.querySelector('#jlugar').textContent === 'Na rua',
+      null,
+      { timeout: 15000 },
+    );
+  }
+
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('#jnomes button')].some((button) => button.e.id === 'azul'),
+  );
+  await page.evaluate(() => {
+    window.peakUpload = null;
+    [...document.querySelectorAll('#jnomes button')]
+      .find((button) => button.e.id === 'azul')
+      .click();
+  });
+  await page.waitForFunction('jogo.andar && !jogo.tarefa', null, { timeout: 30000 });
+  const ground = await readGame();
+  check(
+    'Building label leads inside Torre Azul',
+    /Torre azul.*Térreo · \S/.test(ground.location),
+    ground.location,
+  );
+  await screenshot('terreo');
+
+  await page.evaluate(() => {
+    void jogo.usa(jogo.infos.find((item) => item.acao === 'elevador'));
+  });
+  await page.waitForSelector('#jpainel button');
+  await screenshot('elevador');
+  check(
+    'Elevator panel fits the screen and its floor buttons are at least 44px tall',
+    await page.evaluate(() => {
+      const bounds = document.querySelector('#jpainel').getBoundingClientRect();
+      return (
+        bounds.bottom <= innerHeight + 1 &&
+        bounds.left >= 0 &&
+        bounds.right <= innerWidth &&
+        [...document.querySelectorAll('.jandares button')].every(
+          (button) => button.offsetHeight >= 44,
+        )
+      );
+    }),
+  );
+  await page.locator('.jandares button', { hasText: /^5$/ }).evaluate((button) => button.click());
+  await page.waitForFunction(
+    () => /5º andar/.test(document.querySelector('#jlugar').textContent) && !jogo.tarefa,
+    null,
+    { timeout: 40000 },
+  );
+  check('Elevator reaches the fifth floor', true);
+  const peakUpload = await page.evaluate(() => window.peakUpload);
+  const uploadedBytes = peakUpload?.bytes ?? 0;
+  check(
+    'Incremental floor construction uploads less than 3 MB per frame',
+    uploadedBytes > 0 && uploadedBytes < floorUploadBudget,
+    `${(uploadedBytes / 1e6).toFixed(1)} MB`,
+  );
+  if (uploadedBytes >= floorUploadBudget) {
+    console.log(
+      'Peak flush buffer uploads (WebGL target and bytes)',
+      JSON.stringify(peakUpload.uploads),
+    );
+    console.log(peakUpload.thresholdStack);
+  }
+
+  const sofaModule = await page.evaluate(() => {
+    const sofa = jogo.infos.find((item) => /^sofa/.test(item.o.modulo) && item.acao === 'senta');
+    const [x, z] = jogo
+      .rotaAte(sofa.X + Math.sin(sofa.t) * 1.1, sofa.Z + Math.cos(sofa.t) * 1.1)
+      .at(-1);
+    jogo.pos.x = x;
+    jogo.pos.z = z;
+    return sofa.o.modulo;
+  });
+  await page.waitForFunction(() => !document.querySelector('#jacao').hidden, null, {
+    timeout: 8000,
+  });
+  await screenshot('apto');
+  check('An action button appears near usable furniture', true, await page.textContent('#jacao'));
+  await page.evaluate(() => {
+    // Sitting stays pending until the action button interrupts it.
+    void jogo.usa(jogo.infos.find((item) => /^sofa/.test(item.o.modulo) && item.acao === 'senta'));
+  });
+  await page.waitForFunction(
+    () =>
+      jogo.p.pose.startsWith('sentado') &&
+      /Levantar/.test(document.querySelector('#jacao').textContent),
+    null,
+    { timeout: 15000 },
+  );
+  await page.tap('#jacao');
+  await waitForIdle();
+  check(
+    'Player sits on the sofa and stands up using the action button',
+    (await readGame()).pose === 'parado',
+    sofaModule,
+  );
+
+  const beforeTravel = await readGame();
+  await page.tap('#jmapa');
+  await screenshot('mapa');
+  const map = await page.locator('#jmapao canvas').boundingBox();
+  check(
+    'Map fits the screen',
+    map && map.x >= 0 && map.y >= 0 && map.x + map.width <= 390 && map.y + map.height <= 844,
+  );
+  await page.touchscreen.tap(map.x + map.width * 0.6, map.y + map.height * 0.5);
+  await page.waitForFunction(
+    () => document.querySelector('#jlugar').textContent === 'Na rua' && !jogo.viajando,
+    null,
+    { timeout: 30000 },
+  );
+  await screenshot('viagem');
+  const afterTravel = await readGame();
+  check(
+    'Map tap travels to another walkable point',
+    afterTravel.walkable && distance(beforeTravel, afterTravel) > 0.8,
+  );
+
+  const tower = await page.evaluate(() => {
+    const distanceTo = (entry) => Math.hypot(entry.x - jogo.pos.x, entry.z - jogo.pos.z);
+    const nearest = [...jogo.entradas.values()].sort((a, b) => distanceTo(a) - distanceTo(b))[0];
+    if (!nearest) return null;
+    [...document.querySelectorAll('#jnomes button')]
+      .find((button) => button.e.id === nearest.id)
+      .click();
+    return nearest.nome;
+  });
+  check('A neighborhood tower is available after travel', !!tower);
+  if (tower) {
+    await page.waitForFunction('jogo.andar && !jogo.tarefa', null, { timeout: 40000 });
+    check('The player enters a neighborhood tower', true, tower);
+    await screenshot('torre');
+  }
+
+  await page.tap('#babre');
+  await page.tap('#mnoite');
+  check(
+    'Options switch to night mode',
+    (await page.getAttribute('#mnoite', 'aria-checked')) === 'true',
+  );
+  await page.tap('#babre');
+  await screenshot('noite');
+  await page.keyboard.press('Escape');
+  check('Escape leaves the standalone game running', await page.evaluate(() => !!window.jogo));
+}
+
+async function testSmallScreen(page) {
+  await openMobile(page);
+  await page.evaluate(() => {
+    window.skipTestDrawing = true;
+  });
+  await page.tap('#babre');
+  check(
+    'Small screen keeps all controls and the open menu inside the viewport',
+    await page.evaluate(() =>
+      ['#jlugar', '#babre', '#bgira', '#jmapa', '#jmenu'].every((selector) => {
+        const bounds = document.querySelector(selector).getBoundingClientRect();
+        return (
+          bounds.width > 0 &&
+          bounds.height > 0 &&
+          bounds.left >= 0 &&
+          bounds.right <= innerWidth &&
+          bounds.top >= 0 &&
+          bounds.bottom <= innerHeight
+        );
+      }),
+    ),
+  );
+}
+
+async function testFloorParity(page) {
+  await page.route('**/models/catalog.json', (route) => route.fulfill({ json: [] }));
+  await page.goto(baseUrl);
+  await page.waitForFunction('window.editor?.preparaPiso', null, { timeout: 60000 });
+  const results = await page.evaluate(async () => {
+    const { desenhaPiso: drawFloor, lePiso: readFloor } = await import('./src/mobile/floor.js');
+    const loadFloor = async (key) => {
+      const response = await fetch(`./data/mobile-floors/${key}.json`);
+      if (!response.ok) throw new Error(`Floor ${key} returned HTTP ${response.status}`);
+      return response.json();
+    };
+    const groundFloors = await loadFloor('terreos');
+    const geometrySignature = (group) => {
+      let vertices = 0;
+      let weightedPositionSum = 0;
+      const wallNames = group.children
+        .map((mesh) => mesh.userData.muro)
+        .filter(Boolean)
+        .sort();
+      group.traverse((object) => {
+        if (!object.isMesh) return;
+        const position = object.geometry.attributes.position;
+        vertices += position.count;
+        for (let i = 0; i < position.count; i += 7) {
+          weightedPositionSum += position.getX(i) * 3 + position.getY(i) * 5 + position.getZ(i);
+        }
+      });
+      return JSON.stringify([
+        vertices,
+        Math.round(weightedPositionSum),
+        wallNames,
+        group.userData.vistos,
+        [...group.userData.donos],
+      ]);
+    };
+    const placementSignature = (items) =>
+      JSON.stringify(
+        items.map(({ o, x, y, z, giro, d, caixas }) => [o.id, x, y, z, giro, d, caixas]),
+      );
+    const triangles = (group) => {
+      let count = 0;
+      group.traverse((object) => {
+        if (object.isMesh)
+          count += (object.geometry.index?.count ?? object.geometry.attributes.position.count) / 3;
+      });
+      return count;
+    };
+
+    const comparisons = [];
+    for (const name of ['azul-7', 'creme1-3', 'modelo-h26-2', 'azul']) {
+      const layout = groundFloors[name] ?? (await loadFloor(name));
+      const project = {
+        versao: 3,
+        estilo: 'atlas',
+        nome: name,
+        comodo: {
+          largura: 1000,
+          profundidade: 1000,
+          altura: 270,
+          piso: 'carvalho',
+          parede: 'claro',
+        },
+        predio: { tipos: [{ nome: name, terreo: !!groundFloors[name] }], pilha: [0], andar: 0 },
+        ...layout,
+      };
+      const prepared = await editor.preparaPiso(project);
+      const start = performance.now();
+      const lightweight = drawFloor(project);
+      const elapsedMs = Math.round(performance.now() - start);
+      const fullDetail = drawFloor(project, false);
+      comparisons.push({
+        name,
+        objectCountDelta: prepared.objetos.length - project.objetos.length,
+        geometryMatches:
+          geometrySignature(fullDetail) ===
+          geometrySignature(editor.desenhaPiso(prepared, 0, true)),
+        placementsMatch:
+          placementSignature(readFloor(project)) === placementSignature(editor.lePiso(prepared)),
+        lightweightTriangles: triangles(lightweight),
+        fullDetailTriangles: triangles(fullDetail),
+        elapsedMs,
+      });
+    }
+    return comparisons;
+  });
+  for (const result of results) {
+    check(
+      `Floor matches the editor: ${result.name}`,
+      result.geometryMatches && result.placementsMatch && result.objectCountDelta === 0,
+      JSON.stringify(result),
+    );
+  }
+}
+
+async function main() {
+  mkdirSync('output', { recursive: true });
+  const browser = await chromium.launch({
+    args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  });
+  try {
+    const touch = { hasTouch: true, isMobile: true };
+    const scenarios = [
+      ['Touch gameplay', { ...touch, viewport: { width: 390, height: 844 } }, testTouch],
+      ['Small viewport', { ...touch, viewport: { width: 320, height: 568 } }, testSmallScreen],
+      ['Editor floor parity', { serviceWorkers: 'block' }, testFloorParity],
+    ];
+    for (const [name, options, scenario] of scenarios) {
+      try {
+        await withPage(browser, options, scenario);
+      } catch (error) {
+        check(name, false, error.stack);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+  if (failures) process.exitCode = 1;
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -6,6 +6,7 @@ import {
   Muros as Walls,
   muroEm as wallAt,
 } from '../assets/catalog.js';
+import { batchMeshesInSteps } from '../rendering/mesh-batching.js';
 import { isSuspended } from './placement.js';
 
 export function createFloorMeshes({
@@ -22,6 +23,7 @@ export function createFloorMeshes({
   facesCamera,
   hasRoomBehind,
   isVisible,
+  batchVertexLimit = Infinity,
 }) {
   let cachedBase = null;
 
@@ -90,11 +92,12 @@ export function createFloorMeshes({
       yield;
     }
 
-    const result = compact(scene, true);
+    const result = yield* batchMeshesInSteps(scene, true, batchVertexLimit);
     const parts = new Map();
     // Ceiling lights are visible in third person and cast no shadow on the room.
     if (ceiling.children.length) {
-      const lights = (result.userData.teto = compact(ceiling, true));
+      const lights = yield* batchMeshesInSteps(ceiling, true, batchVertexLimit);
+      result.userData.teto = lights;
       lights.traverse((object) => {
         object.castShadow = false;
       });
@@ -104,7 +107,7 @@ export function createFloorMeshes({
     }
     for (const [key, group] of wallGroups) {
       yield;
-      const mesh = compact(group, true);
+      const mesh = yield* batchMeshesInSteps(group, true, batchVertexLimit);
       mesh.name = mesh.userData.muro = key;
       result.add(mesh);
       parts.set(key, mesh);
@@ -225,10 +228,10 @@ export function createFloorMeshes({
       yield;
     }
 
-    const result = compact(scene, true);
+    const result = compact(scene, true, batchVertexLimit);
     if (withWalls) {
       const walls = [...groups.values()].map(({ g, ...wall }) => {
-        const mesh = compact(g, true);
+        const mesh = compact(g, true, batchVertexLimit);
         mesh.name = mesh.userData.muro = wall.chave;
         result.add(mesh);
         return { ...wall, objs: [{ o: mesh, y: 0, b: 0 }] };
@@ -238,7 +241,7 @@ export function createFloorMeshes({
       result.add(wallSet.g);
     }
     // The floor and freestanding furniture are shared across camera angles.
-    if (!ready) cachedBase = { project, mesh: compact(base, true) };
+    if (!ready) cachedBase = { project, mesh: compact(base, true, batchVertexLimit) };
     result.add(...(ready || cachedBase.mesh).clone().children);
     acquired.forEach(releaseModel);
     return result;

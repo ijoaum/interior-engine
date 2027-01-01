@@ -116,43 +116,65 @@ export class NavigationGrid {
       if (q < 0) return r;
       ini = q;
     }
-    // Stop when the destination is reached. Keep searching if it is blocked so the caller can use a nearby cell.
-    const fim = destino ? r.cel(...destino) : -1,
-      F = Array.from({ length: 16 }, () => []);
-    F[0].push(ini);
+    // A blocked border lets the search read adjacent cells without checking their bounds.
+    const pitch = W + 2;
+    const walkable = new Uint8Array(pitch * (H + 2));
+    const firstColumn = i0 * s + meio;
+    const firstRow = j0 * s + meio;
+    const columns = Math.min(W, Math.ceil((nx - firstColumn) / s));
+    const rows = Math.min(H, Math.ceil((nz - firstRow) / s));
+    for (let row = 0; row < rows; row++) {
+      const source = (firstRow + row * s) * nx + firstColumn;
+      const start = (row + 1) * pitch + 1;
+      for (let column = 0; column < columns; column++) {
+        walkable[start + column] = t[source + column * s] === 0 ? 1 : 0;
+      }
+    }
+
+    // Stop at the destination or exhaust reachable cells for the route fallback.
+    const target = destino ? r.cel(...destino) : -1;
+    const buckets = Array.from({ length: 16 }, () => []);
+    buckets[0].push(ini);
     D[ini] = 0;
-    let resta = 1;
-    const visita = (m, e) => {
-      if (D[m] < 0 || D[m] > e) {
-        D[m] = e;
-        F[e & 15].push(m);
-        resta++;
+    let pending = 1;
+    const visit = (cell, cost, bucket) => {
+      if (D[cell] < 0 || D[cell] > cost) {
+        D[cell] = cost;
+        bucket.push(cell);
+        pending++;
       }
     };
-    for (let d = 0; resta > 0; d++) {
-      const f = F[d & 15];
-      for (let n = 0; n < f.length; n++) {
-        const k = f[n];
-        resta--;
-        if (D[k] !== d) continue;
-        if (k === fim) return r;
+    for (let cost = 0; pending > 0; cost++) {
+      const bucket = buckets[cost & 15];
+      const sideCost = cost + 10;
+      const diagonalCost = cost + 14;
+      const sides = buckets[sideCost & 15];
+      const diagonals = buckets[diagonalCost & 15];
+      for (let index = 0; index < bucket.length; index++) {
+        const cell = bucket[index];
+        pending--;
+        if (D[cell] !== cost) continue;
+        if (cell === target) return r;
         // Require both adjacent cells to be free before taking a diagonal around a corner.
-        const i = k % W,
-          j = (k - i) / W,
-          esq = i > 0 && ok(i - 1, j),
-          dir = i + 1 < W && ok(i + 1, j),
-          cima = j > 0 && ok(i, j - 1),
-          baixo = j + 1 < H && ok(i, j + 1);
-        if (esq) visita(k - 1, d + 10);
-        if (dir) visita(k + 1, d + 10);
-        if (cima) visita(k - W, d + 10);
-        if (baixo) visita(k + W, d + 10);
-        if (esq && cima && ok(i - 1, j - 1)) visita(k - W - 1, d + 14);
-        if (esq && baixo && ok(i - 1, j + 1)) visita(k + W - 1, d + 14);
-        if (dir && cima && ok(i + 1, j - 1)) visita(k - W + 1, d + 14);
-        if (dir && baixo && ok(i + 1, j + 1)) visita(k + W + 1, d + 14);
+        const padded = cell + 2 * Math.floor(cell / W) + pitch + 1;
+        const left = walkable[padded - 1];
+        const right = walkable[padded + 1];
+        const up = walkable[padded - pitch];
+        const down = walkable[padded + pitch];
+        if (left) visit(cell - 1, sideCost, sides);
+        if (right) visit(cell + 1, sideCost, sides);
+        if (up) visit(cell - W, sideCost, sides);
+        if (down) visit(cell + W, sideCost, sides);
+        if (left && up && walkable[padded - pitch - 1])
+          visit(cell - W - 1, diagonalCost, diagonals);
+        if (left && down && walkable[padded + pitch - 1])
+          visit(cell + W - 1, diagonalCost, diagonals);
+        if (right && up && walkable[padded - pitch + 1])
+          visit(cell - W + 1, diagonalCost, diagonals);
+        if (right && down && walkable[padded + pitch + 1])
+          visit(cell + W + 1, diagonalCost, diagonals);
       }
-      f.length = 0;
+      bucket.length = 0;
     }
     return r;
   }
@@ -202,14 +224,36 @@ export class NavigationGrid {
   }
 }
 
-export function findRoute(map, streetMap, position, x, z) {
+function nearestReachableCell(search, x, z, distance) {
+  const cellSize = CELL_SIZE * search.passo;
+  const minimumProgress = 0.6;
+  if (distance <= minimumProgress) return -1;
+
+  const [originX, originZ] = search.ponto(0);
+  const targetColumn = (x - originX) / cellSize;
+  const targetRow = (z - originZ) / cellSize;
+  let best = ((distance - minimumProgress) / cellSize) ** 2;
+  let cell = -1;
+  for (let row = 0, index = 0; row < search.H; row++) {
+    const rowDistance = (row - targetRow) ** 2;
+    for (let column = 0; column < search.W; column++, index++) {
+      if (search.D[index] < 0) continue;
+      const candidateDistance = (column - targetColumn) ** 2 + rowDistance;
+      if (candidateDistance < best) {
+        best = candidateDistance;
+        cell = index;
+      }
+    }
+  }
+  return cell;
+}
+
+export function findRoute(map, streetMap, position, x, z, allowNearest = false) {
   const distance = Math.hypot(x - position.x, z - position.z);
   const stride = map === streetMap && distance > 14 ? 4 : 1;
   const search = map.alcance(position.x, position.z, stride, stride > 1 ? 400 : 17, [x, z]);
   let cell = search.cel(x, z);
-  if (cell < 0) return null;
-
-  if (search.D[cell] < 0) {
+  if (cell >= 0 && search.D[cell] < 0) {
     const target = cell;
     let best = 1e9;
     cell = -1;
@@ -234,5 +278,6 @@ export function findRoute(map, streetMap, position, x, z) {
     }
   }
 
+  if (cell < 0 && allowNearest) cell = nearestReachableCell(search, x, z, distance);
   return cell < 0 ? null : map.volta(search, cell, [position.x, position.z]);
 }

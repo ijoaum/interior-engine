@@ -1,4 +1,5 @@
 import { MathUtils } from 'three';
+import { bindTouchGestures } from './touch.js';
 
 const MOVEMENT_KEYS = {
   KeyW: 'w',
@@ -58,6 +59,7 @@ export function bindGameInput(game, scene, actions) {
         if (target) actions.interact(target);
         else actions.noNearbyTarget();
       } else if (event.code === 'Escape') {
+        if (actions.mobile?.dismiss()) return;
         if (actions.isPanelOpen()) actions.closePanel();
         else if (scene.bairro && actions.isMapOpen()) actions.toggleMap(false);
         else if (actions.isHelpOpen()) actions.hideHelp();
@@ -141,17 +143,20 @@ export function bindGameInput(game, scene, actions) {
     },
   };
 
+  const pointerHandlers = actions.mobile ? [] : Object.entries(canvasHandlers);
+  const unbindTouch = actions.mobile && bindTouchGestures(canvas, actions.mobile);
   for (const [type, handler] of Object.entries(windowHandlers))
     window.addEventListener(type, handler);
-  for (const [type, handler] of Object.entries(canvasHandlers)) {
+  for (const [type, handler] of pointerHandlers) {
     canvas.addEventListener(type, handler, type === 'wheel' ? wheelOptions : undefined);
   }
   canvas.focus({ preventScroll: true });
 
   return function unbindGameInput() {
+    unbindTouch?.();
     for (const [type, handler] of Object.entries(windowHandlers))
       window.removeEventListener(type, handler);
-    for (const [type, handler] of Object.entries(canvasHandlers)) {
+    for (const [type, handler] of pointerHandlers) {
       canvas.removeEventListener(type, handler, type === 'wheel' ? wheelOptions : undefined);
     }
     canvas.style.cursor = '';

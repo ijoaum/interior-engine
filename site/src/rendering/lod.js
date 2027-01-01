@@ -32,7 +32,7 @@ const EMPTY_FLOATS = new Float32Array(0),
   EMPTY_INDICES = new Uint16Array(0);
 
 // Merge meshes of one material in group space. Optionally retain the sources for floor batching.
-export function junta(l, inv, guarda) {
+export function* mergeGeometryInSteps(l, inv, guarda) {
   const fontes = [];
   let nv = 0,
     ni = 0;
@@ -52,6 +52,7 @@ export function junta(l, inv, guarda) {
     });
     nv += v;
     ni += i;
+    if (fontes.length % 128 === 0) yield;
   }
   const b = new T.BufferGeometry(),
     cor = 'color' in l[0].geometry.attributes,

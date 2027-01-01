@@ -1,6 +1,5 @@
 // City block streets, lots, buildings, and landscaping with explorable floors.
 import * as T from 'three';
-import { GLTFExporter } from '../../vendor/GLTFExporter.js';
 import { QUARTEIRAO } from './city-block-data.js';
 import { geraPiso } from '../generation/tower-layouts.js';
 import {
@@ -178,7 +177,8 @@ const saveSettings = () => {
   } catch {}
 };
 function mountScene() {
-  const canvas = $('qcena'),
+  const mobile = api.celular,
+    canvas = $('qcena'),
     render = new T.WebGLRenderer({ canvas, antialias: true }),
     cena = new T.Scene(),
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 2600);
@@ -189,7 +189,7 @@ function mountScene() {
   const ceu = new T.HemisphereLight('#f7fbff', '#d2c8b8', 2.45),
     sol = new T.DirectionalLight('#fff1da', 2.35);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(4096, 4096);
+  sol.shadow.mapSize.setScalar(mobile ? 2048 : 4096);
   sol.shadow.bias = -0.0006;
   sol.shadow.normalBias = 0.12;
   Object.assign(sol.shadow.camera, {
@@ -213,7 +213,7 @@ function mountScene() {
     cam,
     ceu,
     sol,
-    e: loadSettings(),
+    e: mobile ? { codigo: 'QUADRA', mudou: {} } : loadSettings(),
     predios: new Map(),
     fixos: [],
     az: Math.PI / 4,
@@ -252,22 +252,23 @@ function mountScene() {
     floorHeight,
   });
   rebuildWorld();
-  bindControls();
+  if (!mobile) bindControls();
   new ResizeObserver(() => {
     S.sujo = true;
   }).observe(canvas);
   requestAnimationFrame(renderFrame);
   S.luz = updateSunlight;
-  S.luzes = Array.from({ length: 6 }, () => {
+  S.luzes = Array.from({ length: mobile ? 3 : 6 }, () => {
     const l = new T.PointLight('#ffd9a0', 0, 7, 1.6);
     cena.add(l);
     return l;
   }); // Keep the lights allocated so starting the game does not recompile every shader.
-  import('../rendering/effects/registry.js')
-    .then((m) =>
-      m.inicia({ S, Q, materiais: materials, anoitece, sombra: invalidateShadows, PISO }),
-    )
-    .catch((x) => console.error('efeitos', x));
+  if (!mobile)
+    import('../rendering/effects/registry.js')
+      .then((m) =>
+        m.inicia({ S, Q, materiais: materials, anoitece, sombra: invalidateShadows, PISO }),
+      )
+      .catch((x) => console.error('efeitos', x));
 }
 const disposeGroup = (g) => {
   g.removeFromParent();
@@ -315,7 +316,7 @@ export async function mudaBairro(v) {
   if (v === !!S.bairro || S.mudando) return;
   S.mudando = true;
   const b = $('qbairro');
-  b.disabled = true;
+  if (b) b.disabled = true;
   $('qaviso').textContent = v ? 'Montando o bairro…' : '';
   try {
     if (S.jogo) S.jogo.fim();
@@ -349,14 +350,19 @@ export async function mudaBairro(v) {
   } catch (x) {
     console.error(x);
     $('qaviso').textContent = 'Não consegui abrir o bairro. Tente de novo.';
+    if (api.celular) throw x;
+  } finally {
+    if (b) b.disabled = false;
+    S.mudando = false;
+    S.sujo = true;
   }
-  $('qfonte2').hidden = !S.bairro;
-  const t = S.bairro ? 'Bairro' : 'Quarteirão';
-  $('qtopo').querySelector('h1').textContent = t;
-  b.textContent = S.bairro ? 'Só o quarteirão' : 'Ver o bairro';
-  b.disabled = false;
-  S.mudando = false;
-  S.sujo = true;
+  if (!api.celular) {
+    $('qfonte2').hidden = !S.bairro;
+    $('qtopo').querySelector('h1').textContent = S.bairro ? 'Bairro' : 'Quarteirão';
+  }
+  if (b) {
+    b.textContent = S.bairro ? 'Só o quarteirão' : 'Ver o bairro';
+  }
 }
 // Find the point on the neighborhood ground at the center of the view.
 function viewCenter() {
@@ -387,6 +393,7 @@ function updateCamera() {
     if (S.dentro) updateInteriorVisibility(S, noQuadro);
     return;
   }
+  if (api.celular) return; // The loading screen covers the scene until the game camera is ready.
   const { cam, canvas, az, dentro: D } = S,
     w = canvas.clientWidth || 1,
     h = canvas.clientHeight || 1,
@@ -490,12 +497,9 @@ function updateSunlight() {
 }
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function renderFrame(agora) {
-  if (!$('quarteirao').hidden) {
+  if (!$('quarteirao').hidden && (!api.celular || S.jogo)) {
     S.fx?.medeInicio?.();
-    if (S.jogo) {
-      S.jogo.quadro(agora);
-      S.sujo = true;
-    }
+    if (S.jogo && S.jogo.quadro(agora) !== false) S.sujo = true;
     S.fx?.passo?.(agora);
     const alvo = Math.PI / 4 + (S.quarto * Math.PI) / 2,
       d = alvo - S.az;
@@ -506,11 +510,12 @@ function renderFrame(agora) {
           : S.az + d * (S.jogo && S.bairro ? 0.07 : 0.18);
       S.sujo = true;
     }
-    if (S.sujo) {
+    const c = S.canvas;
+    const r = Math.min(api.celular?.resolucao ?? 2, devicePixelRatio || 1) * (S.fx?.escala || 1);
+    if (S.sujo || (api.celular && S.render.getPixelRatio() !== r)) {
       S.sujo = false;
-      const c = S.canvas,
-        r = Math.min(2, devicePixelRatio) * (S.fx?.escala || 1);
       if (
+        S.render.getPixelRatio() !== r ||
         c.width !== Math.floor(c.clientWidth * r) ||
         c.height !== Math.floor(c.clientHeight * r)
       ) {
@@ -531,6 +536,7 @@ function renderFrame(agora) {
   requestAnimationFrame(renderFrame);
 }
 function updateLabels() {
+  if (api.celular) return;
   if (S.jogo) return $('qnomes').replaceChildren();
   if (S.dentro) return updateFloorLabels();
   $('qnomes').replaceChildren(
@@ -552,6 +558,7 @@ function selectBuilding(id) {
     S.marca = null;
   }
   S.sel = id;
+  if (api.celular) return;
   const cx = $('qficha');
   cx.hidden = !id;
   S.sujo = true;
@@ -812,7 +819,7 @@ function buildFloorFacade({ B, h, caixa, aberto }, cor) {
   return l;
 }
 function updateFloorPanel() {
-  if (S.jogo) return;
+  if (api.celular || S.jogo) return;
   renderFloorPanel(S.dentro, {
     goToFloor,
     focusApartment,
@@ -1030,6 +1037,8 @@ export const giraVista = (k) => {
   showFloorMesh();
   updateSunlight();
 };
+export { giraVista as gira };
+export const giro = () => S.quarto;
 // Compile game shaders, including the clipped materials used inside buildings.
 async function prewarmGame() {
   const F = S.fx;
@@ -1047,7 +1056,7 @@ async function prewarmGame() {
 async function startGame() {
   const b = $('qjoga');
   if (S.jogo) return S.jogo.fim();
-  b.disabled = true;
+  if (b) b.disabled = true;
   if (S.dentro) leaveBuilding(false);
   selectBuilding(null);
   $('qaviso').textContent = 'Preparando o jogo…';
@@ -1073,11 +1082,15 @@ async function startGame() {
       inteira: restoreGroup,
       prepara: floorLoader.prepareFloor,
       antecipa: floorLoader.prewarmFloor,
+      adianta: (id, floor) => floorLoader.prewarmFloor(id, floor),
+      largaMontados: floorLoader.clearPrewarmedMeshes,
       dadosPiso: floorLoader.loadFloor,
       entraPredio: enterBuilding,
       vaiPiso: goToFloor,
       sai: leaveBuilding,
       giraVista,
+      gira: giraVista,
+      giro,
       anoitece,
       nomeAndar: floorName,
       nomes: updateLabels,
@@ -1091,14 +1104,16 @@ async function startGame() {
   } catch (x) {
     console.error(x);
     $('qaviso').textContent = 'Não consegui começar o jogo. Tente de novo.';
-    b.disabled = false;
+    if (api.celular) throw x;
     return;
+  } finally {
+    if (b) b.disabled = false;
   }
-  b.disabled = false;
   $('qaviso').textContent = '';
 }
 export { startGame as joga };
 export async function glb() {
+  const { GLTFExporter } = await import('../../vendor/GLTFExporter.js');
   S.jogo?.fim();
   const g = new T.Group();
   g.name = S.bairro ? 'bairro' : 'quarteirao';
@@ -1131,10 +1146,10 @@ export function mostra(v = true, editor, bairro) {
   s.hidden = !v;
   document.body.classList.toggle('noquarteirao', v);
   if (!v) {
-    $('abrequarteirao').focus({ preventScroll: true });
+    $('abrequarteirao')?.focus({ preventScroll: true });
     return;
   }
-  $('volta').hidden = true;
+  if (!api.celular) $('volta').hidden = true;
   if (!S) mountScene();
   S.sujo = true;
   S.canvas.focus({ preventScroll: true });

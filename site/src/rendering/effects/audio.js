@@ -17,7 +17,7 @@ export function cria(F) {
   function handleGesture(e) {
     if (!e.isTrusted) return;
     userGesture = true;
-    if (ac?.state === 'suspended') ac.resume().catch(() => {});
+    if (ac?.state === 'suspended' || ac?.state === 'interrupted') ac.resume().catch(() => {});
   }
   for (const name of ['pointerdown', 'keydown', 'touchend'])
     window.addEventListener(name, handleGesture, true);
@@ -65,7 +65,7 @@ export function cria(F) {
       const d = noise.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    if (ac.state === 'suspended' || ac.state === 'interrupted') ac.resume().catch(() => {});
     output = ac.createGain();
     output.gain.value = 0.23;
     output.connect(ac.destination);

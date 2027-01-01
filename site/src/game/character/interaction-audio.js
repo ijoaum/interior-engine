@@ -18,7 +18,8 @@ function getAudioContext() {
     const d = noiseBuffer.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
-  if (context.state === 'suspended') context.resume();
+  if (context.state === 'suspended' || context.state === 'interrupted')
+    context.resume().catch(() => {});
   return context;
 }
 // Warm up the audio context while idle and suspend it until the first sound.

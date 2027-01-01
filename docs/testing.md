@@ -21,9 +21,12 @@ Run commands from the repository root with Node 24. `npm start` serves the sourc
 | Source and compatibility contracts | `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:contracts` |
 | Model registration and visuals | `npm run assets`, then `npm run test:models`; pass IDs after `--` to restrict the visual run. For optimized output also run `npm run models:optimize` and `npm run models:optimize -- --check` |
 | Procedural layouts and placement | `npm run test:random` and the affected generator test |
+| Standalone mobile route | `npm run test:mobile`; also inspect touch controls, tutorial, map, floor transitions and recovery on physical devices when available |
 | UI, game, walls, app, cache and GLB | `npm run test:screens` or the corresponding individual test |
 | Compatibility changes | Saved-project compatibility, path and ID resolution, offline update, Workers, and deployment under `/interior-engine/` |
 
 Individual browser and generation tests are flat files in `tests/`; contract tests are in `tests/contracts/`. Choose the matching area (rooms, openings, houses, floors, buildings, generator, city block, game, neighborhood, walls, app, cache or GLB validation). Keep browser runs serial on shared hardware, use one page at a time and close pages, contexts, browsers and servers in `finally`, including on failure. Do not assume a full suite ran when only an individual check did.
 
 Generated outputs and screenshots belong in `output/`; inspect visual evidence, not just exit codes. Compare deterministic outputs with fixed parameters and unchanged catalog, and check placement, clearances and openings. Report environment, commands, failures and skipped checks.
+
+Mobile automation does not establish physical-device performance, touch behavior across browsers, or loading times. Record browser, device and viewport for manual checks. When regenerating mobile layouts with `npm run generate:mobile-floors`, serve the source site on port 8123 and inspect the resulting `site/data/mobile-floors/` changes. Verify the standalone route separately from the editor and check the staged site when release coverage is needed.

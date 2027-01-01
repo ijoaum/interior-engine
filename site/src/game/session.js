@@ -57,9 +57,11 @@ let c, S, J, unbindInput; // City block context, scene state, and game state.
 export async function inicia(ctx) {
   c = ctx;
   S = c.S;
+  const mobile = c.api?.celular;
   const base = c.Q.base || HOME_BOUNDS;
   J = {
     t: 0,
+    mobile,
     get volta() {
       return c.volta4();
     },
@@ -114,7 +116,7 @@ export async function inicia(ctx) {
     quarto: S.quarto,
     zoom: S.zoom,
     pan: S.pan.clone(),
-    nomes: $('qrotulos').ariaPressed,
+    nomes: $('qrotulos')?.ariaPressed,
   };
   S.zoom = 1;
   S.render.localClippingEnabled = true;
@@ -136,7 +138,9 @@ export async function inicia(ctx) {
     createMinimap();
     refreshDetails(true);
   }
+  if (mobile) updateLocationLabel();
   Object.assign(J, {
+    aquece: prewarmMobileEntrance,
     viaja: travelTo,
     quadroAtual: () => S.quadro,
     sob: pickAt,
@@ -145,11 +149,12 @@ export async function inicia(ctx) {
     pelaEscada: takeStairs,
     peloElevador: takeElevator,
     rotaAte: routeTo,
+    torreEm: (x, y) => (pickAt(x, y) ? null : pickTower(pickGround(x, y))),
   });
   window.jogo = J; // Exposed for browser tests.
 }
 function endSession() {
-  if (!J?.vivo) return;
+  if (!J?.vivo || J.mobile) return;
   if (J.vista) toggleCamera();
   J.vivo = false;
   interruptTask();
@@ -179,6 +184,29 @@ function endSession() {
   c.luz();
   c.nomes();
   delete window.jogo;
+}
+
+async function prewarmMobileEntrance() {
+  if (!J.mobile || J.preso || S.dentro) return;
+  const draw = async (count) => {
+    for (let i = 0; i < count; i++) {
+      S.sujo = true;
+      await new Promise(requestAnimationFrame);
+    }
+  };
+  J.preso = true;
+  try {
+    await c.antecipa('azul', 0);
+    if (await c.entraPredio('azul', 0)) {
+      mountFloor();
+      await draw(3);
+    }
+  } finally {
+    if (S.dentro) leaveGroundFloor();
+    J.preso = false;
+    updateLocationLabel();
+    await draw(2);
+  }
 }
 
 /* ---------- Street and ground-floor navigation ---------- */
@@ -577,7 +605,7 @@ function switchZone(q, M, salto) {
 }
 // Follow the nearest tower with a margin to avoid frequent frame changes.
 function watchZone() {
-  if (J.fazendo || J.n % 10 !== 5 || S.dentro || !canMoveFreely()) return;
+  if (J.fazendo || J.viajando || J.n % 10 !== 5 || S.dentro || !canMoveFreely()) return;
   const [x, y] = worldPosition(),
     agora = S.quadro?.B || null,
     noQ = distF(x, y, c.Q.guia) < 5;
@@ -603,7 +631,8 @@ function watchZone() {
 function refreshDetails(pressa) {
   if (S.dentro) return;
   const [x, y] = worldPosition();
-  if (S.bairro.foco(x, y, 60 / Math.min(1, J.zoomFora), S.predios, pressa)) {
+  const radius = (J.mobile ? 46 : 60) / Math.min(1, J.zoomFora);
+  if (S.bairro.foco(x, y, radius, S.predios, pressa)) {
     clipBuildings();
     c.sombra();
   }
@@ -618,6 +647,7 @@ function refreshDetails(pressa) {
 async function travelTo(x, y) {
   if (J.preso || J.viajando) return;
   J.viajando = true;
+  J.guia = null;
   interruptTask();
   $('jtela').classList.add('viaja');
   try {
@@ -625,6 +655,7 @@ async function travelTo(x, y) {
     if (S.dentro) {
       clearLayer();
       J.andar = null;
+      J.sala = null;
       J.infos = [];
       c.sai(false);
       S.render.localClippingEnabled = true;
@@ -685,7 +716,9 @@ function createMinimap() {
     );
   b.onclick = () => {
     b.blur();
-    toggleMap();
+    const open = $('jmapao').hidden;
+    J.mobile?.fecha();
+    toggleMap(open);
   };
   J.mini = m;
   const g = el('canvas'),
@@ -697,8 +730,7 @@ function createMinimap() {
         {},
         el('h2', { textContent: 'Mapa do bairro' }),
         el('p', {
-          textContent:
-            'Clique num lugar para ir direto até lá. Azul e amarelo: prédios em que dá para entrar.',
+          textContent: `${J.mobile ? 'Toque' : 'Clique'} num lugar para ir direto até lá. Azul e amarelo: prédios em que dá para entrar.`,
         }),
       ),
       g,
@@ -718,15 +750,17 @@ function createMinimap() {
     travelTo(t.cx + X, t.cy - Y);
   };
 }
-function toggleMap(v = $('jmapao').hidden) {
-  $('jmapao').hidden = !v;
+function toggleMap(v = $('jmapao')?.hidden) {
+  const overlay = $('jmapao');
+  if (!overlay) return;
+  overlay.hidden = !v;
   if (!v) return S.canvas.focus({ preventScroll: true });
   fechaPainel();
   $('jajuda').hidden = true;
   const g = J.mapao,
     r = Math.min(2, devicePixelRatio),
-    w = Math.min(820, $('qarea').clientWidth - 60),
-    h = Math.min(700, $('qarea').clientHeight - 170);
+    w = Math.max(32, Math.min(820, $('qarea').clientWidth - (J.mobile ? 24 : 60))),
+    h = Math.max(32, Math.min(700, $('qarea').clientHeight - (J.mobile ? 260 : 170)));
   g.style.width = w + 'px';
   g.style.height = h + 'px';
   g.width = w * r;
@@ -743,7 +777,29 @@ function toggleMap(v = $('jmapao').hidden) {
     cy: (y0 + y1) / 2,
     k: Math.min(g.width / (W * C + H * N), g.height / (W * N + H * C)) * 1.04,
   };
+  if (J.mobile && S.bairro.base) frameMobileMap(g, h, r, a);
   drawMap(g, J.mapaT, 8 * r);
+}
+function frameMobileMap(canvas, maxHeight, pixelRatio, angle) {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const outline = S.bairro.base.map(([x, y]) => [x * cos + y * sin, x * sin - y * cos]);
+  const xs = outline.map(([x]) => x);
+  const ys = outline.map(([, y]) => y);
+  const left = Math.min(...xs);
+  const right = Math.max(...xs);
+  const top = Math.min(...ys);
+  const bottom = Math.max(...ys);
+  const margin = 14 * pixelRatio;
+  const scale = Math.min(
+    (canvas.width - margin) / (right - left),
+    (maxHeight * pixelRatio - margin) / (bottom - top),
+  );
+  const x = (left + right) / 2;
+  const y = (top + bottom) / 2;
+  canvas.height = Math.ceil((bottom - top) * scale + margin);
+  canvas.style.height = canvas.height / pixelRatio + 'px';
+  J.mapaT = { a: angle, k: scale, cx: x * cos + y * sin, cy: x * sin - y * cos };
 }
 // Rotate the map with the camera so screen up and map up agree.
 const mapRotation = () => S.az - (S.quadro?.a || 0) * -1;
@@ -1204,7 +1260,7 @@ async function runTask(fn) {
   }
 }
 // Route the player to a point on the ground.
-const routeTo = (x, z) => findRoute(J.mapa, J.rua, J.pos, x, z);
+const routeTo = (x, z) => findRoute(J.mapa, J.rua, J.pos, x, z, !!c.api.celular);
 // Choose a reachable position close to the object, favoring its front.
 function approachPoint(i, ate = 0.8) {
   const b = new T.Box3();
@@ -1700,7 +1756,13 @@ function animateGates(dt) {
 
 /* ---------- Stairs and elevator ---------- */
 // Display the current elevator floor and direction at the center of the screen.
-const showFloor = (floor, up) => showFloorIndicator(floor, up, (k) => c.nomeAndar(k));
+function showFloor(floor, up) {
+  if (J.mobile && !$('jvisor')) {
+    showNotice(floor === null ? '' : `${up ? '▲' : '▼'} ${c.nomeAndar(floor)}`);
+  } else {
+    showFloorIndicator(floor, up, (k) => c.nomeAndar(k));
+  }
+}
 async function changeFloor(k) {
   const D = S.dentro;
   await c.antecipa(D.id, k);
@@ -1829,6 +1891,7 @@ function takeElevator(i, k) {
   const D = S.dentro;
   fechaPainel();
   if (k === D.k) return;
+  const prewarmed = J.mobile ? c.antecipa(D.id, k) : null;
   return runTask(async (t) => {
     const [px, pz] = local(i, 0, 1.3),
       r = routeTo(px, pz);
@@ -1843,7 +1906,7 @@ function takeElevator(i, k) {
       J.yFixo = null;
     });
     t.ocupa = {};
-    const pronto = c.antecipa(D.id, k);
+    const pronto = prewarmed || c.antecipa(D.id, k);
     J.rumo = i.t + PI;
     let e = elevatorDoor(i);
     nota(1047, 0, 0.5, 0.14, 'sine');
@@ -1981,6 +2044,63 @@ function pickGround(x, y) {
   if (w && (!no || p.distanceTo(aimRay.ray.origin) > w.d)) return p.set(w.x, J.pos.y, w.z);
   return no;
 }
+function pickTower(ground) {
+  if (S.dentro) return null;
+  let distance = ground ? ground.distanceTo(aimRay.ray.origin) - 0.5 : Infinity;
+  let tower = null;
+  for (const id of J.entradas.keys()) {
+    const building = S.predios.get(id);
+    if (!building?.visible) continue;
+    const meshes = [];
+    building.traverseVisible((object) => {
+      if (object.isMesh) meshes.push(object);
+    });
+    const intersection = aimRay.intersectObjects(meshes, false)[0];
+    if (intersection && intersection.distance < distance) {
+      distance = intersection.distance;
+      tower = id;
+    }
+  }
+  return tower;
+}
+
+function enterTower(id) {
+  if (J.preso || J.viajando || S.dentro) return;
+  const entrance = J.entradas.get(id);
+  if (!entrance) return;
+  const route = routeTo(entrance.x, entrance.z);
+  if (!route) return diz('Não achei caminho até lá.');
+  c.antecipa(id, 0);
+  markGround(entrance.x, entrance.z);
+  return runTask(async (task) => {
+    await walkRoute(task, route);
+    // The neighborhood switches to the tower's local frame as the player approaches it.
+    for (let i = 0; i < 40 && !J.terreos.has(id); i++) await wait(task, 0.1);
+    const floor = J.terreos.get(id);
+    const door = J.entradas.get(id);
+    if (!floor || !door || Math.hypot(door.x - J.pos.x, door.z - J.pos.z) > 6) {
+      return diz('Não achei caminho até a entrada.');
+    }
+    const rooms = floor.salas
+      .map(({ r: [left, top, right, bottom] }) => [(left + right) / 2, (top + bottom) / 2])
+      .sort(
+        ([ax, az], [bx, bz]) =>
+          Math.hypot(ax - door.x, az - door.z) - Math.hypot(bx - door.x, bz - door.z),
+      );
+    for (const [x, z] of rooms) {
+      const inside = routeTo(x, z);
+      if (!inside?.length) continue;
+      const [endX, endZ] = inside.at(-1);
+      if (!floor.salas.some(({ r }) => naCaixa(endX, endZ, r))) continue;
+      await walkRoute(task, inside);
+      // Keep the entry task pending until the ground floor and its interaction objects mount.
+      for (let i = 0; i < 40 && !(J.andar && S.dentro?.id === id); i++) await wait(task, 0.1);
+      if (J.andar && S.dentro?.id === id) return;
+      break;
+    }
+    diz('Não achei caminho até a entrada.');
+  });
+}
 const objectLabel = (i) =>
   i.rua
     ? STREET_LABELS[i.rua]
@@ -2088,9 +2208,37 @@ function closestTarget() {
 }
 function setupInput() {
   return bindGameInput(J, S, {
+    mobile: J.mobile && {
+      dismiss: () => J.mobile.fecha(),
+      tap(x, y) {
+        if (J.preso || J.viajando) return;
+        chiado(0.03, 1500, 0.05);
+        J.mobile.tocou('toque');
+        const target = pickAt(x, y);
+        if (target) return interact(target.i, target.x, target.z);
+        const point = pickGround(x, y);
+        const tower = pickTower(point);
+        if (tower) return enterTower(tower);
+        selectGround(point);
+      },
+      follow(x, y) {
+        if (J.preso || J.viajando) return;
+        if (!J.guia) J.mobile.tocou('segura');
+        J.guia = [x, y];
+      },
+      release: () => {
+        J.guia = null;
+      },
+      zoom(factor) {
+        const zoom = S.dentro?.k || J.sala ? 'zoomDentro' : 'zoomFora';
+        J[zoom] = T.MathUtils.clamp(J[zoom] * factor, 0.55, 2.2);
+        S.sujo = true;
+      },
+      rotate: rotateView,
+    },
     closePanel: fechaPainel,
     hideHelp,
-    toggleCamera: toggleCamera,
+    toggleCamera: J.mobile ? undefined : toggleCamera,
     rotateCamera: rotateView,
     toggleNight: isNight,
     toggleLight: () => toggleCeilingLight(),
@@ -2102,20 +2250,23 @@ function setupInput() {
     interact: interact,
     noNearbyTarget: () => diz('Nada para usar aqui perto.'),
     isPanelOpen: () => !$('jpainel').hidden,
-    isMapOpen: () => !$('jmapao').hidden,
+    isMapOpen: () => $('jmapao')?.hidden === false,
     isHelpOpen: () => !$('jajuda').hidden,
     end: endSession,
     selectPoint(x, y) {
       const target = pickAt(x, y);
       if (target) return interact(target.i, target.x, target.z);
-      const point = pickGround(x, y);
-      const route = point && routeTo(point.x, point.z);
-      if (route) {
-        markGround(...route.at(-1));
-        runTask((t) => walkRoute(t, route));
-      } else if (point) diz('Não dá para chegar aí.');
+      selectGround(pickGround(x, y));
     },
   });
+}
+function selectGround(point) {
+  if (!point) return;
+  const route = routeTo(point.x, point.z);
+  if (route?.length) {
+    markGround(...route.at(-1));
+    runTask((task) => walkRoute(task, route));
+  } else if (!route) diz('Não dá para chegar aí.');
 }
 function rotateView(k) {
   if (J.vista) {
@@ -2126,11 +2277,13 @@ function rotateView(k) {
 }
 const isNight = () => {
     c.anoitece(!S.noite);
-    $('jnoite').textContent = S.noite ? 'Dia' : 'Noite';
+    if (J.mobile) J.mobile.estado?.();
+    else $('jnoite').textContent = S.noite ? 'Dia' : 'Noite';
   },
   calar = () => {
     mudo(som.ligado);
-    $('jsom').textContent = som.ligado ? 'Som ligado' : 'Som desligado';
+    if (J.mobile) J.mobile.estado?.();
+    else $('jsom').textContent = som.ligado ? 'Som ligado' : 'Som desligado';
   };
 function roomCircuit(id = J.sala?.id) {
   return J.iluminacao?.salas.get(id);
@@ -2144,6 +2297,7 @@ function toggleCeilingLight(id) {
   const c = roomCircuit(id);
   if (!c) return;
   setLightLevel(c, c.nivel ? 0 : 1);
+  J.mobile?.estado?.();
   diz(c.sala.nome + (c.nivel ? ' · Luz acesa' : ' · Luz apagada'));
 }
 function openLightingPanel(id) {
@@ -2178,6 +2332,21 @@ const showNotice = (text) => {
   $('qaviso').textContent = text;
 };
 function updateLocationLabel() {
+  if (J.mobile) {
+    const D = J.andar && S.dentro;
+    const room = J.sala;
+    if (!D) J.mobile.lugar('Na rua');
+    else {
+      const apartment = room?.ap ? `Apto ${D.k}${String(room.ap).padStart(2, '0')}, ` : '';
+      J.mobile.lugar(D.B.nome, c.nomeAndar(D.k), room && apartment + room.nome);
+    }
+    const state = room ? String(!!roomCircuit()?.nivel) : '';
+    if (state !== J.mobileRoomState) {
+      J.mobileRoomState = state;
+      J.mobile.estado?.();
+    }
+    return;
+  }
   showLocation(
     J.andar && S.dentro,
     (k) => c.nomeAndar(k),
@@ -2186,6 +2355,30 @@ function updateLocationLabel() {
   );
 }
 function showHud(visible) {
+  if (J.mobile) {
+    document.body.classList.add('jogando');
+    J.mobile.monta({
+      noite: isNight,
+      som: calar,
+      luz: () => toggleCeilingLight(),
+      gira: () => rotateView(1),
+      mapa: () => toggleMap(),
+      estado: () => ({
+        noite: !!S.noite,
+        som: som.ligado,
+        sala: !!(J.sala && S.dentro),
+        luz: !!roomCircuit()?.nivel,
+      }),
+      fechaPainel() {
+        const panelOpen = !$('jpainel').hidden;
+        const mapOpen = $('jmapao')?.hidden === false;
+        if (panelOpen) fechaPainel();
+        if (mapOpen) toggleMap(false);
+        return panelOpen || mapOpen;
+      },
+    });
+    return;
+  }
   setHudVisible(visible, J.guarda.nomes, {
     hasNeighborhood: !!S.bairro,
     soundEnabled: som.ligado,
@@ -2195,6 +2388,26 @@ function showHud(visible) {
     openLighting: () => openLightingPanel(),
     toggleAudio: calar,
   });
+}
+function mobileAction() {
+  if (J.preso || J.viajando || J.guia) return null;
+  if (J.tarefa) return J.tarefa.ocupa ? { texto: 'Levantar', faz: interruptTask } : null;
+  if (!S.dentro) {
+    let entrance;
+    let distance = 4;
+    for (const candidate of J.entradas.values()) {
+      const d = Math.hypot(candidate.x - J.pos.x, candidate.z - J.pos.z);
+      if (d >= distance) continue;
+      entrance = candidate;
+      distance = d;
+    }
+    if (entrance)
+      return { texto: 'Entrar', nome: entrance.nome, faz: () => enterTower(entrance.id) };
+  }
+  const target = closestTarget();
+  if (!target) return null;
+  const [nome, texto] = objectLabel(target);
+  return { texto, nome, faz: () => interact(target) };
 }
 function updateSigns() {
   const cx = $('jnomes');
@@ -2213,6 +2426,10 @@ function updateSigns() {
         b.e = e;
         b.onclick = () => {
           b.blur();
+          if (J.mobile) {
+            if (J.mobile.fecha()) return;
+            return enterTower(e.id);
+          }
           const r = routeTo(e.x, e.z);
           if (r) runTask((t) => walkRoute(t, r));
           else diz('Não achei caminho até lá.');
@@ -2242,7 +2459,8 @@ function updateSigns() {
     b.hidden =
       v.z < -1 ||
       v.z > 1 ||
-      (borda && S.bairro && ja.filter((q) => q[2]).length > 4) ||
+      (borda && S.bairro && (J.mobile ? ja.length > 0 : ja.filter((q) => q[2]).length > 4)) ||
+      (J.mobile && ja.length > 2) ||
       (!$('jajuda').hidden && x < 340) ||
       ja.some(([p, q]) => Math.abs(p - x) < 150 && Math.abs(q - y) < 34);
     b.classList.toggle('longe', borda);
@@ -2413,7 +2631,10 @@ function isometricCamera() {
     h = canvas.clientHeight || 1,
     casa = J.sala || S.dentro?.k,
     e = Math.atan(1 / Math.SQRT2),
-    alt = (casa ? 8.5 / J.zoomDentro : 16 / J.zoomFora) * Math.max(1, ((0.62 * h) / w) * 1.6);
+    alt =
+      (casa ? 8.5 / J.zoomDentro : 16 / J.zoomFora) *
+      Math.max(1, ((0.62 * h) / w) * 1.6) *
+      (J.mobile ? 0.92 : 1);
   J.alt = J.alt ? J.alt + (alt - J.alt) * 0.09 : alt;
   const u = J.alt / h;
   cam.left = (-w * u) / 2;
@@ -2649,7 +2870,7 @@ function renderFrame(agora = performance.now()) {
   else for (let i = 0; i < (J.rapido || 1) && !(J.pausa > 0); i++) stepSimulation(dt);
   J.n = (J.n || 0) + 1;
   if (!S.dentro && J.n % 30 === 0) {
-    let m = 15,
+    let m = J.mobile ? 20 : 15,
       q = null;
     for (const e of J.entradas.values()) {
       const d = Math.hypot(e.x - J.pos.x, e.z - J.pos.z);
@@ -2658,13 +2879,13 @@ function renderFrame(agora = performance.now()) {
         q = e;
       }
     }
-    if (q) c.antecipa(q.id, 0);
+    if (q) (J.mobile && c.adianta ? c.adianta : c.antecipa)(q.id, 0);
   } // Start assembling the ground floor when approaching an entrance.
   if (J.n % 6 === 1 && (!J.vista || S.dentro)) clipBuildings();
   if (S.bairro) {
     refreshDetails();
     watchZone();
-    if (J.n % 3 === 1) drawMinimap();
+    if (J.n % (J.mobile ? 6 : 3) === 1) drawMinimap();
   }
   if (J.n % 3 === 0) {
     updatePointer();
@@ -2679,7 +2900,66 @@ function renderFrame(agora = performance.now()) {
     if (!J.real.i.o) J.real.i.caixas[0].getCenter(J.real.g.position);
     J.real.g.scale.setScalar(spring((J.t - J.real.inicio) / 0.29, 0.06));
   }
+  if (J.mobile) {
+    if (J.n % 12 === 0) J.mobile.acao(mobileAction());
+    return !!(
+      J.guia ||
+      J.rota ||
+      J.preso ||
+      J.viajando ||
+      J.desliza ||
+      J.vel > 0.025 ||
+      J.marcas?.length ||
+      J.n % 2
+    );
+  }
 }
+
+function moveOnGrid(dx, dz, speed, dt, distance = speed * dt) {
+  const position = J.pos;
+  const map = J.mapa;
+  const steps = Math.ceil((speed * dt) / 0.04);
+  const step = distance / steps;
+  let traveled = 0;
+  let x = 0;
+  let z = 0;
+  for (let i = 0; i < steps; i++) {
+    if (map.livre(position.x + dx * step, position.z + dz * step)) {
+      position.x += dx * step;
+      position.z += dz * step;
+      x += dx;
+      z += dz;
+      traveled++;
+    } else if (Math.abs(dx) > 0.1 && map.livre(position.x + dx * step, position.z)) {
+      position.x += dx * step;
+      x += dx;
+      traveled += Math.abs(dx);
+    } else if (Math.abs(dz) > 0.1 && map.livre(position.x, position.z + dz * step)) {
+      position.z += dz * step;
+      z += dz;
+      traveled += Math.abs(dz);
+    }
+  }
+  vira1(traveled ? Math.atan2(x, z) : Math.atan2(dx, dz));
+  return (speed * traveled) / steps;
+}
+
+function followFinger(dt) {
+  const point = pickGround(...J.guia);
+  if (!point || J.desliza) return 0;
+  const dx = point.x - J.pos.x;
+  const dz = point.z - J.pos.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance < 0.2) return 0;
+  const speed =
+    (distance > (S.dentro ? 3.5 : 5) ? RUN_SPEED : WALK_SPEED + 0.3) * (J.pos.y < -0.3 ? 0.55 : 1);
+  const x = dx / distance;
+  const z = dz / distance;
+  const velocity = moveOnGrid(x, z, speed, dt, Math.min(speed * dt, distance));
+  stepOnStairs(x, z);
+  return velocity;
+}
+
 function stepSimulation(dt) {
   J.t += dt;
   const P = J.pos,
@@ -2692,8 +2972,9 @@ function stepSimulation(dt) {
     h = (t.has('d') ? 1 : 0) - (t.has('a') ? 1 : 0),
     v = (t.has('w') ? 1 : 0) - (t.has('s') ? 1 : 0);
   const andaTecla = (h || v) && !J.preso;
-  if (andaTecla && J.tarefa) interruptTask();
-  if (J.preso || J.desliza || J.tarefa) J.mov.setScalar(0);
+  const following = J.guia && !J.preso && !J.viajando && !andaTecla;
+  if ((andaTecla || following) && J.tarefa) interruptTask();
+  if (J.preso || J.desliza || J.tarefa || following) J.mov.setScalar(0);
   else {
     const alvo = new T.Vector3(
       h * Math.cos(az) - v * Math.sin(az),
@@ -2703,35 +2984,12 @@ function stepSimulation(dt) {
     alvo.setLength((t.has('shift') ? RUN_SPEED : WALK_SPEED) * (P.y < -0.3 ? 0.55 : 1));
     J.mov.lerp(alvo, 1 - Math.exp(-dt * 28));
   }
-  if (J.mov.length() > 0.025) {
+  if (following) vel = followFinger(dt);
+  else if (J.mov.length() > 0.025) {
     vel = J.mov.length();
     const dx = J.mov.x / vel,
       dz = J.mov.z / vel;
-    const n = Math.ceil((vel * dt) / 0.04),
-      s = (vel * dt) / n;
-    let foi = 0,
-      mx = 0,
-      mz = 0;
-    for (let k = 0; k < n; k++) {
-      const M = J.mapa;
-      if (M.livre(P.x + dx * s, P.z + dz * s)) {
-        P.x += dx * s;
-        P.z += dz * s;
-        mx += dx;
-        mz += dz;
-        foi += 1;
-      } else if (Math.abs(dx) > 0.1 && M.livre(P.x + dx * s, P.z)) {
-        P.x += dx * s;
-        mx += dx;
-        foi += Math.abs(dx);
-      } else if (Math.abs(dz) > 0.1 && M.livre(P.x, P.z + dz * s)) {
-        P.z += dz * s;
-        mz += dz;
-        foi += Math.abs(dz);
-      }
-    }
-    vel *= foi / n;
-    vira1(foi ? Math.atan2(mx, mz) : Math.atan2(dx, dz), dt);
+    vel = moveOnGrid(dx, dz, vel, dt);
     if (andaTecla) stepOnStairs(dx, dz);
   } else if (J.rota) {
     let resta = (J.longe = J.rota.length > 6 ? RUN_SPEED : WALK_SPEED + 0.3) * dt;
@@ -2849,13 +3107,16 @@ function currentLocation() {
         return;
       }
     }
-  } else if (!D.k && !pointInPolygon(P.x, -P.z, c.desloca(D.B.p, 1.5))) {
-    clearLayer();
-    J.andar = null;
-    J.infos = [];
-    c.sai(false);
-    S.render.localClippingEnabled = true;
-    J.luzEm = null;
-    clipBuildings();
-  }
+  } else if (!D.k && !pointInPolygon(P.x, -P.z, c.desloca(D.B.p, 1.5))) leaveGroundFloor();
+}
+
+function leaveGroundFloor() {
+  clearLayer();
+  J.andar = null;
+  J.sala = null;
+  J.infos = [];
+  c.sai(false);
+  S.render.localClippingEnabled = true;
+  J.luzEm = null;
+  clipBuildings();
 }

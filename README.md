@@ -29,6 +29,8 @@ See [architecture](docs/architecture.md), [testing](docs/testing.md), [performan
 | `npm run test:models` | Check models and produce visual evidence |
 | `npm run test:screens` | Browser and GLB validation suite |
 | `npm run test:random` | Exercise randomized generation |
+| `npm run test:mobile` | Exercise the standalone mobile route |
+| `npm run generate:mobile-floors` | Rebuild standalone mobile floor data |
 | `npm run generate:houses`, `generate:buildings`, `generate:floors` | Rebuild generated houses, buildings or floors |
 | `npm run generate:assets` | Export code-built furniture; requires the running site |
 | `npm run models:optimize` | Generate ignored optimized models and their index |
@@ -40,9 +42,15 @@ See [architecture](docs/architecture.md), [testing](docs/testing.md), [performan
 
 Floor generation also needs the site on port 8123. Generated files are overwritten; inspect changes before committing. The same generator code and parameters must produce the same result; changing the model catalog can change selection.
 
+The mobile floor generator also requires the site on port 8123 and overwrites `site/data/mobile-floors/`; review generated changes.
+
 ## Playing and visuals
 
 Open **Quarteirão** or **Bairro**, then **Jogar**. Move with WASD or arrows (Shift runs), click to move or interact, and use Space for the nearest interaction. Q/E rotate the camera, the wheel zooms, C changes camera, N/L/M control night, lights and sound, P changes wall mode, B opens the neighborhood map, and Esc closes panels or leaves play.
+
+The standalone portrait route at http://127.0.0.1:8123/celular.html opens directly into the neighborhood game, without the editor. Tap to walk, use furniture or enter a building; hold and drag to follow a finger; pinch or rotate with two fingers to change the view. The action button offers nearby interactions, and the map allows travel. Options include night, sound and room light. A short first-use tutorial introduces tap and hold; its completion is stored locally when storage is available.
+
+This route adapts Jo?o?s [PR #6](https://github.com/ijoaum/interior-engine/pull/6), commit `5f7959976386dc4ee2dfb21c255d7806cc53aa63`, to the current application. Mobile performance and loading times depend on device and browser and have not been established by this documentation.
 
 **Paredes** selects a persistent wall mode across the editor and game without changing GLB exports:
 
@@ -75,6 +83,7 @@ City-block outlines are © OpenStreetMap contributors (ODbL); keep the on-screen
 npm run generate:houses
 npm run generate:buildings
 npm run generate:floors   # requires the site on port 8123
+npm run generate:mobile-floors # requires the site on port 8123
 npm run generate:assets   # requires the site on port 8123
 npm run models:optimize
 node tools/icons.cjs
