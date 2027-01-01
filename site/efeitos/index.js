@@ -18,6 +18,7 @@
 // porque o editor de interiores, que não tem névoa, usa o mesmo three.js.
 // S.cam pode ser ortográfica ou de perspectiva, e pode trocar a qualquer momento. Um módulo que falha não derruba os outros.
 import * as T from 'three';
+import { cede } from './trabalho.js';
 
 const ORDEM = ['ceu', 'materiais', 'vegetacao', 'agua', 'cenario', 'particulas', 'vida', 'som', 'reflexos', 'visibilidade', 'pos'];
 const CHAVE = 'editor-visual-v1', $ = id => document.getElementById(id);
@@ -59,11 +60,21 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   T.Material.prototype.onBeforeCompile = function (s) { F.injeta(s); };
   F.grupo.name = 'efeitos'; S.mundo.add(F.grupo); S.fx = F; window.fx = F;
 
+  // A qualidade que vai valer, para os módulos já começarem por ela
+  const comeco = inicial === 'personalizada' ? salvo.q : PREDEF[inicial]; F.comeca = { ...comeco, nivel: inicial === 'desligada' ? 0 : ITENS.some(k => comeco[k]) ? 2 : 1 };
+  // Enquanto os módulos montam, a tela mostra a cena sem efeitos, uma vez só e já compilada
+  const R = S.render, paralelo = !!gl.getExtension('KHR_parallel_shader_compile'), FALTA = {}, usados = new WeakSet(); let vista = null, ambiente = null;
+  R.debug.checkShaderErrors = url.has('depura');      // conferir cada shader espera o driver e anula a compilação em paralelo
+  if (paralelo) {
+    naoEspera(); ambiente = new T.PMREMGenerator(R); apronta(seco(() => ambiente.fromScene(new T.Scene(), .02, .1, 50).dispose(), null)).catch(() => { });      // os shaders do mapa de ambiente, que ceu.js usa já no primeiro passo
+    F.desenha = () => { vista ||= apronta(seco(() => R.render(S.cena, S.cam), [])).catch(() => { }).then(() => { const v = F.grupo.visible; F.grupo.visible = false; R.render(S.cena, S.cam); F.grupo.visible = v; }); };
+  }
   const so = url.get('so')?.split(',');      // ?so=ceu,pos liga só esses módulos, para testar
   const prontos = await Promise.allSettled(ORDEM.map(k => so && !so.includes(k) ? null : import(`./${k}.js`)));
   // Um módulo por vez, devolvendo a página entre um e outro
   const respira = () => new Promise(f => setTimeout(f)); let pronto = false;
   for (const [i, k] of ORDEM.entries()) { const r = prontos[i]; if (r.status === 'rejected') { console.error('efeito ' + k, r.reason); continue; } if (r.value) try { F.modulos[k] = r.value.cria(F) || {}; } catch (x) { console.error('efeito ' + k, x); } await respira(); }
+  await vista;
 
   const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(salvo)); } catch { } };
   let noite = null, antes = 0, voltas = 0, frio = false;      // frio: há shaders por compilar
@@ -122,23 +133,61 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
     todos('passo', dt, u.uTempo.value); if (frio) { frio = false; F.aquece(); }
     adapta(ms, agora); if (++voltas % 30 === 0) mostra(); S.sujo = true;
   };
-  // Compila os shaders que faltam nas threads do driver, sem travar a página. Enquanto isso, o último quadro continua na tela.
-  const alvo = new T.WebGLRenderTarget(1, 1); let aquecendo = null, denovo = false;
-  S.render.debug.checkShaderErrors = url.has('depura');      // conferir cada shader espera o driver e anula a compilação em paralelo
-  const compila = raiz => {
-    const R = S.render, volta = R.getRenderTarget(); S.cena.onBeforeRender(R, S.cena, S.cam);      // põe os cortes nas malhas fundidas
-    R.setRenderTarget(simples() ? null : alvo); try { return R.compileAsync(raiz, S.cam, S.cena); } finally { R.setRenderTarget(volta); }
-  };
+  // Segura o último quadro na tela até a promessa acabar, sem travar a página: shaders compilando, vegetação sendo calculada
+  let aquecendo = null, compilando = null, denovo = false; const seguros = new Set(), dorme = ms => new Promise(f => setTimeout(f, ms));
+  F.segura = p => { const q = Promise.race([Promise.resolve(p).catch(() => { }), dorme(10000)]).then(() => { seguros.delete(q); if (!seguros.size) { aquecendo = null; antes = 0; S.sujo = true; } }); seguros.add(q); return aquecendo = q; };
+  // Quadro seco: percorre o quadro inteiro (sombras, cena e pós) como se fosse desenhar, mas para cada objeto logo depois de o three.js criar o programa.
+  // Assim os shaders começam a compilar nas threads do driver com as luzes, os cortes e o alvo certos, e nada aparece na tela. mais: [material, objeto] fora da vista.
+  // Devolve os programas que ainda não foram usados.
+  function seco(desenha, mais) {
+    const falta = () => { throw FALTA; }, um = R.renderBufferDirect, erros = R.debug.checkShaderErrors, sombraNova = R.shadowMap.needsUpdate, volta = R.getRenderTarget(), luzes = [], velhos = R.info.programs.map(p => [p, p.getUniforms]), gls = {};
+    const poe = (n, f) => { gls[n] = Object.getOwnPropertyDescriptor(gl, n); gl[n] = f; };
+    S.cena.traverse(o => { if (o.isLight && o.shadow) { luzes.push([o.shadow, o.shadow.needsUpdate]); o.shadow.needsUpdate = true; } });
+    try {
+      for (const [p] of velhos) p.getUniforms = falta; poe('getProgramInfoLog', falta); for (const n of ['clear', 'clearBufferfv', 'clearBufferiv', 'clearBufferuiv', 'clearBufferfi', 'blitFramebuffer', 'invalidateFramebuffer', 'drawElements', 'drawArrays', 'drawRangeElements', 'drawElementsInstanced', 'drawArraysInstanced']) poe(n, () => { });
+      R.renderBufferDirect = (cam, cena, ...r) => { try { um(cam, cena, ...r); } catch (x) { if (x !== FALTA) throw x; } if (mais && cena === S.cena) { const l = mais; mais = null; for (const [m, o] of l) R.renderBufferDirect(cam, cena, o.geometry, m, o, null); } };
+      R.debug.checkShaderErrors = R.shadowMap.needsUpdate = true; desenha();
+    } finally {
+      R.renderBufferDirect = um; R.debug.checkShaderErrors = erros; for (const [p, f] of velhos) p.getUniforms = f; for (const n in gls) if (gls[n]) Object.defineProperty(gl, n, gls[n]); else delete gl[n];
+      for (const [l, v] of luzes) l.needsUpdate = v; R.shadowMap.needsUpdate = sombraNova; R.setRenderTarget(volta);
+    }
+    return R.info.programs.filter(p => !usados.has(p));
+  }
+  // Espera os programas ficarem prontos e lê os uniforms de cada um, alguns por vez: é a parte que só pode ser feita aqui
+  async function apronta(l) {
+    for (; l.some(p => p.program && !p.isReady());) await new Promise(f => setTimeout(f, 10)); let t = performance.now();
+    for (const p of l) if (p.program && !usados.has(p)) { usados.add(p); p.getUniforms(); p.getAttributes(); if (performance.now() - t > 8) { await cede(); t = performance.now(); } }
+  }
+  // O que aparece sem passar pelo quadro seco não trava o desenho: o objeto entra alguns quadros depois, quando o shader dele ficar pronto
+  function naoEspera() {
+    const um = R.renderBufferDirect, le = gl.getProgramParameter; let pula = false; gl.getProgramParameter = (p, q) => { if (pula && q === gl.ACTIVE_UNIFORMS && !le.call(gl, p, 37297)) throw FALTA; return le.call(gl, p, q); };      // 37297: COMPLETION_STATUS_KHR
+    R.renderBufferDirect = (cam, cena, ...r) => { pula = !cena || cena === S.cena; try { um(cam, cena, ...r); } catch (x) { if (x !== FALTA) throw x; S.sujo = true; if (!cena) queueMicrotask(() => { R.shadowMap.needsUpdate = true; }); } finally { pula = false; } };
+  }
+  const malhas = (raiz, f = () => true) => { const l = []; raiz.traverse(o => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) for (const m of [o.material].flat()) if (m && f(o, m)) l.push([m, o]); }); return l; };
+  const compila = (mais = malhas({ traverse: f => S.cena.traverseVisible(f) }, o => o.layers.test(S.cam.layers))) => { F.modulos.vegetacao?.cortes?.(); return seco(() => { R.setRenderTarget(null); if (simples()) R.render(S.cena, S.cam); else F.modulos.pos.desenha(); }, mais); };
   F.aquece = () => {
-    if (!F.nivel || !gl.getExtension('KHR_parallel_shader_compile')) return Promise.resolve(); if (aquecendo) { denovo = true; return aquecendo; }
-    let p; try { p = compila(S.cena); } catch (x) { console.error('efeito aquece', x); p = Promise.resolve(); }
-    return aquecendo = Promise.race([p.catch(() => { }), new Promise(f => setTimeout(f, 10000))]).then(() => { aquecendo = null; antes = 0; S.sujo = true; if (denovo) { denovo = false; return F.aquece(); } });
+    if (!F.nivel || !paralelo || !pronto) return Promise.resolve(); if (compilando) { denovo = true; return compilando; }
+    compilando = F.segura((async () => { do { denovo = false; await apronta(compila()); } while (denovo); })().catch(x => console.error('efeito aquece', x)).finally(() => { compilando = null; })); return compilando;
   };
   // O mesmo, para algo que ainda não está à vista: o desenho continua, e quem chamou mostra quando a promessa termina
-  F.aqueceFora = raiz => {
-    if (!F.nivel || !gl.getExtension('KHR_parallel_shader_compile')) return Promise.resolve(); let p; try { p = compila(raiz); } catch (x) { console.error('efeito aquece', x); return Promise.resolve(); }
-    return Promise.race([p.catch(() => { }), new Promise(f => setTimeout(f, 6000))]);
-  };
+  F.aqueceFora = raiz => { if (!F.nivel || !paralelo || !pronto) return Promise.resolve(); try { return Promise.race([apronta(compila(malhas(raiz))).catch(() => { }), dorme(6000)]); } catch (x) { console.error('efeito aquece', x); return Promise.resolve(); } };
+  // Com a cena parada na tela, deixa pronto o que o jogo vai pedir: os módulos, o personagem e os shaders com corte. Um passo curto por vez, só com o navegador à toa.
+  // Qualquer gesto adia o próximo passo, e entrar no jogo encerra. Os clones ficam guardados, porque o three.js apaga o programa que ninguém usa.
+  let mexeu = 0; for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove']) addEventListener(e, () => { mexeu = performance.now(); }, { passive: true, capture: true });
+  const ocioso = async () => { for (;;) { await new Promise(f => (window.requestIdleCallback || setTimeout)(f)); if (S.jogo) throw FALTA; if (pronto && F.nivel && !aquecendo && !document.hidden && !S.dentro && !$('quarteirao').hidden && !$('qjoga')?.disabled && performance.now() - mexeu > 1500) return; await dorme(500); } };
+  async function adianta() {
+    const extra = []; await dorme(1500); await ocioso(); await import('../jogo.js'); await ocioso(); if (navigator.userActivation?.hasBeenActive) (await import('../acoes.js')).esquenta(); await ocioso(); const { Personagem } = await import('../personagem.js'), p = await Personagem.cria(), { pele } = await import('./materiais.js');
+    await ocioso(); pele(F, p.mats.pele); await apronta(compila(malhas(p.g))); extra.push(p);
+    // [grupos, quantos planos de corte]: o que ainda está escondido (chuva, névoa, grama de longe), as ruas e muros, que abrem em dois planos, e as torres, em um. Os fundidos abrem dos dois jeitos
+    const tem = new Set(), lista = [], de = n => F.grupo.children.filter(g => g.name === n), torres = [...S.predios.values()]; for (const [gs, n] of [[[F.grupo], 0], [[...S.fixos.slice(1), ...de('vegetacao'), ...de('fundidos')], 2], [[...torres, ...de('fundidos')], 1]]) for (const g of gs) g.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine && !o.isSprite) return; const m = o.userData.inteiro || o.material, k = m.uuid + o.castShadow + n; if (m.isMaterial && !tem.has(k)) { tem.add(k); lista.push([o, m, n]); } });
+    for (let i = 0; i < lista.length; i += 8) {
+      await ocioso(); const l = lista.slice(i, i + 8).map(([o, m, n]) => { if (!n) return [m, o, o.material]; const c = m.clone(); c.name = m.name; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.clippingPlanes = Array.from({ length: n }, () => new T.Plane(new T.Vector3(0, -1, 0), 1e4)); c.clipIntersection = n > 1; c.clipShadows = n < 2; extra.push(c); return [c, o, o.material]; }), local = R.localClippingEnabled;
+      let r; R.localClippingEnabled = true; for (const [c, o] of l) o.material = c; try { r = compila(l.map(([c, o]) => [c, o])); } finally { for (const [, o, m] of l) o.material = m; R.localClippingEnabled = local; } await apronta(r);
+    }
+    F.adiantado = extra;
+  }
+  // Trocas que mudam muitos shaders de uma vez (jogo, prédio aberto, câmera) passam pelo quadro seco antes de desenhar. O passo(1) faz materiais.js já pôr o remendo da pele do personagem
+  let cara = ''; const passo = F.passo; F.passo = agora => { if (pronto && F.nivel) { const c = [!!S.jogo, S.dentro?.id, S.cam.id, R.localClippingEnabled].join(); if (c !== cara) { cara = c; frio = true; chama('materiais', F.modulos.materiais || {}, 'passo', 1); } } passo(agora); };
   F.desenha = () => { if (!pronto || aquecendo) { S.sujo = true; return; } feitos++; if (!simples()) { chama('pos', F.modulos.pos, 'desenha'); if (!F.modulos.pos.quebrou) return; S.render.setRenderTarget(null); S.render.toneMapping = T.NeutralToneMapping; } S.render.render(S.cena, S.cam); };
 
   // Painel "Visual". Clique ou toque solta o foco, para as teclas voltarem ao jogo; pelo teclado (detail 0) o foco fica, para seguir navegando.
@@ -165,5 +214,5 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO }) {
   addEventListener('keydown', e => { if (e.key === 'Escape' && !caixa.hidden && !$('quarteirao').hidden) { e.stopImmediatePropagation(); mostraPainel(false); } }, true);
   document.querySelector('#quarteirao .qcam').append(abre); $('qarea').append(caixa, fps);
   for (const k in F.modulos) { chama(k, F.modulos[k], 'refez'); await respira(); }
-  pronto = true; F.poeQualidade(inicial === 'personalizada' ? salvo.q : inicial); return F;
+  pronto = true; F.poeQualidade(inicial === 'personalizada' ? salvo.q : inicial); if (paralelo && !so) adianta().catch(x => { if (x !== FALTA) console.warn('efeito adianta', x); }); return F;
 }

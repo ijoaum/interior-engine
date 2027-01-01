@@ -13,6 +13,10 @@ if ('serviceWorker' in navigator && !local) addEventListener('load', async () =>
   } catch (x) { console.warn('app', x); }
 });
 
+// Com o editor já na tela e parado, baixa e prepara os módulos que o quarteirão vai pedir. Nenhum roda antes da hora: só o clique fica mais rápido
+const PROXIMOS = ['quarteirao', 'quarteirao-dados', 'plantas-torre', ...['index', 'trabalho', 'tarefas', 'vegetacao-calculo', 'ceu', 'materiais', 'vegetacao', 'agua', 'cenario', 'particulas', 'vida', 'som', 'reflexos', 'visibilidade', 'cache', 'pos'].map(n => 'efeitos/' + n)];
+if (!navigator.connection?.saveData) addEventListener('load', () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => document.head.append(...PROXIMOS.map(n => el('link', { rel: 'modulepreload', href: `./${n}.js` })))), 1500));
+
 let convite = null; const botoes = ['#novo', '#qsorteia'].map(s => { const b = el('button', { type: 'button', textContent: 'Instalar app', hidden: true }); b.className = 'instala'; b.onclick = instala; document.querySelector(s).before(b); return b; });
 const mostraBotoes = v => botoes.forEach(b => { b.hidden = !v; });
 const faixa = el('section', { id: 'convite', hidden: true }); faixa.setAttribute('aria-label', 'Instalar como app'); document.body.append(faixa);
