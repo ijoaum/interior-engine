@@ -24,10 +24,23 @@ const celular = {
   },
   // Nome do prédio em cima, andar e cômodo embaixo
   lugar(nome, ...resto) { const r = resto.filter(Boolean).join(' · '), k = nome + '|' + r; if (k === chaveLugar) return; chaveLugar = k; $('jlugar').replaceChildren(el('b', { textContent: nome }), ...(r ? [' ', el('small', { textContent: r })] : [])); },
-  acao(a) { const b = $('jacao'), k = a ? a.texto + '|' + (a.nome || '') : ''; b.onclick = a && (() => { b.blur(); b.hidden = true; chaveAcao = ''; celular.fecha(); celular.tocou(); a.faz(); }); if (k === chaveAcao) return; chaveAcao = k; b.hidden = !a; if (a) b.replaceChildren(el('b', { textContent: a.texto }), ...(a.nome ? [' ', el('span', { textContent: a.nome })] : [])); },
+  acao(a) { const b = $('jacao'), k = a ? a.texto + '|' + (a.nome || '') : ''; b.onclick = a && (() => { b.blur(); b.hidden = true; chaveAcao = ''; celular.fecha(); a.faz(); }); if (k === chaveAcao) return; chaveAcao = k; b.hidden = !a; if (a) b.replaceChildren(el('b', { textContent: a.texto }), ...(a.nome ? [' ', el('span', { textContent: a.nome })] : [])); },
   // Fecha o que estiver aberto por cima do jogo e diz se havia algo
   fecha() { const m = $('jmenu'), v = !m.hidden; m.hidden = true; $('babre').ariaExpanded = 'false'; return jogo.fechaPainel() || v; },
-  tocou() { $('dica').hidden = true; }
+  // Toque ou dedo segurado no chão, para o tutorial avançar
+  tocou(jeito) { tutorial.fez(jeito); }
+};
+
+/* ---------- Mini tutorial: os dois jeitos de andar ---------- */
+// Cada passo sai quando a pessoa faz o gesto. Quem não experimentar o segundo também fica livre dele depois de alguns toques.
+const tutorial = {
+  CHAVE: 'bairro-celular-tutorial', PASSOS: { toque: ['Toque', 'num lugar e o personagem vai até lá'], segura: ['Ou segure', 'e ele segue o seu dedo'] }, falta: [], toques: 0, troca: false,
+  comeca() { try { if (localStorage.getItem(this.CHAVE)) return; } catch { } this.falta = ['toque', 'segura']; this.mostra(); },
+  mostra() { const d = $('dica'), p = this.falta[0]; d.hidden = !p; this.toques = 0; this.troca = false; if (!p) { try { localStorage.setItem(this.CHAVE, '1'); } catch { } return; } d.className = p; $('dtexto').replaceChildren(el('b', { textContent: this.PASSOS[p][0] }), ' ' + this.PASSOS[p][1]); },
+  fez(jeito) {
+    if (!this.falta.length || this.troca) return; const atual = this.falta[0], feito = this.falta.includes(jeito); if (jeito === 'toque' && atual === 'segura' && ++this.toques >= 4) { this.falta = []; return this.mostra(); } if (!feito) return;
+    this.falta = this.falta.filter(p => p !== jeito); if (jeito !== atual) return; this.troca = true; $('dica').classList.add('feito'); setTimeout(() => this.mostra(), 900);
+  }
 };
 
 /* ---------- Resolução: baixa se o aparelho não acompanhar ---------- */
@@ -50,7 +63,7 @@ function falhou(x) { console.error(x); $('abre').hidden = false; $('abre').class
   const api = { celular, andar: async (id, k) => k ? le(`${id}-${k}`) : (await terreos)[id], preparaPiso: e => e, desenhaPiso: e => desenhaPiso(e), lePiso };
   await QUADRA.mostra(true, api, true); await passo(.75, 'Preparando o personagem…'); await QUADRA.joga(); if (!window.jogo) throw Error('o jogo não começou'); await passo(1);
   $('qcena').addEventListener('webglcontextlost', e => { e.preventDefault(); $('abre').hidden = false; $('abre').classList.add('erro'); $('etapa').textContent = 'O celular fechou o jogo para liberar memória.'; });
-  $('abre').hidden = true; $('dica').hidden = false; ajustaResolucao();
+  $('abre').hidden = true; tutorial.comeca(); ajustaResolucao();
 })().catch(falhou);
 $('denovo').onclick = () => location.reload();
 window.celular = { ...celular, MODULOS };
