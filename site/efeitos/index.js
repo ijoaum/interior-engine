@@ -18,7 +18,7 @@
 // S.cam pode ser ortográfica ou de perspectiva, e pode trocar a qualquer momento. Um módulo que falha não derruba os outros.
 import * as T from 'three';
 
-const ORDEM = ['ceu', 'materiais', 'vegetacao', 'agua', 'cenario', 'particulas', 'vida', 'som', 'pos'];
+const ORDEM = ['ceu', 'materiais', 'vegetacao', 'agua', 'cenario', 'particulas', 'vida', 'som', 'reflexos', 'visibilidade', 'pos'];
 const CHAVE = 'editor-visual-v1', $ = id => document.getElementById(id);
 const el = (t, p = {}, ...f) => { const e = Object.assign(document.createElement(t), p); e.append(...f); return e; };
 const PREDEF = {
