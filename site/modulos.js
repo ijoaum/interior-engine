@@ -210,6 +210,8 @@ export function criarComodo(c, vaos = [], e = 10) {
     const faz = (geo, n) => { const q = new T.Mesh(geo, material(c.parede)); q.name = n; q.receiveShadow = true; if (nx) { q.rotation.y = -Math.PI / 2; q.position.set(cm(x + e), 0, 0); } else q.position.set(0, 0, cm(z)); o.add(q); };
     const b0 = new T.Shape(); ret(b0, ini, fim, -8, 8);
     faz(new T.ExtrudeGeometry(s, { depth: cm(e), bevelEnabled: false }), 'cheia'); faz(new T.ExtrudeGeometry(b0, { depth: cm(e), bevelEnabled: false }), 'baixa'); faz(new T.ExtrudeGeometry(m, { depth: cm(e), bevelEnabled: false }), 'meia');
+    // medidas em metros para o modo das paredes. Fica fora de userData, que iria parar no GLB.
+    o.muro = { nx, nz, giro, H: cm(H), cor: c.parede, r: nx ? [x, ini, x + e, fim].map(cm) : [ini, z, fim, z + e].map(cm), dentro: [0, cm(nx ? D : W)], vaos: vaos.filter(v => v[0] === giro).map(v => [Math.max(v[1], ini + 1), Math.min(v[2], fim - 1), Math.max(v[3], 0), Math.min(v[4], H - 1)].map(cm)).filter(v => v[1] > v[0] && v[3] > v[2]) };
     o.userData = { nx, nz, giro, comp: fim - ini, pe: nx ? [cm(x + e / 2), -.035, cm((ini + fim) / 2)] : [cm((ini + fim) / 2), -.035, cm(z + e / 2)] }; g.add(o); alturaParede(o, 0);
   }
   return g;
@@ -233,4 +235,104 @@ export function compacta(g, fixa) {
     b.userData.fixa = !!fixa; const q = new T.Mesh(b, l[0].material); q.castShadow = l[0].castShadow; q.receiveShadow = l[0].receiveShadow; q.renderOrder = l[0].renderOrder; r.add(q);
   }
   g.traverse(o => { if (o.geometry && !o.geometry.userData.fixa) o.geometry.dispose(); }); return r;
+}
+
+/* ---------- Modo das paredes ---------- */
+// Uma escolha só, que vale para o editor, o quarteirão e o jogo e fica gravada no navegador. ?paredes=inteiras no endereço fixa o modo sem gravar.
+export const MODOS_PAREDE = [['inteiras', 'Inteiras', 'Todas até em cima'], ['automatico', 'Automático', 'Baixam só as que tapam o cômodo'], ['cortadas', 'Cortadas', 'As da frente somem ou ficam pela metade'], ['baixas', 'Baixas', 'Só o rodapé, para ver a planta']];
+const CHAVE_PAREDE = 'editor-paredes-v1', ehModo = m => MODOS_PAREDE.some(x => x[0] === m), ouvintes = new Set();
+let modo = 'automatico'; try { modo = [new URLSearchParams(location.search).get('paredes'), localStorage.getItem(CHAVE_PAREDE)].find(ehModo) || modo; } catch { }
+export const modoParede = () => modo, aoMudarParede = f => { ouvintes.add(f); };
+export function mudaParede(m) { if (!ehModo(m) || m === modo) return; modo = m; try { localStorage.setItem(CHAVE_PAREDE, m); } catch { } for (const f of ouvintes) f(m); }
+export const proximaParede = () => { const i = MODOS_PAREDE.findIndex(x => x[0] === modo), n = MODOS_PAREDE[(i + 1) % MODOS_PAREDE.length]; mudaParede(n[0]); return n[1]; };
+
+// Tamanho do trecho de a até b que fica dentro do contorno convexo p
+export function trecho(a, b, p) { let u = 0, v = 1; const dx = b[0] - a[0], dz = b[1] - a[1], s = Math.sign(p.reduce((m, q, i) => { const e = p[(i + 1) % p.length]; return m + q[0] * e[1] - e[0] * q[1]; }, 0)); for (let i = 0; i < p.length; i++) { const q = p[i], e = p[(i + 1) % p.length], nx = -(e[1] - q[1]) * s, nz = (e[0] - q[0]) * s, k = (a[0] - q[0]) * nx + (a[1] - q[1]) * nz, m = dx * nx + dz * nz; if (Math.abs(m) < 1e-9) { if (k < 0) return 0; } else if (m > 0) u = Math.max(u, -k / m); else v = Math.min(v, -k / m); if (u >= v) return 0; } return (v - u) * Math.hypot(dx, dz); }
+// Área do chão tapada por algo de altura até d / 1,42: o retângulo r esticado d metros na direção da câmera
+export function sombraDe([x0, z0, x1, z1], f, d) { const X = f[0] * d, Z = f[1] * d, sx = X > 0, sz = Z > 0, a = sx ? x0 : x1, b = sx ? x1 : x0, e = sz ? z0 : z1, g = sz ? z1 : z0; return [[a, e], [b, e], [b + X, e + Z], [b + X, g + Z], [a + X, g + Z], [a, g]]; }
+export const LADOS = { 0: ([a, b, e]) => [[a, b], [e, b]], 180: ([a, , e, g]) => [[a, g], [e, g]], 90: ([a, b, , g]) => [[a, b], [a, g]], 270: ([, b, e, g]) => [[e, b], [e, g]] };
+// Paredes que ficam entre a câmera (direção f) e os cômodos olhados. salas: [{ id, r: [x0, z0, x1, z1] }] em metros; alvos: uma parte delas.
+export function paredesNaFrente(salas, alvos, f) {
+  const areas = alvos.map(({ r: [a, b, c, d] }) => sombraDe([a + .2, b + .2, c - .2, d - .2], f, 3.4)), perto = alvos.map(({ r: [a, b, c, d] }) => [Math.min(a, a + f[0] * 3.4), Math.min(b, b + f[1] * 3.4), Math.max(c, c + f[0] * 3.4), Math.max(d, d + f[1] * 3.4)]), baixas = new Set(), linhas = [];
+  for (const s of salas) for (const k of [0, 90, 180, 270]) { const l = LADOS[k](s.r), [[a, b], [c, d]] = l; if (areas.some((p, i) => { const q = perto[i]; return a < q[2] && c > q[0] && b < q[3] && d > q[1] && trecho(a === c ? [a, b] : l[0], l[1], p) > .3; })) { baixas.add(`${s.id}:${k}`); linhas.push(l); } }
+  return { baixas, linhas, areas };
+}
+// Um pedaço da fachada, de a até b, acompanha a parede de dentro e também baixa quando é ele que tapa
+export function fachadaNaFrente(a, b, { linhas, areas }) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+  return linhas.some(l => { const [u, v] = l.map(q => (q[0] - a[0]) * t[0] + (q[1] - a[1]) * t[1]), [d, e] = l.map(q => Math.abs((q[0] - a[0]) * t[1] - (q[1] - a[1]) * t[0])); return d < .4 && e < .4 && Math.min(L, Math.max(u, v)) - Math.max(0, Math.min(u, v)) > Math.min(.3, L * .4); }) || areas.some(p => trecho(a, b, p) > Math.min(.3, L * .4));
+}
+
+// Sobe e baixa paredes sem refazer malhas. Cada item da lista é { chave, H, objs: [{ o, y, b }], paredes } e anda sozinho: os objs (a parede alta e o que está
+// preso nela) encolhem até o piso b, e o que fica é uma parede baixa com a capa clara. As paredes baixas, as capas e os rodapés do andar todo são duas malhas instanciadas.
+const BAIXA = .11, CAPA = .014, RODAPE = .07, TEMPO = 210, menosMovimento = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || {};
+let caixaUm, matCapa, matPe;
+export class Muros {
+  constructor(lista, mexeu = () => { }) {
+    this.g = new T.Group(); this.g.name = 'rodapes'; this.mexeu = mexeu; this.fixos = lista; this.soltos = []; this.presos = []; this.por = new Map(); this.vivo = true; this.pedido = 0; this.antes = 0; this.hit = { d: 0, chave: '', x: 0, z: 0 };
+    let nc = 0, np = 0; for (const w of lista) { w.v = w.alvo = 1; w.presos = []; w.paredes ||= []; this.por.set(w.chave, w); for (const m of w.paredes) this.parte(m), m.ic = nc, m.ip = np, nc += m.cheios.length * 2 + m.portas.length, np += m.cheios.length + m.portas.length; }
+    caixaUm ||= new T.BoxGeometry(1, 1, 1); matCapa ||= Object.assign(new T.MeshStandardMaterial({ color: '#f3efe6', roughness: .8 }), { name: 'Capa da parede' }); matPe ||= Object.assign(new T.MeshStandardMaterial({ roughness: .92 }), { name: 'Parede baixa' });
+    const faz = (m, n) => { const geo = caixaUm.clone(), q = new T.InstancedMesh(geo, m, Math.max(1, n)); q.count = n; q.frustumCulled = false; q.receiveShadow = true; q.instanceMatrix.array.fill(0); q.raycast = () => { }; geo.addEventListener('dispose', () => { this.vivo = false; cancelAnimationFrame(this.pedido); q.dispose(); }); this.g.add(q); return q; };
+    this.capas = faz(matCapa, nc); this.pes = faz(matPe, np); const c = new T.Color(); for (const w of lista) for (const m of w.paredes) { c.set((estilo.materiais[m.cor] || estilo.materiais.grafite).cor); for (let i = 0; i < m.cheios.length + m.portas.length; i++) this.pes.setColorAt(m.ip + i, c); }
+    for (const w of lista) this.aplica(w);
+  }
+  // Divide a parede entre as portas, que vão até o chão, e os trechos cheios
+  parte(m) {
+    m.eixo = m.nx ? 1 : 0; const fim = m.r[m.eixo + 2]; let u = m.r[m.eixo]; m.cheios = []; m.portas = [];
+    for (const [a, b] of m.vaos.filter(v => v[2] < BAIXA).sort((p, q) => p[0] - q[0])) { const a0 = m.deslize ? a + m.deslize[m.eixo] : a, b0 = m.deslize ? b + m.deslize[m.eixo] : b; if (b0 <= u) continue; if (a0 > u) m.cheios.push([u, a0]); m.portas.push([Math.max(u, a0), b0]); u = b0; } if (u < fim) m.cheios.push([u, fim]);
+  }
+  caixa(q, i, m, a, b, y0, y1, fora) {
+    const t = q.instanceMatrix.array, k = i * 16, e = m.eixo; if (y1 <= y0 || b <= a) { t.fill(0, k, k + 16); return; } let c = m.r[1 - e], d = m.r[3 - e]; if (fora) { const f = m.nx + m.nz > 0 ? d : c; c = Math.min(f, f + fora * (m.nx + m.nz)); d = c + fora; }
+    t[k] = e ? d - c : b - a; t[k + 5] = y1 - y0; t[k + 10] = e ? b - a : d - c; t[k + 12] = e ? (c + d) / 2 : (a + b) / 2; t[k + 13] = (y0 + y1) / 2; t[k + 14] = e ? (a + b) / 2 : (c + d) / 2; t[k + 15] = 1;
+  }
+  aplica(w) {
+    const e = w.v * w.v * (3 - 2 * w.v), topo = BAIXA + (w.H - BAIXA) * e, s = w.paredes.length ? topo / w.H : .02 + .98 * e; for (const l of [w.objs, w.presos]) for (const q of l) { q.o.scale.y = s; q.o.position.y = q.b + (q.y - q.b) * s; q.o.visible = w.v > 0; }
+    for (const m of w.paredes) {
+      let i = m.ic, j = m.ip; for (const [a, b] of m.cheios) { this.caixa(this.capas, i++, m, a, b, topo, topo + CAPA); this.caixa(this.capas, i++, m, Math.max(a, m.ponta0), Math.min(b, m.ponta1), 0, RODAPE, .008); this.caixa(this.pes, j++, m, a, b, -.08, w.v < 1 ? BAIXA : -.08); }
+      for (const [a, b] of m.portas) { this.caixa(this.capas, i++, m, a, b, topo, w.v > 0 ? topo + CAPA : topo); this.caixa(this.pes, j++, m, a, b, -.08, w.v < 1 ? 0 : -.08); }
+    } this.capas.instanceMatrix.needsUpdate = this.pes.instanceMatrix.needsUpdate = true;
+  }
+  // O que segue uma parede mas é refeito à parte, como portas e móveis: [{ chave, o, y, b }]
+  prende(l) { for (const q of this.presos) { q.o.scale.y = 1; q.o.position.y = q.y; } for (const w of this.fixos) w.presos.length = 0; this.presos = l; for (const q of l) { const w = this.por.get(q.chave); if (w) w.presos.push(q); } for (const w of this.fixos) if (w.presos.length) this.aplica(w); }
+  // Pedaços que baixam por conta própria e não têm parede baixa, como a fachada
+  junta(l) { for (const w of this.soltos) this.por.delete(w.chave); this.soltos = l; for (const w of l) { w.v = w.alvo = 1; w.presos = []; w.paredes = []; this.por.set(w.chave, w); } }
+  // baixa(chave) diz quem deve ficar baixa. ja: sem transição.
+  poe(baixa, ja) {
+    let anda = false; ja ||= menosMovimento.matches; for (const w of this.por.values()) { const a = baixa(w.chave) ? 0 : 1; if (a === w.alvo && (!ja || w.v === a)) continue; w.alvo = a; if (ja) { w.v = a; this.aplica(w); } anda = true; }
+    if (!anda) return; if (ja) this.mexeu(true); else if (!this.pedido) { this.antes = 0; this.pedido = requestAnimationFrame(this.passo); }
+  }
+  passo = agora => {
+    this.pedido = 0; if (!this.vivo) return; const d = Math.min(110, agora - (this.antes || agora - 16)) / TEMPO; this.antes = agora; let falta = false;
+    for (const w of this.por.values()) if (w.v !== w.alvo) { w.v = w.alvo ? Math.min(1, w.v + d) : Math.max(0, w.v - d); if (w.v !== w.alvo) falta = true; this.aplica(w); } this.mexeu(!falta); if (falta) this.pedido = requestAnimationFrame(this.passo);
+  };
+  // Continua de onde o conjunto anterior estava, para refazer as paredes no meio de um arraste sem pular
+  herda(m) { for (const w of this.fixos) { const a = m.por.get(w.chave); if (a && a.v !== w.v) { w.v = a.v; w.alvo = a.alvo; this.aplica(w); } } }
+  altura(chave) { return this.por.get(chave)?.v ?? 1; }
+  // Primeira parede em pé no caminho do raio: o que está atrás dela não pode ser clicado. Portas e janelas deixam passar.
+  acerta({ origin: o, direction: d }) {
+    const p = this.g.parent?.position, ox = o.x - (p?.x || 0), oy = o.y - (p?.y || 0), oz = o.z - (p?.z || 0); let melhor = Infinity; const h = this.hit;
+    for (const w of this.fixos) if (w.alvo && w.v > 0) for (const m of w.paredes) {
+      const r = m.r, ax = (r[0] - ox) / d.x, bx = (r[2] - ox) / d.x, ay = -oy / d.y, by = (m.H - oy) / d.y, az = (r[1] - oz) / d.z, bz = (r[3] - oz) / d.z, t0 = Math.max(Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz)), t1 = Math.min(Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz)); if (!(t1 > Math.max(t0, 0)) || t0 >= melhor || t0 < 0) continue;
+      let passa = false; const s = m.deslize ? m.deslize[m.eixo] : 0; for (const t of [t0, t1]) { const u = (m.eixo ? oz + d.z * t : ox + d.x * t) - s, y = oy + d.y * t; for (const v of m.vaos) if (u > v[0] && u < v[1] && y > v[2] && y < v[3]) { passa = true; break; } if (passa) break; }
+      if (!passa) { melhor = t0; h.chave = w.chave; }
+    } if (melhor === Infinity) return null; h.d = melhor; h.x = o.x + d.x * melhor; h.z = o.z + d.z * melhor; return h;
+  }
+}
+// Parede de um cômodo que está em (x, z), em metros, pronta para a lista de Muros
+export const muroEm = (o, x = 0, z = 0) => { const m = o.muro, r = m.r, d = [x, z], e = m.nx ? 1 : 0; return { ...m, r: [r[0] + x, r[1] + z, r[2] + x, r[3] + z], deslize: d, ponta0: m.dentro[0] + d[e], ponta1: m.dentro[1] + d[e] }; };
+
+/* ---------- Botão "Paredes" ---------- */
+// Um cômodo em miniatura, com as paredes de trás e as da frente na altura de cada modo
+const desenhoParede = m => { const sobe = (h, y0) => `M3 15V${15 - h}L12 ${y0 - h}L21 ${15 - h}V15L12 ${y0}Z`, t = m === 'baixas' ? 1.6 : 7.5, f = { inteiras: 7.5, automatico: 1.6, cortadas: 3.6, baixas: 1.6 }[m]; return `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="${sobe(t, 10.5)}" fill="currentColor" fill-opacity=".16"/><path d="${sobe(f, 19.5)}" fill="currentColor" fill-opacity=".5"/></svg>`; };
+export function menuParedes(b) {
+  const d = document, m = d.createElement('div'), ops = []; m.className = 'pmenu'; m.id = b.id + '-menu'; m.hidden = true; m.setAttribute('role', 'menu'); m.ariaLabel = 'Altura das paredes'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-controls', m.id);
+  const abre = (v, volta) => { m.hidden = !v; b.ariaExpanded = String(v); if (v) ops.find(o => o.value === modo).focus({ preventScroll: true }); else if (volta) b.focus({ preventScroll: true }); };
+  const mostra = () => { const n = MODOS_PAREDE.find(x => x[0] === modo)[1]; b.innerHTML = desenhoParede(modo) + '<span>Paredes</span>'; b.ariaLabel = 'Paredes: ' + n; b.title = 'Paredes: ' + n; for (const o of ops) { o.ariaChecked = String(o.value === modo); o.tabIndex = o.value === modo ? 0 : -1; } };
+  for (const [v, nome, dica] of MODOS_PAREDE) { const o = d.createElement('button'), t = d.createElement('span'), s = d.createElement('small'); o.type = 'button'; o.value = v; o.setAttribute('role', 'menuitemradio'); o.innerHTML = desenhoParede(v); t.textContent = nome; s.textContent = dica; t.append(s); o.append(t); o.onclick = () => { mudaParede(v); abre(false, true); if (d.body.classList.contains('jogando')) b.blur(); }; ops.push(o); m.append(o); }
+  b.onclick = () => abre(m.hidden);
+  // As teclas do menu não chegam ao editor nem ao jogo
+  m.onkeydown = e => { const i = ops.indexOf(d.activeElement), n = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: ops.length - 1 }[e.key]; if (n !== undefined) { e.preventDefault(); ops[(n + ops.length) % ops.length].focus(); } else if (e.key === 'Escape') abre(false, true); else if (e.key === 'Tab') return abre(false); e.stopPropagation(); };
+  b.onkeydown = e => { if (e.code === 'Space' || e.code === 'Enter') e.stopPropagation(); else if (e.key === 'Escape' && !m.hidden) { e.stopPropagation(); abre(false); } };
+  addEventListener('pointerdown', e => { if (!m.hidden && !m.contains(e.target) && !b.contains(e.target)) abre(false); }, true);
+  aoMudarParede(mostra); mostra(); abre(false); b.after(m);
 }

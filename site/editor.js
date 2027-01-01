@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { GLTFExporter } from './vendor/GLTFExporter.js';
-import { MODULOS, medidasDe, criarModulo, criarComodo, alturaParede, compacta, usarEstilo, estiloAtual, carregarAtlas, CENA_ATLAS, PARTES_ATLAS, GRUPOS, corDe, niveis } from './modulos.js';
+import { MODULOS, medidasDe, criarModulo, criarComodo, alturaParede, compacta, usarEstilo, estiloAtual, carregarAtlas, CENA_ATLAS, PARTES_ATLAS, GRUPOS, corDe, niveis, modoParede, mudaParede, aoMudarParede, menuParedes, paredesNaFrente, Muros, muroEm } from './modulos.js';
 import { PRONTOS, GRUPOS_PRONTOS } from './prontos.js';
 import { CASAS } from './casas.js';
 import { comLeve } from './moveis.js';
@@ -215,7 +215,7 @@ function sincroniza() {
   if (foco && !estado.salas?.some(s => s.id === foco)) foco = null; if (apto !== null && !estado.salas?.some(s => s.ap === apto)) apto = null;
   const C = estado.comodo, kc = JSON.stringify([C, estado.salas, estado.estilo, grade, foco, apto, aberturas(), estado.predio && [estado.predio.andar > 0, estado.predio.pilha]]);
   if (kc !== chaveComodo) {
-    if (comodo) { cena.remove(comodo); descarta(comodo); } comodo = criarTudo(); cena.add(comodo); chaveComodo = kc;
+    if (comodo) { cena.remove(comodo); descarta(comodo); } comodo = criarTudo(); cena.add(comodo); chaveComodo = kc; montaParedes();
     if (linhas) { cena.remove(linhas); linhas.geometry.dispose(); linhas = null; }
     if (grade && (!casa() || foco)) {
       const S = salasAbertas()[0], p = [], a = S.x / 100, b = S.y / 100, w = S.largura, d = S.profundidade; for (let x = 0; x <= w; x += 10) p.push(a + x / 100, .004, b, a + x / 100, .004, b + d / 100); for (let y = 0; y <= d; y += 10) p.push(a, .004, b + y / 100, a + w / 100, .004, b + y / 100);
@@ -230,7 +230,7 @@ function sincroniza() {
     const m = mundo(o); v.g.position.set(m.x / 100, m.z / 100, m.y / 100); v.g.rotation.y = m.giro * Math.PI / 180;
   }
   for (const [id, v] of vistos) if (!vivos.has(id)) { cena.remove(v.g); larga(v.g); vistos.delete(id); }
-  if (!arrasto && !pendente) empilha(); sombras(); marca(); pintar();
+  if (!arrasto && !pendente) empilha(); prendeParedes(); poeParedes(); sombras(); marca(); pintar();
 }
 function marca() {
   const o = sel && acha(sel); base.visible = arestas.visible = !!o; if (!o) return;
@@ -249,11 +249,46 @@ function atras(S, g, ate) {
   return (apto !== null ? salasAbertas() : estado.salas).some(q => q !== S && q.x < b + ex[1] - 5 && q.x + q.largura > a + ex[0] + 5 && q.y < d + ey[1] - 5 && q.y + q.profundidade > c + ey[0] + 5);
 }
 const alta = (S, g) => visivel(g) && (foco || !atras(S, g, ALCANCE));
+const noAberto = o => { const S = salaDe(o); return foco ? S.id === foco : apto === null || S.ap === apto; };
 function aparece(o) {
   if (o.sobre) return aparece(acha(o.sobre)); if (foco ? o.sala !== foco : apto !== null && salaDe(o).ap !== apto) return false; if (o.id === sel) return true; const M = MODULOS[o.modulo], C = salaDe(o);
+  if (!cortadas()) { if (M.apoio === 'teto') return !casa() || !!foco; const k = muroDe(o); return !k || !baixas.has(k); }
   if (daParede(o)) return alta(C, o.giro); if (M.apoio === 'teto') return !casa() || !!foco; if (M.apoio !== 'alto') return true;
   const l = limites(o); return !((l[4] < C.y + 3 && !alta(C, 0)) || (l[0] < C.x + 3 && !alta(C, 90)) || (l[5] > C.y + C.profundidade - 3 && !alta(C, 180)) || (l[1] > C.x + C.largura - 3 && !alta(C, 270)));
 }
+/* ---------- Altura das paredes ---------- */
+// "Cortadas" usa as regras de cima. Nos outros modos, Muros sobe e baixa cada parede com o que está preso nela; baixas guarda as chaves sala:giro.
+let muros = null, baixas = new Set(), sobCursor = null, querOlhar = null, esperaOlhar = 0, quartoParedes = 0, regraAntiga = false;
+const cortadas = () => regraAntiga || modoParede() === 'cortadas', emPe = (S, g) => cortadas() ? alta(S, g) : visivel(g) && !baixas.has(`${S.id}:${g}`);
+function muroDe(o) {                         // a parede em que o móvel está preso, ou null
+  while (o.sobre) o = acha(o.sobre); if (!suspenso(o)) return null; const C = salaDe(o); if (daParede(o)) return `${C.id}:${o.giro}`;
+  const l = limites(o), perto = { 0: l[4] < C.y + 3, 90: l[0] < C.x + 3, 180: l[5] > C.y + C.profundidade - 3, 270: l[1] > C.x + C.largura - 3 }, g = [o.giro, 0, 90, 180, 270].find(g => perto[g]); return g === undefined ? null : `${C.id}:${g}`;
+}
+const listaParedes = (w, entra = () => true) => (estado.salas ? w.children : [w]).flatMap(c => entra(c.userData.sala) ? c.children.filter(o => o.muro).map(o => ({ chave: `${c.userData.sala || ''}:${o.muro.giro}`, H: o.muro.H, objs: [{ o: o.children[0], y: 0, b: 0 }], paredes: [muroEm(o, c.position.x, c.position.z)] })) : []);
+function montaParedes() {
+  const antes = muros, abertas = new Set(salasAbertas().map(s => s.id)); muros = new Muros(listaParedes(comodo, id => !estado.salas || abertas.has(id)), () => { sombras(); pintar(); }); cena.add(muros.g);
+  if (antes) { muros.herda(antes); cena.remove(antes.g); descarta(antes.g); }
+}
+// O móvel escolhido continua à vista, mesmo com a parede dele baixa
+function prendeParedes() {
+  const l = []; if (!cortadas()) for (const o of estado.objetos) { const k = o.id === sel || o.sobre && acha(o.sobre).id === sel ? null : muroDe(o), g = k && vistos.get(o.id)?.g; if (g) l.push({ chave: k, o: g, y: g.position.y, b: 0 }); } muros.prende(l);
+}
+// O que se olha: o cômodo aberto, ou o do cursor e o do móvel escolhido. Sem nenhum, a casa toda.
+function poeParedes(ja) {
+  if (!muros) return; quartoParedes = quarto; const novo = !cortadas(), a = Math.PI / 4 + quarto * Math.PI / 2, abertas = salasAbertas(); muros.g.visible = novo; baixas = new Set();
+  if (modoParede() === 'automatico') {
+    const r = s => ({ id: s.id, r: [s.x / 100, s.y / 100, (s.x + s.largura) / 100, (s.y + s.profundidade) / 100] }), o = sel && acha(sel), olha = new Set(foco ? [] : [sobCursor, o && salaDe(o).id]), l = abertas.map(r), alvos = l.filter(s => olha.has(s.id)); baixas = paredesNaFrente(l, alvos.length ? alvos : l, [Math.sin(a), Math.cos(a)]).baixas;
+  }
+  const todas = modoParede() === 'baixas'; if (todas) for (const w of muros.fixos) baixas.add(w.chave); muros.poe(k => baixas.has(k), ja || !novo); pintar();
+}
+// Cômodo que está debaixo do cursor: o do móvel, o da parede em pé ou o do piso
+function salaSob(a) {
+  if (!casa()) return null; if (a) return salaDe(acha(a.id)).id; const w = !cortadas() && muros.acerta(raio.ray); if (w) return w.chave.split(':')[0];
+  const [x, y] = noPlano(0); return salasAbertas().find(s => x >= s.x && x <= s.x + s.largura && y >= s.y && y <= s.y + s.profundidade)?.id ?? null;
+}
+// Espera o cursor parar um instante no cômodo, para as paredes não piscarem no caminho
+function olha(id, ja) { if (id === querOlhar && !ja) return; querOlhar = id; clearTimeout(esperaOlhar); esperaOlhar = setTimeout(() => { if (sobCursor === id) return; sobCursor = id; if (modoParede() === 'automatico') poeParedes(); }, ja ? 0 : 140); }
+aoMudarParede(() => { if (!comodo) return; empilha(); prendeParedes(); poeParedes(); });
 /* ---------- Andares de baixo: juntos em poucas malhas e abertos na frente, como uma casa de bonecas ---------- */
 let pilhaG = null, chavePilha = '', quadroPilha = 0; const textos = new WeakMap(), camadas = new Map();
 function noTipo(t, k, fn) {                  // roda fn como se o andar k, do tipo t, estivesse aberto
@@ -263,12 +298,12 @@ function noTipo(t, k, fn) {                  // roda fn como se o andar k, do ti
 const textoDe = t => { const T0 = estado.predio.tipos[t]; if (!T0.salas) return JSON.stringify([estado.salas, estado.objetos]); if (!textos.has(T0)) textos.set(T0, JSON.stringify([T0.salas, T0.objetos])); return textos.get(T0); };
 const contornoPilha = () => { const p = estado.predio; return contorno(p.pilha.slice(0, p.andar + 1).flatMap(t => p.tipos[t].salas || estado.salas)); };
 function camadaDe(t, k) {
-  const c = JSON.stringify([((quarto % 4) + 4) % 4, k > 0, estado.estilo]) + textoDe(t); if (camadas.has(c)) { const g = camadas.get(c); camadas.delete(c); camadas.set(c, g); return g; }
+  const fechado = modoParede() === 'inteiras', c = JSON.stringify([((quarto % 4) + 4) % 4, k > 0, estado.estilo, fechado]) + textoDe(t); if (camadas.has(c)) { const g = camadas.get(c); camadas.delete(c); camadas.set(c, g); return g; }
   const azv = az; az = Math.PI / 4 + quarto * Math.PI / 2;
   const g = noTipo(t, k, () => {
     const g = new T.Group(), w = criarTudo(), usados = [], vistas = new Set();
-    for (const c of w.children) { const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, q = visivel(gi) ? 'cheia' : 'baixa'; if (!visivel(gi) && !atras(S, gi, 12)) vistas.add(S.id); for (const x of [...o.children]) if (x.name !== q) { o.remove(x); x.geometry.dispose(); } } }
-    g.add(w); for (const o of estado.objetos) { const S = salaDe(o); if (!vistas.has(S.id)) continue; const r = o.sobre ? acha(o.sobre) : o; if (suspenso(r) && !visivel(r.giro)) continue; const q = pega(o, true), m = mundo(o); usados.push(q); q.position.set(m.x / 100, m.z / 100, m.y / 100); q.rotation.y = m.giro * Math.PI / 180; g.add(q); }
+    for (const c of w.children) { const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, q = fechado || visivel(gi) ? 'cheia' : 'baixa'; if (!visivel(gi) && !atras(S, gi, 12)) vistas.add(S.id); for (const x of [...o.children]) if (x.name !== q) { o.remove(x); x.geometry.dispose(); } } }
+    g.add(w); for (const o of estado.objetos) { const S = salaDe(o); if (!vistas.has(S.id)) continue; const r = o.sobre ? acha(o.sobre) : o; if (fechado ? MODULOS[o.modulo].apoio !== 'abertura' || visivel(o.giro) : suspenso(r) && !visivel(r.giro)) continue; const q = pega(o, true), m = mundo(o); usados.push(q); q.position.set(m.x / 100, m.z / 100, m.y / 100); q.rotation.y = m.giro * Math.PI / 180; g.add(q); }
     g.traverse(o => { o.castShadow = o.receiveShadow = false; }); const r = compacta(g, true); usados.forEach(larga); return r;
   });
   az = azv; camadas.set(c, g); return g;
@@ -288,14 +323,14 @@ function pilares(p, k, G) {
 }
 function empilha() {
   quadroPilha = quarto; const p = estado.predio, mostra = inteiro() && !soAndar && p.andar > 0; if (!mostra) { if (pilhaG) { cena.remove(pilhaG); pilhaG = null; } chavePilha = ''; return; }
-  const c = JSON.stringify([quarto, p.pilha.slice(0, p.andar + 1), estado.estilo]) + [...new Set(p.pilha.slice(0, p.andar + 1))].map(textoDe).join(); if (c === chavePilha) return; chavePilha = c;
+  const c = JSON.stringify([quarto, p.pilha.slice(0, p.andar + 1), estado.estilo, modoParede() === 'inteiras']) + [...new Set(p.pilha.slice(0, p.andar + 1))].map(textoDe).join(); if (c === chavePilha) return; chavePilha = c;
   if (pilhaG) cena.remove(pilhaG); pilhaG = new T.Group(); const usadas = new Set();
   for (let k = 0; k < p.andar; k++) { const b = camadaDe(p.pilha[k], k), g = b.clone(); usadas.add(b); g.position.y = (k - p.andar) * PE / 100; const t = tampas(p, k); pilares(p, k, t); t.position.y = g.position.y; pilhaG.add(g, t); }
   const C = contornoPilha(), chao = new T.Mesh(new T.BoxGeometry((C.largura + 240) / 100, .2, (C.profundidade + 240) / 100), new T.MeshLambertMaterial({ color: '#7f9a78' })); chao.position.set((C.x + C.largura / 2) / 100, -p.andar * PE / 100 - .3, (C.y + C.profundidade / 2) / 100); pilhaG.add(chao);
   for (const [c, g] of camadas) if (camadas.size > 12 && !usadas.has(g)) { camadas.delete(c); g.traverse(o => o.geometry?.dispose()); }
   cena.add(pilhaG); pintar();
 }
-const girosVistos = C => { let g = [0, 90, 180, 270].filter(k => alta(C, k)); if (!g.length) g = [0, 90, 180, 270].filter(visivel); return g.length ? g : [0]; };
+const girosVistos = C => { let g = [0, 90, 180, 270].filter(k => emPe(C, k)); if (!g.length) g = [0, 90, 180, 270].filter(visivel); return g.length ? g : [0]; };
 function camera() {
   if (!comodo) return;
   const baixo = inteiro() && !soAndar ? estado.predio.andar * PE / 100 : 0, C = casa() ? baixo ? contornoPilha() : contorno(salasAbertas()) : unica(), w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, W = C.largura / 100, D = C.profundidade / 100, H = estado.comodo.altura / 100, X = C.x / 100, Z = C.y / 100;
@@ -309,9 +344,9 @@ function camera() {
   const sc = sol.shadow.camera; if (sc.right !== R) { Object.assign(sc, { left: -R, right: R, top: R, bottom: -R, far: 30 * k }); sc.updateProjectionMatrix(); const px = R > 7 ? 4096 : 2048; if (sol.shadow.mapSize.x !== px) { sol.shadow.mapSize.set(px, px); sol.shadow.map?.dispose(); sol.shadow.map = null; } sombras(); }
   for (const q of casa() ? comodo.children : [comodo]) {
     const S = casa() ? estado.salas.find(s => s.id === q.userData.sala) : unica(); q.visible = foco ? foco === S.id : apto === null || S.ap === apto;
-    for (const o of q.children) if (o.name.startsWith('parede_')) { const g = o.userData.giro; alturaParede(o, alta(S, g) ? 0 : !foco && casa() && (visivel(g) || atras(S, g, 12)) ? 2 : 1); }
+    for (const o of q.children) if (o.name.startsWith('parede_')) { const g = o.userData.giro; if (!cortadas()) o.children[1].visible = o.children[2].visible = false; else alturaParede(o, alta(S, g) ? 0 : !foco && casa() && (visivel(g) || atras(S, g, 12)) ? 2 : 1); }
   }
-  for (const o of estado.objetos) { const v = vistos.get(o.id); if (v) v.g.visible = aparece(o); }
+  for (const o of estado.objetos) { const v = vistos.get(o.id); if (v) { const k = !cortadas() && o.id !== sel && muroDe(o); v.g.visible = k ? noAberto(o) && muros.altura(k) > 0 : aparece(o); } }
   for (const b of $('nomes').children) { const S = b.dataset.a ? contorno(estado.salas.filter(s => s.ap === +b.dataset.a)) : estado.salas.find(s => s.id === b.dataset.s), v = new T.Vector3((S.x + S.largura / 2) / 100, 0, (S.y + S.profundidade / 2) / 100).project(cam); b.style.left = (v.x + 1) / 2 * w + 'px'; b.style.top = (1 - v.y) / 2 * h + 'px'; }
 }
 let comNomes = true;
@@ -322,11 +357,11 @@ function etiquetas() {
 const aptosDe = (l = estado.salas) => [...new Set(l.map(s => s.ap || 0))].filter(Boolean).sort((a, b) => a - b);
 function abreApto(a) { apto = a; abre(null); }
 const sobeNivel = () => { if (foco) abre(null); else if (apto !== null) abreApto(null); };
-function abre(id) { cancela(); foco = id; sel = null; pan.set(0, 0); zoom = 1; sincroniza(); ficha(); }
+function abre(id) { cancela(); foco = id; sobCursor = querOlhar = null; clearTimeout(esperaOlhar); sel = null; pan.set(0, 0); zoom = 1; sincroniza(); ficha(); }
 const calmo = matchMedia('(prefers-reduced-motion: reduce)');
 function quadro() {
   const alvo = Math.PI / 4 + quarto * Math.PI / 2, d = alvo - az;
-  if (d) { if (quadroPilha !== quarto) empilha(); sombras(); az = Math.abs(d) < .004 || calmo.matches ? alvo : az + d * .2; sujo = true; }
+  if (d) { if (quadroPilha !== quarto) empilha(); if (quartoParedes !== quarto) poeParedes(); sombras(); az = Math.abs(d) < .004 || calmo.matches ? alvo : az + d * .2; sujo = true; }
   if (sujo) { sujo = false; camera(); render.render(cena, cam); }
   requestAnimationFrame(quadro);
 }
@@ -352,7 +387,7 @@ let arrasto = null, pendente = null; const dedos = new Map(); let pinca = 0;
 function mira(e) { const r = canvas.getBoundingClientRect(); raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), cam); }
 function noPlano(z) { plano.constant = -z / 100; return raio.ray.intersectPlane(plano, P3) ? [P3.x * 100, P3.z * 100] : [0, 0]; }
 function alvo() {                           // testa as caixas de cada móvel, bem mais rápido que testar as malhas
-  const cx = new T.Box3(), p = new T.Vector3(); let r = null, melhor = 1e9; const testa = c => { cx.min.set(c[0] / 100, c[2] / 100, c[4] / 100); cx.max.set(c[1] / 100, c[3] / 100, c[5] / 100); return raio.ray.intersectBox(cx, p); };
+  const cx = new T.Box3(), p = new T.Vector3(); const w = !cortadas() && muros.acerta(raio.ray); let r = null, melhor = w ? (w.d + .06) ** 2 : 1e9; const testa = c => { cx.min.set(c[0] / 100, c[2] / 100, c[4] / 100); cx.max.set(c[1] / 100, c[3] / 100, c[5] / 100); return raio.ray.intersectBox(cx, p); };
   for (const o of estado.objetos) if (vistos.get(o.id)?.g.visible && testa(limites(o))) for (const c of caixas(o)) if (testa(c)) { const d = p.distanceToSquared(raio.ray.origin); if (d < melhor) { melhor = d; r = { id: o.id, x: p.x * 100, y: p.z * 100, z: p.y * 100 }; } }
   return r;
 }
@@ -373,7 +408,7 @@ function leva(o, dx, dy, dz, livre) {
   }
   if (!livre) ima(o);
 }
-function seleciona(id) { if (sel === id) return; sel = id; ficha(); marca(); pintar(); }
+function seleciona(id) { if (sel === id) return; sel = id; prendeParedes(); poeParedes(); ficha(); marca(); pintar(); }
 function comeca(modulo) {
   cancela(); const antes = JSON.stringify(estado), o = { id: novoId(), modulo, x: -9999, y: -9999, giro: 0, medidas: {}, materiais: {} };
   if (MODULOS[modulo].elevacao) o.elevacao = MODULOS[modulo].elevacao;
@@ -424,7 +459,7 @@ addEventListener('pointermove', e => {
     const sobre = document.elementFromPoint(e.clientX, e.clientY);
     if (sobre === canvas) segue(e); else if (pendente.dentro) { estado.objetos = estado.objetos.filter(o => o !== pendente.o); pendente.dentro = false; sel = null; sincroniza(); } return;
   }
-  if (!arrasto) { if (e.target === canvas && e.pointerType === 'mouse') { mira(e); canvas.style.cursor = alvo() ? 'grab' : ''; } return; }
+  if (!arrasto) { if (e.target === canvas && e.pointerType === 'mouse') { mira(e); const a = alvo(); canvas.style.cursor = a ? 'grab' : ''; olha(salaSob(a)); } return; }
   if (!arrasto.movido && Math.hypot(e.clientX - arrasto.sx, e.clientY - arrasto.sy) < 5) return; arrasto.movido = true;
   if (arrasto.pan) { pan.set(arrasto.pan.x + e.clientX - arrasto.sx, arrasto.pan.y + e.clientY - arrasto.sy); pintar(); return; }
   canvas.style.cursor = 'grabbing'; mira(e); leva(arrasto.o, arrasto.dx, arrasto.dy, arrasto.dz, e.altKey); sincroniza();
@@ -433,11 +468,12 @@ addEventListener('pointerup', e => {
   dedos.delete(e.pointerId);
   if (doCatalogo) { const c = doCatalogo; doCatalogo = null; const fora = Math.hypot(e.clientX - c.x, e.clientY - c.y) > 12; if (fora) { if (pendente?.dentro) { if (!solta()) cancela(); } else cancela(); c.arrastou = true; } return; }
   const a = arrasto; arrasto = null; if (!a) return; canvas.style.cursor = '';
-  if (a.pan) { if (!a.movido) seleciona(null); return; }
+  if (a.pan) { if (!a.movido) { mira(e); const id = salaSob(null); seleciona(null); olha(id, true); } return; }
   if (a.movido) { if (cabe(a.o)) { registra(a.antes); ficha(); } else { estado = JSON.parse(a.antes); fala('Não cabe ali, então voltou para o lugar anterior.'); } } sincroniza();
 });
 addEventListener('pointercancel', e => { dedos.delete(e.pointerId); doCatalogo = null; cancela(); });
-canvas.addEventListener('dblclick', e => { if (!casa() || foco || pendente) return; mira(e); const [x, y] = noPlano(0), S = salasAbertas().find(s => x >= s.x && x <= s.x + s.largura && y >= s.y && y <= s.y + s.profundidade); if (S) { if (S.ap && apto === null) abreApto(S.ap); else abre(S.id); } });
+canvas.addEventListener('pointerleave', () => olha(null)); $('nomes').addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !arrasto) olha(e.target.dataset.s || null); }); $('nomes').addEventListener('pointerleave', () => olha(null));      // o rótulo vale pelo cômodo dele
+canvas.addEventListener('dblclick', e => { if (!casa() || foco || pendente) return; mira(e); const id = salaSob(null), S = salasAbertas().find(s => s.id === id); if (S) { if (S.ap && apto === null) abreApto(S.ap); else abre(S.id); } });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const aproxima = f => { zoom = limita(zoom * f, .5, estado.predio ? 20 : casa() ? 9 : 5); pintar(); };
 canvas.addEventListener('wheel', e => { e.preventDefault(); aproxima(Math.exp(-e.deltaY * .0012)); }, { passive: false });
@@ -664,25 +700,30 @@ async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.te
 function pisoDoJogo() {
   const g = new T.Group(), w = criarTudo(), usados = [];
   for (const c of w.children) { for (const o of c.children) if (o.name.startsWith('parede_')) { [...o.children].forEach((x, i) => { x.visible = true; if (i) { o.remove(x); x.geometry.dispose(); } }); } }
-  const vistos = [], muros = new Map(), donos = new Map(), muro = k => { if (!muros.has(k)) muros.set(k, new T.Group()); return muros.get(k); }; Object.assign(g.userData, { vistos, donos });
-  for (const c of w.children) for (const x of [...c.children]) if (x.name.startsWith('parede_')) { const pe = x.clone(); pe.children[0].geometry = new T.BoxGeometry(...(x.userData.nx ? [.1, .09, x.userData.comp / 100] : [x.userData.comp / 100, .09, .1])); pe.children[0].rotation.set(0, 0, 0); pe.children[0].position.set(...x.userData.pe); c.add(pe); x.position.add(c.position); muro(`m:${c.userData.sala}:${x.userData.giro}`).add(x); }
+  const vistos = [], muros = new Map(), donos = new Map(), muro = k => { if (!muros.has(k)) muros.set(k, new T.Group()); return muros.get(k); }; Object.assign(g.userData, { vistos, donos }); const lista = listaParedes(w), soleiras = new T.Group(), altos = new Map();
+  for (const c of w.children) for (const x of [...c.children]) if (x.name.startsWith('parede_')) { const pe = x.clone(); soleiras.add(pe); pe.position.add(c.position); pe.children[0].geometry = new T.BoxGeometry(...(x.userData.nx ? [.1, .09, x.userData.comp / 100] : [x.userData.comp / 100, .09, .1])); pe.children[0].rotation.set(0, 0, 0); pe.children[0].position.set(...x.userData.pe); x.position.add(c.position); muro(`m:${c.userData.sala}:${x.userData.giro}`).add(x); }
   const base = o => o.sobre ? base(acha(o.sobre)) : o, some = o => MODULOS[base(o).modulo].apoio !== 'teto', dono = o => { const b = base(o); return suspenso(b) ? `m:${b.sala || salaDe(b).id}:${b.giro}` : !/^(escada|elevador)/.test(b.modulo) && medidasDe(b).altura > 150 ? 'a:' + b.id : null; };
-  g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = dono(o); if (k) donos.set(o.id, k); if (/^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); }
-  const r = compacta(g, true); for (const [k, m] of muros) { const f = compacta(m, true); f.name = k; f.userData.muro = k; r.add(f); } usados.forEach(larga); return r;
+  g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = dono(o); if (k) { donos.set(o.id, k); if (k[0] === 'a') altos.set(k, medidasDe(base(o)).altura / 100); } if (/^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); }
+  const r = compacta(g, true), partes = new Map(); for (const [k, m] of muros) { const f = compacta(m, true); f.name = k; f.userData.muro = k; r.add(f); partes.set(k, [{ o: f, y: 0, b: 0 }]); } usados.forEach(larga);
+  const M = r.userData.muros = new Muros([...lista.map(w => ({ ...w, chave: 'm:' + w.chave, objs: partes.get('m:' + w.chave) })), ...[...altos].map(([chave, H]) => ({ chave, H, objs: partes.get(chave) }))]), s = r.userData.soleiras = compacta(soleiras, true); s.name = 'soleiras'; r.add(M.g, s); return r;
 }
 // comJogo: todas as paredes até em cima, cada uma em um grupo com o que está preso nela, para o jogo poder sumir com a parede inteira. Os móveis altos também
 // ficam separados. As portas ficam de fora, porque no jogo elas abrem e fecham.
 // Fora do jogo, o que não muda com o giro (chão e móveis soltos) é juntado uma vez e reaproveitado nos outros três lados.
+// comMuros: as paredes até em cima, para os modos que não são o "Cortadas". O desenho serve para os quatro lados. As paredes que sobem e baixam sempre juntas ficam
+// em um grupo só: a chave g:0110 diz em quais quartos de volta elas ficam em pé no modo automático.
 let pisoBase = null;
-function desenhaPiso(e, q, comJogo) {
-  const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo);
+function desenhaPiso(e, q, comJogo, comMuros) {
+  const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo); regraAntiga = true;
   try {
-    if (comJogo) return pisoDoJogo();
+    if (comJogo) return pisoDoJogo(); const grupos = new Map(), salasM = estado.salas.map(s => ({ id: s.id, r: [s.x / 100, s.y / 100, (s.x + s.largura) / 100, (s.y + s.profundidade) / 100] })), frente = comMuros && [0, 1, 2, 3].map(v => paredesNaFrente(salasM, salasM, [Math.sin(Math.PI / 4 + v * Math.PI / 2), Math.cos(Math.PI / 4 + v * Math.PI / 2)]));
+    const junto = k => { const c = 'g:' + frente.map(f => f.baixas.has(k) ? 0 : 1).join(''); if (!grupos.has(c)) grupos.set(c, { chave: c, H: estado.comodo.altura / 100, g: new T.Group(), paredes: [] }); return grupos.get(c); };
     const g = new T.Group(), w = criarTudo(), usados = [], pronta = pisoBase?.e === e, base = new T.Group();
-    for (const c of w.children) { const chao = c.children.filter(o => !o.name.startsWith('parede_')); if (pronta) chao.forEach(o => { c.remove(o); o.traverse(x => x.geometry?.dispose()); }); else { const b = new T.Group(); b.position.copy(c.position); b.quaternion.copy(c.quaternion); b.add(...chao); base.add(b); } const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
-    const vistos = []; g.userData.vistos = vistos; g.add(w); for (const o of estado.objetos) { if (!aparece(o)) continue; vistos.push(o.id); let r = o; while (r.sobre) r = acha(r.sobre); const gira = suspenso(r); if (!gira && pronta) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (gira ? g : base).add(x); }
-    const r = compacta(g, true); if (!pronta) pisoBase = { e, g: compacta(base, true) }; r.add(...pisoBase.g.clone().children); usados.forEach(larga); return r;
-  } finally { [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
+    for (const c of w.children) { const chao = c.children.filter(o => !o.name.startsWith('parede_')); if (pronta) chao.forEach(o => { c.remove(o); o.traverse(x => x.geometry?.dispose()); }); else { const b = new T.Group(); b.position.copy(c.position); b.quaternion.copy(c.quaternion); b.add(...chao); base.add(b); } const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = comMuros || alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
+    if (comMuros) for (const c of w.children) for (const o of [...c.children]) if (o.muro) { const m = junto(`${c.userData.sala}:${o.muro.giro}`); m.paredes.push(muroEm(o, c.position.x, c.position.z)); o.position.add(c.position); m.g.add(o); }
+    const vistos = []; g.userData.vistos = vistos; g.add(w); for (const o of estado.objetos) { let r = o; while (r.sobre) r = acha(r.sobre); if (comMuros ? MODULOS[r.modulo].apoio === 'teto' : !aparece(o)) continue; vistos.push(o.id); const gira = suspenso(r); if (!gira && pronta) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (!gira ? base : comMuros ? junto(`${r.sala}:${r.giro}`).g : g).add(x); }
+    const r = compacta(g, true); if (comMuros) { const l = [...grupos.values()].map(({ g, ...w }) => { const f = compacta(g, true); f.name = f.userData.muro = w.chave; r.add(f); return { ...w, objs: [{ o: f, y: 0, b: 0 }] }; }), M = r.userData.muros = new Muros(l); r.userData.frente = frente; r.add(M.g); } if (!pronta) pisoBase = { e, g: compacta(base, true) }; r.add(...pisoBase.g.clone().children); usados.forEach(larga); return r;
+  } finally { regraAntiga = false; [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
 }
 // Onde está cada objeto de um andar, em cm, e as caixas que ele ocupa. Usado pelo jogo.
 function lePiso(e) { const antes = estado; estado = e; try { return estado.objetos.map(o => ({ o, ...mundo(o), d: medidasDe(o), caixas: caixas(o), lim: limites(o) })); } finally { estado = antes; } }
@@ -695,7 +736,7 @@ async function abreQuarteirao(bairro) {
 }
 $('abrequarteirao').onclick = () => abreQuarteirao(false); $('abrebairro').onclick = () => abreQuarteirao(true); $('volta').onclick = () => abreQuarteirao();
 $('casa').onclick = sobeNivel; $('sobe').onclick = () => vaiAndar(estado.predio.andar + 1); $('desce').onclick = () => vaiAndar(estado.predio.andar - 1); $('sozinho').onclick = () => { soAndar = !soAndar; pan.set(0, 0); zoom = 1; etiquetas(); empilha(); botoes(); pintar(); }; $('rotulos').onclick = () => { comNomes = !comNomes; etiquetas(); pintar(); };
-$('gira1').onclick = () => { quarto--; pintar(); }; $('gira2').onclick = () => { quarto++; pintar(); }; $('mais').onclick = () => aproxima(1.25); $('menos').onclick = () => aproxima(.8);
+menuParedes($('paredes')); $('gira1').onclick = () => { quarto--; pintar(); }; $('gira2').onclick = () => { quarto++; pintar(); }; $('mais').onclick = () => aproxima(1.25); $('menos').onclick = () => aproxima(.8);
 $('sala').onclick = () => { seleciona(null); $('sala').ariaPressed = String(document.body.classList.toggle('sala')); };
 $('sobrepor').onclick = () => { sobrepor = !sobrepor; $('sobrepor').ariaPressed = String(sobrepor); fala(sobrepor ? 'Agora os objetos podem se sobrepor.' : 'Os objetos voltaram a exigir espaço livre.'); sincroniza(); };
 $('grade').onclick = () => { grade = !grade; $('grade').ariaPressed = String(grade); sincroniza(); };
@@ -724,4 +765,4 @@ function inicia(guardado) {
   window.claude?.hot?.snapshot?.(() => ({ estado: pendente ? JSON.parse(pendente.antes) : estado }));
 }
 if (window.claude?.hot?.ready) window.claude.hot.ready(inicia); else inicia(window.claude?.hot?.data);
-window.editor = { gera: async p => { Object.assign(par, p); await geraAgora(); }, estado: () => estado, monta: montaPronto, abre, vai: vaiAndar, apto: abreApto, aptoAtual: () => apto, troca: e => { foco = apto = null; troca(JSON.stringify(limpar(e))); }, foco: () => foco, nomes: v => { comNomes = v; etiquetas(); pintar(); }, chama: () => render.info.render.calls, cabe: id => cabe(acha(id)), glb, zip, limpar, tela: id => { const m = mundo(acha(id)), v = new T.Vector3(m.x / 100, (m.z + medidasDe(acha(id)).altura / 2) / 100, m.y / 100).project(cam), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, ponto: (x, y) => { const v = new T.Vector3(x / 100, 0, y / 100).project(cam), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; } };
+window.editor = { gera: async p => { Object.assign(par, p); await geraAgora(); }, estado: () => estado, monta: montaPronto, abre, vai: vaiAndar, apto: abreApto, aptoAtual: () => apto, troca: e => { foco = apto = null; troca(JSON.stringify(limpar(e))); }, foco: () => foco, nomes: v => { comNomes = v; etiquetas(); pintar(); }, chama: () => render.info.render.calls, paredes: m => { if (m) mudaParede(m); return { modo: modoParede(), baixas: [...baixas], altura: Object.fromEntries(muros.fixos.map(w => [w.chave, w.v])) }; }, sob: (x, y) => { mira({ clientX: x, clientY: y }); const a = alvo(); return { objeto: a?.id || null, sala: salaSob(a) }; }, cabe: id => cabe(acha(id)), glb, zip, limpar, tela: id => { const m = mundo(acha(id)), v = new T.Vector3(m.x / 100, (m.z + medidasDe(acha(id)).altura / 2) / 100, m.y / 100).project(cam), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, ponto: (x, y) => { const v = new T.Vector3(x / 100, 0, y / 100).project(cam), r = canvas.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; } };
