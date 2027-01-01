@@ -23,6 +23,20 @@ const { chromium } = require('playwright'); let falhas = 0; const ok = (n, v, x 
     await modo(p, 'cortadas'); ok('cortadas: sem os rodapés novos', !(await alturas(p)).rodape); ok('o GLB não muda com o modo', await glb() === antes);
     // cada parede anda aos poucos, sem pular
     await modo(p, 'inteiras'); const passos = await p.evaluate(async () => { const v = []; editor.paredes('baixas'); const w = muros.fixos[0]; while (w.v !== w.alvo) { v.push(w.v); await new Promise(f => requestAnimationFrame(f)); } return [...v, w.v]; }); ok('a transição é gradual', passos.some(v => v > 0 && v < 1) && passos.every((v, i) => !i || v <= passos[i - 1]), passos.map(v => v.toFixed(2)).join(' '));
+    const base = await p.evaluate(() => {
+      const w = muros.fixos.find(w => w.paredes.some(m => m.cheios.length));
+      const m = w.paredes.find(m => m.cheios.length), t = muros.pes.instanceMatrix.array, k = m.ip * 16;
+      const antes = w.v;
+      try {
+        for (const v of [.01, .25, .5, .9, 1]) {
+          w.v = v; muros.aplica(w);
+          if (v === 1 ? t[k + 5] !== 0 : Math.abs(t[k + 13] + t[k + 5] / 2 + .08 * w.objs[0].o.scale.y) > 1e-6) return false;
+        }
+        w.v = 0; muros.aplica(w);
+        return Math.abs(t[k + 13] + t[k + 5] / 2 - .11) < 1e-6;
+      } finally { w.v = antes; muros.aplica(w); }
+    });
+    ok('durante a transição o pé termina onde a parede começa', base);
     // um cômodo só: baixam duas paredes em cada uma das quatro posições da câmera
     await modo(p, 'automatico'); await p.evaluate(() => editor.abre('q2')); const giros = []; for (let i = 0; i < 4; i++) { await calma(p); giros.push((await p.evaluate(() => editor.paredes().baixas)).filter(k => k.startsWith('q2:')).map(k => k.split(':')[1]).sort().join('+')); await p.click('#gira2'); await p.waitForTimeout(400); } ok('girar troca as duas da frente', new Set(giros).size === 4 && giros.every(g => g.split('+').length === 2), giros.join(' '));
     await p.evaluate(() => editor.abre(null)); const sala = await p.evaluate(() => { const s = editor.estado().salas.find(s => s.id === 'q2'); return editor.ponto(s.x + s.largura / 2, s.y + s.profundidade / 2); }); await p.mouse.move(...sala, { steps: 3 }); await p.waitForTimeout(600); await calma(p); const um = await alturas(p); ok('com o cursor num cômodo, só baixam as que tapam ele', um.baixas > 0 && um.baixas < auto.baixas, um.baixas + ' de ' + um.total);

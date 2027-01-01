@@ -74,6 +74,8 @@ O botão **Paredes**, na barra da câmera, escolhe a altura delas. A escolha val
 | Cortadas | O corte antigo: as da frente ficam baixas ou pela metade, e no jogo somem |
 | Baixas | Todas no rodapé, para ver a planta |
 
+No jogo, só as paredes, fachadas e aberturas mudam de altura. Móveis de chão permanecem no lugar, mesmo que encubram o personagem. A decoração presa à parede some enquanto ela baixa e volta na altura original quando a parede termina de subir. Durante a transição, a base preenche apenas o espaço abaixo da parede. Em Cortadas, a mesma base fecha o vão no piso.
+
 Uma parede em pé protege do clique o que está atrás dela. O modo não muda o GLB exportado. Pelo endereço, `?paredes=cortadas` fixa o modo sem gravar (`inteiras`, `automatico`, `cortadas` ou `baixas`). O teste é `node testes/paredes.cjs`.
 
 ## Jogar
@@ -101,7 +103,9 @@ No quarteirão e dentro do jogo, o botão **Visual** muda a hora do dia, a chuva
 
 Com **Resolução automática**, a resolução cai quando o desenho fica lento e volta aos poucos quando sobra tempo, sem passar da resolução escolhida. **Mostrar FPS** exibe os quadros por segundo, o intervalo médio entre eles e a escala atual. A segunda linha mostra o tempo de CPU do quadro (lógica e envio do desenho) e amostras assíncronas do tempo de GPU. Os dois podem se sobrepor. Se o navegador não expõe o temporizador WebGL, aparece **GPU indisponível**. O **1% low** converte em FPS a média dos 1% de intervalos mais lentos dos últimos cinco segundos. A leitura começa com 30 intervalos e recomeça ao trocar de aba.
 
-**Otimizar para celular** vem ligado quando o navegador indica toque como entrada principal. Essa opção é independente da qualidade e da resolução automática. A câmera continua na escala escolhida. O pós-processamento usa FXAA sem a etapa extra de MSAA e calcula brilho e desfoque com um quarto da largura e da altura da cena. Na qualidade máxima, os mapas de sombra passam a 2048 e 1024 pixels de lado. Em andares que cabem no mapa de 2048, a câmera isométrica usa só esse mapa. O reflexo do piso e a sombra da animação de repouso são atualizados com menos frequência quando o jogador está parado. A opção fica gravada e pode ser desativada no mesmo menu para comparar a nitidez das bordas, as sombras e os reflexos.
+**Otimizar para celular** vem ligado quando o navegador indica toque como entrada principal. Essa opção é independente da qualidade e da resolução automática. A câmera continua na escala escolhida. O pós-processamento usa FXAA sem a etapa extra de MSAA e calcula brilho e desfoque com um quarto da largura e da altura da cena. O reflexo do piso e a sombra da animação de repouso são atualizados com menos frequência quando o jogador está parado. A opção fica gravada e pode ser desativada no mesmo menu para comparar a nitidez das bordas, as sombras e os reflexos.
+
+Com **Otimizar para celular**, as sombras do sol usam um filtro de largura fixa. Na opção Média, os mapas têm 1024 e 512 pixels de lado e cada consulta usa uma leitura com comparação interpolada. Na Alta, os mapas têm 2048 e 1024 pixels de lado e o filtro usa quatro leituras por mapa. A sombra pode ter a borda mais definida. Nos andares que cabem no mapa principal, a câmera isométrica do jogo usa só esse mapa. Quando o personagem se move, a cópia de profundidade atualiza apenas os trechos afetados. Com a otimização desativada, Média e Alta usam penumbra variável. Baixa mantém a sombra simples do Three.js.
 
 No jogo, escada e elevador preparam apenas o destino. A montagem divide os cômodos e móveis entre quadros, e o Worker monta os índices dos cinco níveis de detalhe. Na câmera isométrica, só se descarta um móvel por oclusão quando a projeção de toda a sua caixa cabe em uma parede em pé, sem cruzar uma abertura. O objeto continua projetando sombra.
 
