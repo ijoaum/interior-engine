@@ -160,7 +160,9 @@ function baixo(C, codigo, i) {
 /* ---------- Plantas, carros e rua ---------- */
 export const VERDES = [['#4f7f45', '#5f9150', '#40703c'], ['#5a8a4a', '#6d9c55', '#497a42'], ['#47764a', '#568758', '#3a6640']];
 const ico = new T.IcosahedronGeometry(1, 1).toNonIndexed().attributes.position;
-export function copa(P, R, cor, x, y, h, r, achata = .8) { const s = new Map(), q = i => { const v = [ico.getX(i), ico.getY(i), ico.getZ(i)], k = v.map(a => a.toFixed(2)).join(); if (!s.has(k)) s.set(k, R.de(.84, 1.12)); const e = r * s.get(k); return [x + v[0] * e, y - v[2] * e, h + v[1] * e * achata]; }; for (let i = 0; i < ico.count; i += 3) P.tri(cor, q(i), q(i + 1), q(i + 2)); }
+// Cada canto do icosaedro aparece em várias faces e tem um sorteio só: ICO diz qual é o canto de cada vértice
+const ICO = (() => { const ids = new Map(); return Array.from({ length: ico.count }, (_, i) => { const k = [ico.getX(i), ico.getY(i), ico.getZ(i)].map(a => a.toFixed(2)).join(); if (!ids.has(k)) ids.set(k, ids.size); return { k: ids.get(k), x: ico.getX(i), y: ico.getY(i), z: ico.getZ(i) }; }); })();
+export function copa(P, R, cor, x, y, h, r, achata = .8) { const s = [], q = i => { const v = ICO[i], e = r * (s[v.k] ??= R.de(.84, 1.12)); return [x + v.x * e, y - v.z * e, h + v.y * e * achata]; }; for (let i = 0; i < ico.count; i += 3) P.tri(cor, q(i), q(i + 1), q(i + 2)); }
 export function arvore(P, R, x, y, t) {
   solido('circulo', [x, y, .28], 'arvore'); t *= R.de(.88, 1.12); const c = R.um(VERDES), tr = t * .42, r = t * .27; P.cilindro('#7a614c', x, y, t * .035 + .05, t * .02 + .03, PISO, tr + r * .6, 6); copa(P, R, c[0], x, y, tr + r * .9, r * 1.1);
   const n = 3 + Math.floor(R.n() * 2), g0 = R.n() * 6.3; for (let i = 0; i < n; i++) { const g = g0 + i / n * 6.28; copa(P, R, c[1 + i % 2], x + Math.cos(g) * r * .8, y + Math.sin(g) * r * .8, tr + r * R.de(.5, 1.1), r * R.de(.6, .82)); } copa(P, R, c[1], x + R.de(-.2, .2) * r, y, tr + r * 1.65, r * .72);
