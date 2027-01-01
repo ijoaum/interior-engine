@@ -339,7 +339,7 @@ function entraPredio(id, k) {
   if (!S.jogo) { S.zoom = 1; S.pan.set(0, 0); } S.render.localClippingEnabled = true; [...S.fixos.slice(1), ...(S.bairro?.grupos().slice(1).filter(g => !S.jogo || g.name !== 'casas') || [])].forEach(g => corta(g, S.jogo ? DUPLO : planoFrente)); corta(S.predios.get(id), planoTopo); return vaiPiso(k ?? Math.min(n - 1, 5));
 }
 function sai(volta = true) {
-  // No celular, o térreo fica guardado, para voltar sem espera
+  // No jogo, o térreo fica guardado, para voltar sem espera
   const D = S.dentro; if (!D) return; S.dentro = null; for (const [c, g] of D.malhas) if (api.montaPiso && c === '0/jogo') { g.visible = false; g.children.forEach(o => { o.visible = true; }); guardaMontado(chaveMontado(D.id, 0), { g }); } else limpa(g); if (D.tampa) limpa(D.tampa); [...S.fixos, ...(S.bairro?.grupos() || []), ...S.predios.values()].forEach(inteira); S.bairro?.acerta(); S.render.localClippingEnabled = !!S.jogo; if (!S.jogo) { S.zoom = D.fora.zoom; S.pan.copy(D.fora.pan); if (S.quadro) { poeQuadro(null); S.quarto = D.fora.quarto; } } $('qaviso').textContent = ''; luz(); nomes(); if (volta) escolhe(D.id);
 }
 // Andares prontos, gerados uma vez por ferramentas/gerar-andares.cjs. Só o que não está lá é gerado na hora: outro código ou andares a mais.
@@ -354,7 +354,7 @@ async function dadosPiso(id, k) {
 const COMODO = { largura: 1000, profundidade: 1000, altura: 270, piso: 'carvalho', parede: 'claro' };
 const preparados = new Map();         // andares já conferidos e com os modelos na memória
 function prepara(id, k) { const c = `${S.e.codigo}/${id}/${k}`; if (!preparados.has(c)) { const p = dadosPiso(id, k).then(e => api.preparaPiso(e)); preparados.set(c, p); p.catch(() => preparados.delete(c)); while (preparados.size > 40) preparados.delete(preparados.keys().next().value); } return preparados.get(c); }
-// No jogo do celular, o andar é montado aos poucos e mandado para a placa de vídeo em pedaços, de preferência antes de o personagem chegar.
+// No jogo, o andar é montado aos poucos e mandado para a placa de vídeo em pedaços, de preferência antes de o personagem chegar.
 // Cada item: { g: o andar pronto, pressa: alguém está esperando, fora: desistiu, feito: promessa }
 const montados = new Map(), SOBRA = 3, chaveMontado = (id, k) => `${S.e.codigo}/${id}/${k}`, outroQuadro = () => new Promise(f => requestAnimationFrame(f));
 function guardaMontado(ch, m) { montados.delete(ch); montados.set(ch, m); for (const [c, x] of montados) { if (montados.size <= SOBRA) break; if (x === m || x.pressa && !x.g) continue; montados.delete(c); x.fora = true; if (x.g) limpa(x.g); } return m; }
@@ -365,7 +365,7 @@ function adianta(id, k, pressa) {
 }
 async function montaAosPoucos(m, id, k) {
   const e = await prepara(id, k), p = api.montaPiso(e); await outroQuadro(); let t = performance.now(), r;
-  while (!(r = p.next()).done) if (performance.now() - t > (m.pressa ? 9 : 4)) { await outroQuadro(); if (m.fora) return; t = performance.now(); }
+  while (!(r = p.next()).done) if (performance.now() - t > (m.pressa ? 9 : 4)) { await outroQuadro(); if (m.fora) { p.return(); return; } t = performance.now(); }
   const g = r.value; await mandaParaPlaca(g, m); if (m.fora) limpa(g); else m.g = g;
 }
 // Cada malha passa por um quadro sem desenhar nenhum triângulo: é o que faz o three.js enviar as formas e as texturas
@@ -374,6 +374,7 @@ async function mandaParaPlaca(g, m) {
   for (let i = 0; i < l.length && !m.fora;) { const lote = []; let n = 0; while (i < l.length && (!n || n + l[i].geometry.attributes.position.count < 12000 && lote.length < 12)) { n += l[i].geometry.attributes.position.count; l[i].visible = true; lote.push(l[i++]); } S.sujo = true; await outroQuadro(); await outroQuadro(); for (const o of lote) o.visible = false; }
   for (const o of l) { o.visible = o.frustumCulled = true; o.geometry.setDrawRange(0, Infinity); } g.visible = false;
 }
+function largaMontados() { for (const m of montados.values()) { m.fora = true; if (m.g) limpa(m.g); } montados.clear(); }
 async function pegaMontado(id, k) { const ch = chaveMontado(id, k); if (!adianta(id, k, true)) await montados.get(ch).feito; const m = montados.get(ch); montados.delete(ch); return m?.g || null; }
 async function vaiPiso(k) {
   const D = S.dentro; if (!D || k < 0 || k >= D.n) return; const vez = ++D.vez; D.k = k; D.foco = 0; painelDentro(); const passo = () => new Promise(f => setTimeout(f, 16)), valeu = () => S.dentro === D && D.vez === vez;
@@ -442,7 +443,7 @@ export function anoitece(v) {
 export const giraVista = k => { S.quarto += k; poePiso(); luz(); };
 async function joga() {
   const b = $('qjoga'); if (S.jogo) return S.jogo.fim(); b.disabled = true; if (S.dentro) sai(false); escolhe(null); $('qaviso').textContent = 'Preparando o jogo…'; await new Promise(f => setTimeout(f, 30));
-  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, noQuadro, doQuadro, poeQuadro, poe, formaDe, limpa, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, prepara, adianta, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); }
+  try { const m = await import('./jogo.js'); await m.inicia({ S, Q, TODOS, noQuadro, doQuadro, poeQuadro, poe, formaDe, limpa, PISO, achaB, recorta, desloca, arcoVaranda, corta, inteira, prepara, adianta, largaMontados, dadosPiso, entraPredio, vaiPiso, sai, giraVista, anoitece, nomeAndar, nomes, sombra, luz, volta4, api, andaresDe: id => S.e.mudou[id]?.andares || achaB(id).andares }); }
   catch (x) { console.error(x); $('qaviso').textContent = 'Não consegui começar o jogo. Tente de novo.'; b.disabled = false; return; }
   b.disabled = false; $('qaviso').textContent = '';
 }

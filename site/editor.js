@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { GLTFExporter } from './vendor/GLTFExporter.js';
-import { MODULOS, medidasDe, criarModulo, criarComodo, alturaParede, compacta, usarEstilo, estiloAtual, carregarAtlas, CENA_ATLAS, PARTES_ATLAS, GRUPOS, corDe, niveis } from './modulos.js';
+import { MODULOS, medidasDe, criarModulo, criarComodo, alturaParede, compacta, compactaAos, usarEstilo, estiloAtual, carregarAtlas, CENA_ATLAS, PARTES_ATLAS, GRUPOS, corDe, niveis } from './modulos.js';
 import { PRONTOS, GRUPOS_PRONTOS } from './prontos.js';
 import { CASAS } from './casas.js';
 import { comLeve } from './moveis.js';
@@ -663,17 +663,25 @@ async function preparaPiso(e) { const n = semSobras(limpar(e)); await MODELOS.ga
 // Desenha um andar inteiro, visto do quarto de volta q, sem mexer no que está aberto no editor
 // comJogo: todas as paredes até em cima, cada uma em um grupo com o que está preso nela, para o jogo poder sumir com a parede inteira. Os móveis altos também
 // ficam separados. As portas ficam de fora, porque no jogo elas abrem e fecham.
-function desenhaPiso(e, q, comJogo) {
-  const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo);
+function desenhaPiso(e, q, comJogo) { const p = montaPiso(e, q, comJogo); for (;;) { const r = p.next(); if (r.done) return r.value; } }
+// O mesmo, com pausas, para o jogo montar o andar aos poucos. A cada pausa, o editor volta ao que estava aberto nele.
+function* montaPiso(e, q = 0, comJogo = true) {
+  const usados = [], p = montaCom(comJogo, usados); let r;
   try {
-    const g = new T.Group(), w = criarTudo(), usados = [];
+    do {
+      const antes = [estado, foco, apto, az, sel], outro = e.estilo !== estado.estilo; estado = e; foco = apto = sel = null; az = Math.PI / 4 + q * Math.PI / 2; if (outro) usarEstilo(e.estilo);
+      try { r = p.next(); } finally { [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); } if (!r.done) yield;
+    } while (!r.done); return r.value;
+  } finally { usados.forEach(larga); }
+}
+function* montaCom(comJogo, usados) {
+    const g = new T.Group(), w = criarTudo(); yield;
     for (const c of w.children) { const S = estado.salas.find(s => s.id === c.userData.sala); for (const o of c.children) if (o.name.startsWith('parede_')) { const gi = o.userData.giro, k = comJogo || alta(S, gi) ? 0 : visivel(gi) || atras(S, gi, 12) ? 2 : 1; [...o.children].forEach((x, i) => { x.visible = true; if (i !== k) { o.remove(x); x.geometry.dispose(); } }); } }
     const vistos = [], muros = new Map(), donos = new Map(), muro = k => { if (!muros.has(k)) muros.set(k, new T.Group()); return muros.get(k); }; Object.assign(g.userData, { vistos, donos });
     if (comJogo) for (const c of w.children) for (const x of [...c.children]) if (x.name.startsWith('parede_')) { const pe = x.clone(); pe.children[0].geometry = new T.BoxGeometry(...(x.userData.nx ? [.1, .09, x.userData.comp / 100] : [x.userData.comp / 100, .09, .1])); pe.children[0].rotation.set(0, 0, 0); pe.children[0].position.set(...x.userData.pe); c.add(pe); x.position.add(c.position); muro(`m:${c.userData.sala}:${x.userData.giro}`).add(x); }
     const base = o => o.sobre ? base(acha(o.sobre)) : o, some = o => comJogo ? MODULOS[base(o).modulo].apoio !== 'teto' : aparece(o), dono = o => { const b = base(o); return suspenso(b) ? `m:${b.sala || salaDe(b).id}:${b.giro}` : !/^(escada|elevador)/.test(b.modulo) && medidasDe(b).altura > 150 ? 'a:' + b.id : null; };
-    g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = comJogo && dono(o); if (k) donos.set(o.id, k); if (comJogo && /^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); }
-    const r = compacta(g, true); for (const [k, m] of muros) { const f = compacta(m, true); f.name = k; f.userData.muro = k; r.add(f); } usados.forEach(larga); return r;
-  } finally { [estado, foco, apto, az, sel] = antes; if (outro) usarEstilo(estado.estilo); }
+    g.add(w); for (const o of estado.objetos) { if (!some(o)) continue; vistos.push(o.id); const k = comJogo && dono(o); if (k) donos.set(o.id, k); if (comJogo && /^porta/.test(o.modulo)) continue; const x = pega(o), m = mundo(o); usados.push(x); x.position.set(m.x / 100, m.z / 100, m.y / 100); x.rotation.y = m.giro * Math.PI / 180; (k ? muro(k) : g).add(x); yield; }
+    const r = yield* compactaAos(g, true); for (const [k, m] of muros) { const f = yield* compactaAos(m, true); f.name = k; f.userData.muro = k; r.add(f); yield; } return r;
 }
 // Onde está cada objeto de um andar, em cm, e as caixas que ele ocupa. Usado pelo jogo.
 function lePiso(e) { const antes = estado; estado = e; try { return estado.objetos.map(o => ({ o, ...mundo(o), d: medidasDe(o), caixas: caixas(o), lim: limites(o) })); } finally { estado = antes; } }
@@ -681,7 +689,7 @@ function abrePiso(e, nome) { const a = JSON.stringify(estado); foco = apto = sel
 // bairro: true abre o bairro, false só o quarteirão, vazio volta para o que estava aberto
 async function abreQuarteirao(bairro) {
   cancela(); const b = $(bairro ? 'abrebairro' : 'abrequarteirao'); b.disabled = true; fala(bairro ? 'Montando o bairro…' : 'Montando o quarteirão…');
-  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); await m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, desenhaPiso, lePiso, abrePiso }, bairro); $('aviso').textContent = ''; }
+  try { const m = await import('./quarteirao.js'); await new Promise(f => setTimeout(f, 30)); await m.mostra(true, { gera: async (p, nome) => { Object.assign(par, p); await geraAgora(); par.manter = false; painelGerar(); if (estado.salas) { estado.nome = nome; guarda(); ficha(); } }, entrega, zip, preparaPiso, desenhaPiso, montaPiso, lePiso, abrePiso }, bairro); $('aviso').textContent = ''; }
   catch (x) { console.error(x); fala('Não consegui abrir o quarteirão. Tente de novo.'); } b.disabled = false;
 }
 $('abrequarteirao').onclick = () => abreQuarteirao(false); $('abrebairro').onclick = () => abreQuarteirao(true); $('volta').onclick = () => abreQuarteirao();

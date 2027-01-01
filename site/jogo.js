@@ -62,7 +62,7 @@ async function aquece() {
   limpaCamada(); J.andar = null; J.infos = []; c.sai(false); S.render.localClippingEnabled = true; J.luzEm = null; cortaPredios(); await quadros(2); J.preso = false;
 }
 function fim() {
-  if (!J?.vivo || TELA) return; J.vivo = false; interrompe(); if (S.dentro) c.sai(false); S.bairro?.someCasas(new Map()); for (const id of [...J.cortados]) descorta(id); limpaCamada(); for (const g of portoes()) g.position.set(0, 0, 0); S.cena.remove(J.p.g, J.camada, ...J.luzes, ...J.bolas.map(b => b.g)); som.laco.forEach(f => f()); som.laco.clear();
+  if (!J?.vivo || TELA) return; J.vivo = false; interrompe(); if (S.dentro) c.sai(false); c.largaMontados(); S.bairro?.someCasas(new Map()); for (const id of [...J.cortados]) descorta(id); limpaCamada(); for (const g of portoes()) g.position.set(0, 0, 0); S.cena.remove(J.p.g, J.camada, ...J.luzes, ...J.bolas.map(b => b.g)); som.laco.forEach(f => f()); som.laco.clear();
   eventos(false); tela(false); if (S.noite) c.anoitece(false); S.jogo = null; S.render.localClippingEnabled = false; S.zoom = J.guarda.zoom; S.pan.copy(J.guarda.pan); if (S.quadro) { c.poeQuadro(null); S.quarto = J.guarda.quarto; } S.luzEm = null; c.luz(); c.nomes(); delete window.jogo;
 }
 
@@ -299,7 +299,7 @@ const RAMPA = [[.575, 1.95, 0], [.575, -.65, 1.45], [.575, -1.2, 1.45], [-.575, 
 function pelaEscada(i, sobe) {
   const D = S.dentro, k = D.k + (sobe ? 1 : -1); if (k < 0 || k >= D.n) { diz(k < 0 ? 'Este já é o térreo.' : 'A cobertura está trancada.'); J.escadaEm = J.t + 1.2; return; } fechaPainel();
   return tarefa(async t => {
-    const lx = sobe ? .575 : -.575, [px, pz] = local(i, lx, 2.02); if (Math.hypot(px - J.pos.x, pz - J.pos.z) > .5) { const r = rotaAte(px, pz); if (!r) return diz('Não dá para chegar na escada.'); await anda(t, r); } J.preso = true; t.sai.push(() => { J.preso = false; J.yFixo = null; J.escadaEm = J.t + .5; }); t.ocupa = {}; TELA ? c.adianta(D.id, k, true) : c.prepara(D.id, k).catch(() => { });
+    const lx = sobe ? .575 : -.575, [px, pz] = local(i, lx, 2.02); if (Math.hypot(px - J.pos.x, pz - J.pos.z) > .5) { const r = rotaAte(px, pz); if (!r) return diz('Não dá para chegar na escada.'); await anda(t, r); } J.preso = true; t.sai.push(() => { J.preso = false; J.yFixo = null; J.escadaEm = J.t + .5; }); t.ocupa = {}; c.adianta(D.id, k, true);
     const w = (i, [x, z, y]) => { const [X, Z] = local(i, x, z); return [X, J.y + y, Z]; }, acha = () => J.infos.filter(q => q.acao === 'escada').sort((a, b) => Math.hypot(a.X - i.X, a.Z - i.Z) - Math.hypot(b.X - i.X, b.Z - i.Z))[0];
     if (sobe) { await move(t, RAMPA.map(p => w(i, p)), 2.5); if (!await trocaAndar(k)) { J.pos.y = J.y; [J.pos.x, J.pos.z] = local(i, .575, 2.1); return; } const e = acha(); [J.pos.x, J.pos.z] = local(e, -.575, 1.8); J.pos.y = J.y; await move(t, [w(e, [-.575, 2.12, 0])], 1.8); }
     else { await move(t, [w(i, [-.575, 1.85, 0])], 1.8); if (!await trocaAndar(k)) return; const e = acha(); const v = [...RAMPA].reverse(); J.pos.set(...w(e, v[0])); await move(t, v.slice(1).map(p => w(e, p)), 2.7); await move(t, [w(e, [.575, 2.12, 0])], 2); }
@@ -435,9 +435,9 @@ function acendeLuzes() {
   if (S.noite && !S.dentro?.k) for (const s of J.postes || S.solidos) if (s.que === 'poste') l.push([Math.hypot(s.d[0] - J.pos.x, -s.d[1] - J.pos.z), s.d[0], 6.5, -s.d[1], '#ffe3b0', 70]); l.sort((a, b) => a[0] - b[0]); J.luzes.forEach((p, i) => { const q = l[i]; p.intensity = q ? q[5] : 0; if (q) { p.position.set(q[1], q[2], q[3]); p.color.set(q[4]); p.distance = q[5] > 50 ? 22 : 8; } });
 }
 function quadro(agora = performance.now()) {
-  const dt = Math.min(.05, Math.max(.001, (agora - (J.antes || agora - 16)) / 1000)); J.antes = agora; for (let i = 0; i < (J.rapido || 1); i++) passo(dt); if (S.dentro?.aberto && J.volta !== c.volta4() && J.andar) poePortas(); J.n = (J.n || 0) + 1; if (J.n % 6 === 1) cortaPredios(); if (S.bairro) { detalha(); vigia(); if (J.n % (TELA ? 6 : 3) === 1) desenhaMapinha(); } if (J.n % 3 === 0) { aponta(); acendeLuzes(); escreveLugar(); } placas();
+  const dt = Math.min(.05, Math.max(.001, (agora - (J.antes || agora - 16)) / 1000)); J.antes = agora; for (let i = 0; i < (J.rapido || 1); i++) passo(dt); if (S.dentro?.aberto && J.volta !== c.volta4() && J.andar) poePortas(); J.n = (J.n || 0) + 1; if (J.n % 30 === 0) adiantaTerreo(); if (J.n % 6 === 1) cortaPredios(); if (S.bairro) { detalha(); vigia(); if (J.n % (TELA ? 6 : 3) === 1) desenhaMapinha(); } if (J.n % 3 === 0) { aponta(); acendeLuzes(); escreveLugar(); } placas();
   // parado, o celular desenha metade dos quadros, para gastar menos bateria
-  if (TELA) { if (J.n % 12 === 0) TELA.acao(acaoAgora()); if (J.n % 30 === 0) adiantaTerreo(); return !!(J.guia || J.rota || J.preso || J.desliza || J.marcas?.length || J.n % 2); }
+  if (TELA) { if (J.n % 12 === 0) TELA.acao(acaoAgora()); return !!(J.guia || J.rota || J.preso || J.desliza || J.marcas?.length || J.n % 2); }
 }
 function passo(dt) {
   J.t += dt; const P = J.pos, az = PI / 4 + S.quarto * PI / 2; let vel = 0;
