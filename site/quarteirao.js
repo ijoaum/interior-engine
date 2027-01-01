@@ -3,7 +3,7 @@ import * as T from 'three';
 import { GLTFExporter } from './vendor/GLTFExporter.js';
 import { QUARTEIRAO } from './quarteirao-dados.js';
 import { geraPiso } from './plantas-torre.js';
-import { MODULOS } from './modulos.js';
+import { MODULOS, compacta, modoParede, aoMudarParede, menuParedes, fachadaNaFrente } from './modulos.js';
 import { MODELOS } from './bairro-modelos.js';
 
 export const ANDAR = 3, TERREO = 3.4, PISO = .15;
@@ -368,16 +368,23 @@ async function vaiPiso(k) {
     D.aberto = e; D.h = alturaDo(D.B, k); if (D.tampa) limpa(D.tampa); S.cena.add(D.tampa = tampa(D)); poePiso(); luz(); painelDentro(); nomes(); if (!S.jogo) $('qaviso').textContent = ''; return true;
   } catch (x) { console.error(x); if (valeu()) $('qaviso').textContent = 'Não consegui montar este andar. Tente outro.'; }
 }
-// Fora do jogo, o andar é redesenhado a cada quarto de volta, porque as paredes da frente mudam
+// No modo Cortadas, fora do jogo, o andar é redesenhado a cada quarto de volta, porque as paredes da frente mudam. Nos outros modos é um desenho só, e as paredes sobem e baixam.
 function poePiso() {
-  const D = S.dentro; if (!D?.aberto) return; const c = S.jogo ? `${D.k}/jogo` : `${D.k}/${volta4()}`; let g = D.malhas.get(c); if (!g) { const q = `${S.e.codigo}/${D.id}/${D.k}`, a = S.jogo && adiantados.get(q); if (a?.g && a.e === D.aberto) { g = a.g; adiantados.delete(q); } else { g = api.desenhaPiso(D.aberto, volta4(), !!S.jogo); S.fx?.aquece?.(); } S.cena.add(g); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
-  for (const x of D.malhas.values()) x.visible = x === g; g.position.set(D.caixa[0], D.h + (D.k ? .02 : .13), -D.caixa[3]); sombra();
+  const D = S.dentro; if (!D?.aberto) return; const modo = modoParede(), sobe = !S.jogo && modo !== 'cortadas', c = D.k + (S.jogo ? '/jogo' : sobe ? '/muros' : '/' + volta4()), nova = !D.malhas.has(c); let g = D.malhas.get(c); if (!g) { const q = `${S.e.codigo}/${D.id}/${D.k}`, a = S.jogo && adiantados.get(q); if (a?.g && a.e === D.aberto) { g = a.g; adiantados.delete(q); } else { g = api.desenhaPiso(D.aberto, volta4(), !!S.jogo, sobe); S.fx?.aquece?.(); } S.cena.add(g); } D.malhas.delete(c); D.malhas.set(c, g); while (D.malhas.size > 6) { const [v, x] = D.malhas.entries().next().value; limpa(x); D.malhas.delete(v); }
+  for (const x of D.malhas.values()) x.visible = x === g; g.position.set(D.caixa[0], D.h + (D.k ? .02 : .13), -D.caixa[3]); if (D.tampa && D.tampa.userData.fachada !== (!!S.jogo || sobe)) { limpa(D.tampa); S.cena.add(D.tampa = tampa(D)); }
+  const M = g.userData.muros; if (M) M.mexeu = fim => { S.sujo = true; if (fim) sombra(); }; if (M && sobe) { const q = volta4(), troca = M.tampa !== D.tampa; if (troca) juntaFachada(D, g); M.poe(modo === 'inteiras' ? () => false : modo === 'baixas' ? () => true : c => c[2 + q] === '0', nova || troca); } sombra();
+}
+// A fachada fora do jogo: os pedaços que sobem e baixam juntos viram um grupo só, com a mesma chave das paredes
+function juntaFachada(D, g) {
+  const M = g.userData.muros, { frente } = g.userData, por = new Map(), no = ([x, y]) => [x - D.caixa[0], D.caixa[3] - y]; M.tampa = D.tampa;
+  for (const m of [...D.tampa.children]) { const s = m.userData.fachada; if (!s) continue; const c = 'f:' + frente.map(f => fachadaNaFrente(no(s[0]), no(s[1]), f) ? 0 : 1).join(''); if (!por.has(c)) por.set(c, new T.Group()); por.get(c).add(m); }
+  M.junta([...por].map(([chave, G]) => { const o = compacta(G, true); D.tampa.add(o); return { chave, H: 2.73, objs: [{ o, y: 0, b: D.h }] }; }));
 }
 // Laje do andar aberto, com as sacadas ou os pilares do térreo
 function tampa(D) {
   const { B, k, h } = D;
   const P = new Peca(), v = S.e.mudou[B.id]?.cor, cor = v || B.cores.parede; P.prisma(cor, desloca(B.p, .03), k || B.baixo ? h - .22 : 0, k || B.baixo ? h - .04 : h + .1, k ? '#cfcabf' : '#b9b2a4'); if (k) for (const [i, centro, larg, prof] of B.varandas || []) varandaCurva(P, B.p[i], B.p[(i + 1) % B.p.length], centro, larg, prof, h, 1, B.cores.detalhe);
-  if (!k && !B.baixo) for (const [x, y] of desloca(B.p, -.45)) P.caixa(cor, x - .28, y - .28, x + .28, y + .28, PISO - .1, PISO + .7); const g = P.grupo('laje'); if (S.jogo && (k || B.baixo)) g.add(...fachadaDoAndar(D, cor)); return g;
+  if (!k && !B.baixo) for (const [x, y] of desloca(B.p, -.45)) P.caixa(cor, x - .28, y - .28, x + .28, y + .28, PISO - .1, PISO + .7); const g = P.grupo('laje'), fora = g.userData.fachada = !!S.jogo || modoParede() !== 'cortadas'; if (fora && (k || B.baixo)) g.add(...fachadaDoAndar(D, cor)); return g;
 }
 // A fachada do andar aberto, em um pedaço por cômodo, que some junto com a parede de dentro
 function fachadaDoAndar({ B, h, caixa, aberto }, cor) {
@@ -412,7 +419,7 @@ function controles() {
   c.onpointermove = e => { if (S.jogo) return; if (dedos.has(e.pointerId)) dedos.set(e.pointerId, [e.clientX, e.clientY]); if (dedos.size === 2) { const d = dist(); zoom(d / pinca); pinca = d; return; } if (!a) return; if (!a.m && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 5) return; a.m = true; S.pan.set(a.p.x + e.clientX - a.x, a.p.y + e.clientY - a.y); S.sujo = true; };
   c.onpointerup = c.onpointercancel = e => { if (S.jogo) return; dedos.delete(e.pointerId); if (a && !a.m && e.type === 'pointerup' && !S.dentro) { const r = c.getBoundingClientRect(), raio = new T.Raycaster(); raio.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), S.cam); const h = raio.intersectObjects([...S.predios.values()], true)[0]; escolhe(h ? h.object.parent.userData.id : null); } a = null; };
   c.addEventListener('wheel', e => { e.preventDefault(); if (S.jogo) return; const r = c.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2, z = S.zoom; zoom(Math.exp(-e.deltaY * .0012)); const f = S.zoom / z; S.pan.set(x - (x - S.pan.x) * f, y - (y - S.pan.y) * f); }, { passive: false });
-  const passo = f => { const z = S.zoom; zoom(f); S.pan.multiplyScalar(S.zoom / z); }, gira = k => { S.quarto += k; poePiso(); luz(); }; $('qgira1').onclick = () => gira(-1); $('qgira2').onclick = () => gira(1); $('qmais').onclick = () => passo(1.3); $('qmenos').onclick = () => passo(1 / 1.3); $('qtudo').onclick = () => { S.zoom = 1; S.pan.set(0, 0); S.sujo = true; }; $('qrotulos').onclick = () => { $('qrotulos').ariaPressed = String($('qrotulos').ariaPressed !== 'true'); nomes(); };
+  const passo = f => { const z = S.zoom; zoom(f); S.pan.multiplyScalar(S.zoom / z); }, gira = k => { S.quarto += k; poePiso(); luz(); }; menuParedes($('qparedes')); aoMudarParede(() => { poePiso(); S.sujo = true; }); $('qgira1').onclick = () => gira(-1); $('qgira2').onclick = () => gira(1); $('qmais').onclick = () => passo(1.3); $('qmenos').onclick = () => passo(1 / 1.3); $('qtudo').onclick = () => { S.zoom = 1; S.pan.set(0, 0); S.sujo = true; }; $('qrotulos').onclick = () => { $('qrotulos').ariaPressed = String($('qrotulos').ariaPressed !== 'true'); nomes(); };
   $('qsorteia').onclick = () => { const D = S.dentro; if (D) sai(false); S.e.codigo = novoCodigo(); refaz(); guarda(); if (D) entraPredio(D.id, D.k); else escolhe(S.sel); }; $('qexporta').onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Exportando…'; await new Promise(f => setTimeout(f, 30)); try { await (async n => { await api.entrega(n + '.zip', api.zip(n + '.glb', await glb())); $('qaviso').textContent = `Arquivo pronto: ${n}.zip`; })(S.bairro ? 'bairro' : 'quarteirao'); } catch (x) { console.error(x); $('qaviso').textContent = 'A exportação falhou. Tente de novo.'; } setTimeout(() => { $('qaviso').textContent = ''; }, 3500); b.disabled = false; b.textContent = 'Exportar GLB'; };
   $('qbairro').onclick = () => mudaBairro(!S.bairro); $('qfecha').onclick = () => { S.jogo?.fim(); mostra(false); }; $('qjoga').onclick = joga; luz();
   addEventListener('keydown', e => { if (S.jogo || $('quarteirao').hidden || e.target.matches('input')) return; const k = e.key.toLowerCase(); if (k === 'q') gira(-1); else if (k === 'e') gira(1); else if (S.dentro && (k === 'pageup' || k === 'arrowup')) { e.preventDefault(); vaiPiso(S.dentro.k + 1); } else if (S.dentro && (k === 'pagedown' || k === 'arrowdown')) { e.preventDefault(); vaiPiso(S.dentro.k - 1); } else if (k === 'escape') S.dentro ? S.dentro.foco ? foca(0) : sai() : S.sel ? escolhe(null) : mostra(false); });

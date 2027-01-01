@@ -63,6 +63,19 @@ Para acrescentar modelos seus ao editor, use `site/modelos/`, e não esta pasta.
 
 As medidas são em centímetros. O mesmo código, com os mesmos parâmetros, gera sempre o mesmo interior.
 
+## Paredes
+
+O botão **Paredes**, na barra da câmera, escolhe a altura delas. A escolha vale para o editor, para o quarteirão e o bairro por dentro e para o jogo, e fica gravada no navegador. No jogo, a tecla P passa para o modo seguinte.
+
+| Modo | Como fica |
+| --- | --- |
+| Inteiras | Todas até em cima, com janelas, portas, quadros e cortinas |
+| Automático | O padrão. Ficam inteiras, e baixam até o rodapé só as que estão entre a câmera e o que você olha: o cômodo aberto, o do cursor ou o do móvel escolhido no editor, e o do personagem no jogo. Sem um cômodo em foco, baixam todas as que tapam algum cômodo |
+| Cortadas | O corte antigo: as da frente ficam baixas ou pela metade, e no jogo somem |
+| Baixas | Todas no rodapé, para ver a planta |
+
+Uma parede em pé protege do clique o que está atrás dela. O modo não muda o GLB exportado. Pelo endereço, `?paredes=cortadas` fixa o modo sem gravar (`inteiras`, `automatico`, `cortadas` ou `baixas`). O teste é `node testes/paredes.cjs`.
+
 ## Jogar
 
 Abra **Quarteirão** ou **Bairro** e depois **Jogar**.
@@ -76,6 +89,7 @@ Abra **Quarteirão** ou **Bairro** e depois **Jogar**.
 | Roda do mouse | Aproxima e afasta |
 | C | Troca entre a câmera isométrica e a de terceira pessoa |
 | N, L e M | Noite, luz do cômodo e som |
+| P | Muda o modo das paredes |
 | B | No bairro, abre o mapa. Um clique leva direto ao lugar |
 | Esc | Fecha o painel, para a ação ou sai do jogo |
 
