@@ -186,7 +186,8 @@ export function mountVisualPanel(F, preferences, metrics, refreshMobileQuality) 
   const auto = createSwitch('fxauto', 'Resolução automática', () =>
     changeQuality({ auto: !F.q.auto }),
   );
-  auto.title = 'Baixa a resolução sozinha quando o desenho fica lento';
+  auto.title = 'Ajusta a resolução e reduz alguns efeitos quando o jogo fica lento';
+  const automaticStatus = createElement('p', { role: 'status', hidden: true });
   const showFps = createSwitch('fxmede', 'Mostrar FPS', () => {
     preferences.fps = !preferences.fps;
     metrics.clearSamples();
@@ -235,6 +236,7 @@ export function mountVisualPanel(F, preferences, metrics, refreshMobileQuality) 
       ['100%', 1],
     ]),
     auto,
+    automaticStatus,
     mobile,
     createOptionRow('Sombras', 'sombra', threeLevels),
     createOptionRow('Vegetação', 'vegetacao', threeLevels),
@@ -322,6 +324,17 @@ export function mountVisualPanel(F, preferences, metrics, refreshMobileQuality) 
     fps.hidden = !preferences.fps;
   }
 
+  function updateAutomaticStatus(effective) {
+    const reductions = [];
+    if (F.escala < F.q.resolucao) reductions.push('resolução reduzida');
+    if (effective.reflexos < F.q.reflexos) reductions.push('reflexos reduzidos');
+    if (effective.aa < F.q.aa) reductions.push('FXAA');
+    if (effective.gtao < F.q.gtao)
+      reductions.push(effective.gtao ? 'oclusão padrão' : 'oclusão desligada');
+    automaticStatus.hidden = !reductions.length;
+    automaticStatus.textContent = reductions.length ? `Automático: ${reductions.join(', ')}` : '';
+  }
+
   function setOpen(visible, keyboard = false) {
     const restoreFocus = panel.contains(document.activeElement) || (mobileUi && !panel.hidden);
     panel.hidden = !visible;
@@ -392,5 +405,5 @@ export function mountVisualPanel(F, preferences, metrics, refreshMobileQuality) 
   );
   if (!mobileUi) document.querySelector('#quarteirao .qcam').append(open);
   byId('qarea').append(panel, fps);
-  return { updateWeather, updateQuality, setOpen };
+  return { updateWeather, updateQuality, updateAutomaticStatus, setOpen };
 }
