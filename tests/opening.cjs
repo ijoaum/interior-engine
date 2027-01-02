@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
 (async () => {
   let browser;
   try {
@@ -39,7 +40,6 @@ const { chromium } = require('playwright');
       console.log('New layout:', await readEditorSummary(p));
       await p.waitForTimeout(900);
       await p.screenshot({ path: 'output/i1.png' });
-      const a = await p.evaluate(() => JSON.stringify(editor.estado()));
       await p.evaluate(() => editor.monta('Prédio com 1 por andar'));
       await loadPage();
       console.log('Saved layout:', await readEditorSummary(p));
@@ -47,14 +47,21 @@ const { chromium } = require('playwright');
       await loadPage();
       console.log('Unmodified Atlas:', await readEditorSummary(p));
       await p.evaluate(() => editor.monta('Atlas'));
-      await p.evaluate(() => {
+      const edited = await p.evaluate(() => {
         const j = JSON.parse(JSON.stringify(editor.estado()));
         j.objetos.pop();
         editor.troca(j);
+        return JSON.stringify(editor.estado());
       });
       await loadPage();
       console.log('Edited Atlas:', await readEditorSummary(p));
       await p.click('#desfazer');
+      assert.equal(await p.evaluate(() => JSON.stringify(editor.estado())), edited);
+      await p.waitForFunction(() => {
+        const label = document.querySelector('#conta').textContent;
+        const triangles = Number(label.split(', ')[1].replace(/\D/g, ''));
+        return triangles > editor.estado().objetos.length * 12;
+      });
       console.log('After undo:', await readEditorSummary(p));
       await p.context().close();
     })();

@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { assertCacheStamp } = require('./stamp-cache.cjs');
 
 const ROOT = fs.realpathSync(path.join(__dirname, '..'));
 const SITE = path.join(ROOT, 'site');
@@ -158,6 +159,7 @@ function removeOutput(directory) {
 }
 
 function buildSite() {
+  assertCacheStamp(SITE, MODELS);
   const files = collectFiles();
   const staging = fs.mkdtempSync(path.join(ROOT, '.dist-'));
   try {

@@ -43,6 +43,8 @@ async function exportFurniture(page, id) {
     const { Box3, Vector3 } = await import('three');
     const { criarModulo, compacta } = await import('./src/assets/catalog.js');
     const { GLTFExporter } = await import('./vendor/GLTFExporter.js');
+    const { garante } = await import('./src/assets/model-loader.js');
+    await garante([id]);
     const mesh = compacta(criarModulo({ id: 1, modulo: id }));
     mesh.name = id.replace(/^atlas-/, '');
 

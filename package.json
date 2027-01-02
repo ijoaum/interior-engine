@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node tools/serve.cjs",
     "preview": "node tools/serve.cjs --preview",
+    "stamp": "node tools/stamp-cache.cjs",
     "build:site": "npm run models:optimize && npm run models:optimize -- --check && node tools/build-site.cjs",
     "generate:houses": "node tools/generate-houses.cjs",
     "generate:buildings": "node tools/generate-buildings.cjs",
@@ -20,6 +21,7 @@
     "test:window-lighting": "node tests/window-lighting.cjs",
     "test:mobile": "node tests/mobile.cjs",
     "test:visuals": "node tests/advanced-visuals.cjs",
+    "test:render-budget": "node tests/render-budget.cjs",
     "models:optimize": "node tools/optimize-models.mjs",
     "lint": "eslint site/src",
     "typecheck": "tsc --noEmit",

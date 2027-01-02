@@ -3,10 +3,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const ts = require('typescript');
+const { assertCacheStamp } = require('../../tools/stamp-cache.cjs');
 
 const source = path.resolve(__dirname, '../../site');
 const originals = path.resolve(__dirname, '../../assets/models');
 const dist = path.resolve(__dirname, '../../dist');
+const skipDist = !fs.existsSync(dist) && process.env.SITE_DIR !== 'dist';
+const scope = 'https://example.test/interior-engine/';
 
 async function assertOfflineShell(site) {
   const listeners = new Map();
@@ -14,14 +18,17 @@ async function assertOfflineShell(site) {
   vm.runInNewContext(
     fs.readFileSync(path.join(site, 'sw.js'), 'utf8'),
     {
+      URL,
+      Request,
       self: {
+        registration: { scope },
         addEventListener: (type, listener) => listeners.set(type, listener),
         skipWaiting: () => {},
       },
       caches: {
         open: async () => ({
           addAll: async (files) => {
-            for (const file of files) shell.add(file);
+            for (const file of files) shell.add(file.url.slice(scope.length) || './');
           },
         }),
       },
@@ -35,6 +42,7 @@ async function assertOfflineShell(site) {
   await installation;
 
   assert.ok(shell.has('./'), 'The site root must be available offline');
+  assert.ok(!shell.has('data/atlas/meshes.json'), 'Atlas meshes must be cached on first use');
   for (const file of [
     'manifest.webmanifest',
     'models/catalog.json',
@@ -83,9 +91,143 @@ test('the service worker precaches the complete development runtime', () =>
   assertOfflineShell(source));
 test(
   'the published service worker precaches the complete runtime at exact paths',
-  { skip: !fs.existsSync(dist) && process.env.SITE_DIR !== 'dist' },
+  { skip: skipDist },
   () => assertOfflineShell(dist),
 );
+
+test('the source service worker stamp matches the shell contents', () => {
+  assertCacheStamp(source, originals);
+});
+
+test('the published service worker stamp matches the shell contents', { skip: skipDist }, () => {
+  assertCacheStamp(dist, originals, path.join(dist, 'models/catalog.json'));
+});
+
+test('shell caching requires a navigation check in the active worker', async () => {
+  const script = fs.readFileSync(path.join(source, 'sw.js'), 'utf8');
+  const workerUrl = scope + 'sw.js';
+  const shellUrl = scope + 'src/editor/editor.js';
+  const modelUrl = scope + 'models/chair.glb';
+  const mobileUrl = scope + 'celular.html';
+  const network = [];
+  const saved = [];
+  let workerVersion = script,
+    offline = false;
+  const startWorker = () => {
+    let handleFetch;
+    vm.runInNewContext(script, {
+      URL,
+      self: {
+        location: new URL(workerUrl),
+        registration: { scope },
+        addEventListener(type, listener) {
+          if (type === 'fetch') handleFetch = listener;
+        },
+        clients: { matchAll: async () => [] },
+      },
+      caches: {
+        match: async (key) => new Response('cache ' + (key.url || key)),
+        open: async () => ({ put: async (key) => saved.push(key.url || key) }),
+      },
+      fetch: async (request, options) => {
+        const url = request.url || request;
+        network.push(url);
+        if (offline) throw Error('Offline');
+        if (url === workerUrl) {
+          assert.equal(options.cache, 'no-store');
+          return new Response(workerVersion);
+        }
+        return new Response('network ' + url);
+      },
+    });
+    return async (url, clientId, mode = 'cors') => {
+      let response;
+      const background = [];
+      handleFetch({
+        request: { url, method: 'GET', mode, headers: new Headers() },
+        clientId: mode === 'navigate' ? '' : clientId,
+        resultingClientId: mode === 'navigate' ? clientId : '',
+        respondWith: (pending) => (response = pending),
+        waitUntil: (pending) => background.push(pending),
+      });
+      const body = await (await response).text();
+      await Promise.all(background);
+      return body;
+    };
+  };
+
+  const respond = startWorker();
+  assert.equal(await respond(shellUrl, 'fresh'), 'network ' + shellUrl);
+  network.length = 0;
+  assert.equal(await respond(scope + '?app', 'desktop', 'navigate'), 'network ' + scope + '?app');
+  assert.equal(await respond(shellUrl, 'desktop'), 'cache ' + shellUrl);
+  assert.equal(await respond(modelUrl, 'desktop'), 'cache ' + modelUrl);
+  assert.deepEqual(network, [workerUrl, scope + '?app']);
+  assert.equal(await startWorker()(shellUrl, 'desktop'), 'network ' + shellUrl);
+
+  workerVersion = "const cacheName = 'interiores-next';";
+  await respond(scope, 'new-deploy', 'navigate');
+  assert.equal(await respond(shellUrl, 'new-deploy'), 'network ' + shellUrl);
+  assert.deepEqual(saved, [], 'A newer deploy must not overwrite the installed shell');
+
+  offline = true;
+  assert.equal(await respond(mobileUrl + '?app', 'mobile', 'navigate'), 'cache ' + mobileUrl);
+  assert.equal(await respond(shellUrl, 'mobile'), 'cache ' + shellUrl);
+  assert.equal(await respond(scope + '?app', 'desktop-offline', 'navigate'), 'cache ' + scope);
+});
+
+function assertPreloads(site, entry) {
+  const html = fs.readFileSync(path.join(site, entry), 'utf8');
+  const importMap = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+  const preloads = new Set(
+    [...html.matchAll(/<link rel="modulepreload" href="([^"]+)"/g)].map(([, href]) => href),
+  );
+  const toFile = (specifier, base) => {
+    const url = new URL(specifier, base);
+    assert.ok(url.href.startsWith(scope), `Module outside the published site: ${url.href}`);
+    const relative = url.pathname.slice(new URL(scope).pathname.length);
+    let current = site;
+    for (const segment of relative.split('/')) {
+      assert.ok(fs.readdirSync(current).includes(segment), `Missing module: ${relative}`);
+      current = path.join(current, segment);
+    }
+    assert.ok(fs.statSync(current).isFile(), `Expected a module file: ${relative}`);
+    return relative;
+  };
+  assert.ok(preloads.has(importMap.imports.three), `${entry} must preload the Three.js module`);
+  const modules = new Set(
+    [...html.matchAll(/<script type="module" src="([^"]+)"/g)].map(([, src]) => toFile(src, scope)),
+  );
+  assert.ok(modules.size, `Missing module entry in ${entry}`);
+  for (const file of modules) {
+    const script = ts.createSourceFile(
+      file,
+      fs.readFileSync(path.join(site, file), 'utf8'),
+      ts.ScriptTarget.Latest,
+    );
+    for (const node of script.statements) {
+      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
+      const specifier = node.moduleSpecifier;
+      if (!specifier || !ts.isStringLiteral(specifier)) continue;
+      const mapped = importMap.imports[specifier.text];
+      modules.add(toFile(mapped ?? specifier.text, mapped ? scope : new URL(file, scope)));
+    }
+  }
+  const files = new Set([...preloads].map((href) => toFile(href, scope)));
+  for (const file of files) {
+    assert.ok(modules.has(file), `${entry} preloads ${file} outside its static module graph`);
+  }
+  for (const file of modules) {
+    assert.ok(files.has(file), `${entry} is missing a modulepreload link for ${file}`);
+  }
+}
+
+for (const entry of ['index.html', 'celular.html']) {
+  test(`${entry} preloads its source static module graph`, () => assertPreloads(source, entry));
+  test(`${entry} preloads its published static graph`, { skip: skipDist }, () => {
+    assertPreloads(dist, entry);
+  });
+}
 
 test('block and building coordinates round-trip through a translated, rotated frame', async () => {
   const { BLOCK_FRAME, fromLocalFrame, toLocalFrame } =

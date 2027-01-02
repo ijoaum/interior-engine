@@ -11,6 +11,7 @@ const ok = (n, v, x = '') => {
 };
 const preview = process.env.SITE_DIR === 'dist',
   SITE_ROOT = path.join(__dirname, preview ? '../dist' : '../site');
+const atlasMeshes = '/data/atlas/meshes.json';
 
 async function checkDesktopViews(browser, url) {
   const page = await browser.newPage({
@@ -117,7 +118,19 @@ async function checkDesktopViews(browser, url) {
   let browser, server;
   try {
     fs.mkdirSync('output', { recursive: true });
-    const s = (server = http.createServer(createRequestHandler({ preview })));
+    let requestPaths = [],
+      atlasUnavailable = false;
+    const serve = createRequestHandler({ preview });
+    const s = (server = http.createServer((request, response) => {
+      const pathname = request.url.split('?')[0];
+      requestPaths.push(pathname);
+      if (atlasUnavailable && pathname === atlasMeshes) {
+        response.writeHead(503);
+        response.end();
+        return;
+      }
+      serve(request, response);
+    }));
     await new Promise((f) => s.listen(0, '127.0.0.1', f));
     const URL = `http://127.0.0.1:${s.address().port}/?app`;
     const b = (browser = await chromium.launch({
@@ -170,7 +183,7 @@ async function checkDesktopViews(browser, url) {
       (await p.evaluate(() => window.installPromptCount)) === 1 &&
         (await p.locator('#convite').isHidden()),
     );
-    // Wait for loaded assets to reach the cache, stop the server, then reload.
+    // Wait for the installation and its initial assets before testing controlled reloads.
     const hasCachedResources = () =>
       p.evaluate(async () => {
         const n = [...document.scripts]
@@ -186,6 +199,52 @@ async function checkDesktopViews(browser, url) {
       resourcesCached = await hasCachedResources();
     }
     ok('Cached files from the first visit', resourcesCached);
+    ok(
+      'Atlas meshes stay out of startup and installation',
+      !requestPaths.includes(atlasMeshes) &&
+        !(await p.evaluate(async (url) => !!(await caches.match(url)), atlasMeshes)),
+    );
+    requestPaths = [];
+    await p.reload();
+    await p.waitForFunction('window.editor', null, { timeout: 60000 });
+    ok(
+      'A current worker checks its stamp and serves the editor shell from cache',
+      requestPaths.includes('/sw.js') &&
+        !requestPaths.some((pathname) => /^\/(?:src|vendor)\/.*\.js$/.test(pathname)) &&
+        !requestPaths.includes('/models/catalog.json'),
+      requestPaths.join(', '),
+    );
+
+    atlasUnavailable = true;
+    const unavailable = await p.evaluate(async () => {
+      const mounted = editor.monta('Atlas');
+      const object = editor.estado().objetos[0];
+      const results = await Promise.allSettled([mounted, editor.glb(object)]);
+      return object.modulo.startsWith('atlas-') && results.every((r) => r.status === 'rejected');
+    });
+    ok(
+      'Atlas mount and export share a failed request and keep the project state',
+      unavailable && requestPaths.filter((url) => url === atlasMeshes).length === 1,
+    );
+    atlasUnavailable = false;
+    const exportedAtlas = await p.evaluate(async () => {
+      const mounted = editor.monta('Atlas');
+      const [bytes] = await Promise.all([editor.glb(), mounted]);
+      const header = new DataView(bytes.buffer);
+      const json = JSON.parse(
+        new TextDecoder().decode(bytes.subarray(20, 20 + header.getUint32(12, true))),
+      );
+      return (
+        header.getUint32(0, true) === 0x46546c67 &&
+        json.materials.some((material) => material.name?.startsWith('atlas_'))
+      );
+    });
+    ok(
+      'A second Atlas request loads the actual geometry for export',
+      exportedAtlas && requestPaths.filter((url) => url === atlasMeshes).length === 2,
+    );
+    await p.waitForFunction(async (url) => !!(await caches.match(url)), atlasMeshes);
+
     s.close();
     s.closeAllConnections();
     const serverOffline = await p.evaluate(() =>
@@ -202,6 +261,16 @@ async function checkDesktopViews(browser, url) {
         () => true,
         () => false,
       ),
+    );
+    ok(
+      'Previously used Atlas furniture opens offline',
+      await p.evaluate(async () => {
+        await editor.monta('Atlas');
+        return (
+          editor.estado().objetos.every((object) => object.modulo.startsWith('atlas-')) &&
+          !document.querySelector('#aviso').textContent.includes('não carregaram')
+        );
+      }),
     );
     await p.click('#abrequarteirao');
     ok(

@@ -23,7 +23,7 @@ For a source-only comparison, start `npm start -- --originals`; it serves origin
 
 ## Cache and troubleshooting
 
-After replacing a model or regenerating optimization, an existing service worker can return a cached model first and refresh in the background. Reload after the refresh or use a fresh browser profile for comparison; do not clear a user's site data without permission. For a release requiring a fresh cache, update the service worker cache version and test an existing controlled installation, an update and offline startup. The IndexedDB LOD cache is separate; its key includes geometry and simplifier configuration.
+After replacing a model, run `npm run stamp`: the service worker keeps serving its cached model until the stamp in `site/sw.js` changes. Reload after the refresh or use a fresh browser profile for comparison; do not clear a user's site data without permission. For a release requiring a fresh cache, update the service worker cache version and test an existing controlled installation, an update and offline startup. The IndexedDB LOD cache is separate; its key includes geometry and simplifier configuration.
 
 A blue placeholder, missing texture or 404 warrants checking the console and network paths, catalog `arquivo`, the generated index and texture files. Run optimization followed by `--check`, then rebuild `dist/`; previewing an older `dist/` will not show source edits. If a GLB is a Git LFS pointer, obtain the real source. Verify that embedded original textures and optimized external texture paths resolve, including under the Pages subpath. For visual discrepancies compare the original export before modifying optimization settings.
 
