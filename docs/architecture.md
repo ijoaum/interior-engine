@@ -15,6 +15,14 @@ Interior Engine stages `site/` and its model assets in `dist/` as a static appli
 
 The mobile entry supplies `celular`, `andar`, `preparaPiso`, `desenhaPiso`, `lePiso` and `adiantaPiso` to `city-block.mostra(true, api, true)`; `andar(id, k)` returns the raw layout. The shared session reads `c.api.celular` and exposes `window.jogo` for existing consumers. This adapts Jo?o?s [PR #6](https://github.com/ijoaum/interior-engine/pull/6) at `5f7959976386dc4ee2dfb21c255d7806cc53aa63` to the current module layout.
 
+## Renderer lifecycle
+
+The editor, neighborhood and standalone mobile game use Three.js r188 `WebGLRenderer` with WebGL 2. The production renderer decision and the scope of the comparison with WebGPU are recorded in [Performance](performance.md#renderer-decision).
+
+The static editor renders on demand and coalesces pending redraws into one animation frame. The city and game use `renderer.setAnimationLoop()` while active and clear the callback when they close. Drawing buffer sizing uses the public `renderer.setDrawingBufferSize()` API.
+
+Shader warm-up uses `renderer.compileAsync()` with the WebGL context methods intact. The effects registry warms the main scene and awaits the post-processing module's `prepara()` for its own passes. The existing post-processing pipeline remains in use.
+
 ## Visual rendering controls
 
 The editor and standalone mobile game share the Visual effects system, while their saved preferences remain independent. Advanced quality values are numeric levels in `F.q`; `F.poeQualidade(partial)` updates them and calls the effects' `nivel()` handlers. Existing master effect settings still gate the advanced controls. Levels generally mean off, baseline and strong; distance, color and algorithm choices instead select alternatives. Keep the legacy defaults and saved keys stable.
