@@ -22,16 +22,36 @@ const ok = (n, v, x = '') => {
         (m) => m.type() === 'error' && ok('No browser console errors', false, m.text()),
       );
       await p.addInitScript(() => {
+        const drawFramebuffers = new WeakMap();
+        const { bindFramebuffer, deleteFramebuffer } = WebGL2RenderingContext.prototype;
+        WebGL2RenderingContext.prototype.bindFramebuffer = function (target, framebuffer) {
+          bindFramebuffer.call(this, target, framebuffer);
+          if (
+            this.canvas.id === 'qcena' &&
+            (target === this.FRAMEBUFFER || target === this.DRAW_FRAMEBUFFER)
+          )
+            drawFramebuffers.set(this, framebuffer);
+        };
+        WebGL2RenderingContext.prototype.deleteFramebuffer = function (framebuffer) {
+          deleteFramebuffer.call(this, framebuffer);
+          if (drawFramebuffers.get(this) === framebuffer) drawFramebuffers.delete(this);
+        };
         // Count distinct animation frames that draw to the game canvas during startup.
         function recordStartupFrame(gl) {
           const frames = window.startupFrames;
-          if (!frames || frames.size >= 2 || !window.jogo || gl.canvas.id !== 'qcena') return;
+          if (
+            !frames ||
+            frames.size >= 2 ||
+            !window.jogo ||
+            gl.canvas.id !== 'qcena' ||
+            drawFramebuffers.get(gl)
+          )
+            return;
           const time = document.timeline.currentTime;
           if (
             !frames.has(time) &&
             document.querySelector('#quarteirao').inert &&
-            !document.querySelector('#qloading').hidden &&
-            !gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)
+            !document.querySelector('#qloading').hidden
           )
             frames.add(time);
         }
@@ -78,6 +98,7 @@ const ok = (n, v, x = '') => {
         const loading = document.querySelector('#qloading');
         const block = document.querySelector('#quarteirao');
         const stage = document.querySelector('#qstage');
+        window.skipTestDrawing = false;
         window.startupFrames = new Set();
         window.startupBlocked = false;
         const observer = new MutationObserver(() => {
@@ -88,27 +109,88 @@ const ok = (n, v, x = '') => {
         });
         observer.observe(loading, { attributes: true, attributeFilter: ['hidden'] });
       });
-      await p.click('#qjoga');
-      await p.waitForFunction(
-        () =>
-          window.jogo?.terreos.size === 8 &&
-          document.querySelector('#qloading').hidden &&
-          !document.querySelector('#quarteirao').inert,
-        null,
-        { timeout: 60000 },
-      );
-      ok(
-        'Game startup shows a status and makes the neighborhood inert',
-        await p.evaluate(() => window.startupBlocked),
-      );
-      ok(
-        'The loading screen releases the game after at least two canvas frames',
-        await p.evaluate(() => window.startupFrames.size === 2),
-      );
-      await p.evaluate(() => {
-        window.skipTestDrawing = true;
-        jogo.rapido = 4;
-      });
+      const scriptFailures = [];
+      const recordFailure = (message) => {
+        scriptFailures.push(message);
+        if (scriptFailures.length > 8) scriptFailures.shift();
+      };
+      const onPageError = (error) => recordFailure(error.stack || error.message);
+      const onConsole = (message) => {
+        if (message.type() === 'error') recordFailure(message.text());
+      };
+      const readStartup = () =>
+        p.evaluate(() => ({
+          stage: document.querySelector('#qstage')?.textContent.trim(),
+          loading: !document.querySelector('#qloading')?.hidden,
+          inert: document.querySelector('#quarteirao')?.inert,
+          notice: document.querySelector('#qaviso')?.textContent.trim(),
+          gameExists: !!window.jogo,
+          gameFrame: window.jogo?.n ?? null,
+          groundFloors: window.jogo?.terreos.size ?? 0,
+          startupBlocked: window.startupBlocked,
+          canvasFrames: window.startupFrames.size,
+        }));
+      const startedAt = performance.now();
+      let phase = 'loading screen release';
+      let phaseStartedAt = startedAt;
+      p.on('pageerror', onPageError);
+      p.on('console', onConsole);
+      try {
+        await p.click('#qjoga');
+        await p.waitForFunction(
+          () =>
+            !!window.jogo &&
+            document.querySelector('#qloading').hidden &&
+            !document.querySelector('#quarteirao').inert,
+          null,
+          { timeout: 60000 },
+        );
+        const startup = await readStartup();
+        const startupDetails = JSON.stringify({
+          elapsedMs: Math.round(performance.now() - startedAt),
+          ...startup,
+          scriptFailures,
+        });
+        ok(
+          'Game startup shows a status and makes the neighborhood inert',
+          startup.startupBlocked,
+          startup.startupBlocked ? '' : startupDetails,
+        );
+        ok(
+          'The loading screen releases the game after at least two canvas frames',
+          startup.canvasFrames === 2,
+          startup.canvasFrames === 2 ? '' : startupDetails,
+        );
+        phase = 'background ground-floor loading';
+        phaseStartedAt = performance.now();
+        await p.evaluate(() => {
+          window.skipTestDrawing = true;
+          jogo.rapido = 4;
+        });
+        await p.waitForFunction(
+          () =>
+            window.jogo?.terreos.size === 8 &&
+            document.querySelector('#qloading').hidden &&
+            !document.querySelector('#quarteirao').inert,
+          null,
+          { timeout: 60000 },
+        );
+      } catch (error) {
+        const failedAt = performance.now();
+        const state = await readStartup().catch((cause) => ({ stateError: cause.message }));
+        const details = {
+          elapsedMs: Math.round(failedAt - startedAt),
+          phaseMs: Math.round(failedAt - phaseStartedAt),
+          ...state,
+          scriptFailures,
+        };
+        throw new Error(`Game startup failed during ${phase}: ${JSON.stringify(details)}`, {
+          cause: error,
+        });
+      } finally {
+        p.off('pageerror', onPageError);
+        p.off('console', onConsole);
+      }
     };
     const waitForIdle = (p) => p.waitForFunction('!jogo.tarefa', null, { timeout: 60000 }),
       readGame = (p) =>
@@ -189,13 +271,84 @@ const ok = (n, v, x = '') => {
         }),
         (await readGame(p)).lugar,
       );
-      await p.evaluate(() => {
+      const exitResources = await p.evaluateHandle(() => {
         window.skipTestDrawing = false;
+        const character = jogo.p;
+        const geometries = new Set();
+        const materials = new Set();
+        const skeletons = new Set();
+        character.g.traverse((object) => {
+          if (!object.isMesh) return;
+          geometries.add(object.geometry);
+          for (const material of [object.material].flat()) materials.add(material);
+          if (object.isSkinnedMesh) skeletons.add(object.skeleton);
+        });
+        const boneTextures = new Set(
+          [...skeletons].map((skeleton) => skeleton.boneTexture).filter(Boolean),
+        );
+        const shadowTexture = character.chao.material.map;
+        const shared = new Set();
+        for (const name of ['terreno', 'rua']) {
+          character.g.parent.getObjectByName(name)?.traverse((object) => {
+            if (!object.isMesh) return;
+            shared.add(object.geometry);
+            for (const material of [object.material].flat()) shared.add(material);
+          });
+        }
+        const counts = new Map();
+        const onDispose = ({ target }) => counts.set(target, counts.get(target) + 1);
+        for (const resource of [
+          ...geometries,
+          ...materials,
+          ...boneTextures,
+          shadowTexture,
+          ...shared,
+        ]) {
+          if (counts.has(resource)) continue;
+          counts.set(resource, 0);
+          resource.addEventListener('dispose', onDispose);
+        }
+        return () => {
+          for (const resource of counts.keys()) resource.removeEventListener('dispose', onDispose);
+          const summarize = (resources, expected) => ({
+            total: resources.size,
+            matching: [...resources].filter((resource) => counts.get(resource) === expected).length,
+          });
+          return {
+            characterId: character.g.uuid,
+            geometries: summarize(geometries, 1),
+            materials: summarize(materials, 1),
+            boneTextures: summarize(boneTextures, 1),
+            skeletonsReleased: [...skeletons].every((skeleton) => skeleton.boneTexture === null),
+            shadowTextureReleased: counts.get(shadowTexture) === 1,
+            shared: summarize(shared, 0),
+          };
+        };
       });
       await p.keyboard.press('Escape');
       ok(
         'Escape exits the game',
         await p.evaluate(() => !window.jogo && !document.body.classList.contains('jogando')),
+      );
+      const { characterId, shared, ...released } = await exitResources.evaluate((summarize) =>
+        summarize(),
+      );
+      await exitResources.dispose();
+      const { geometries, materials, boneTextures, skeletonsReleased, shadowTextureReleased } =
+        released;
+      ok(
+        'Exiting disposes the character geometries, materials, and textures exactly once',
+        [geometries, materials, boneTextures].every(
+          ({ total, matching }) => total > 0 && total === matching,
+        ) &&
+          skeletonsReleased &&
+          shadowTextureReleased,
+        JSON.stringify(released),
+      );
+      ok(
+        'Exiting preserves the city terrain and street resources',
+        shared.total > 0 && shared.total === shared.matching,
+        JSON.stringify(shared),
       );
       await p.evaluate(() => document.activeElement?.blur());
       await p.waitForTimeout(1500);
@@ -226,6 +379,19 @@ const ok = (n, v, x = '') => {
         changedPixels < 0.02,
         (changedPixels * 100).toFixed(1) + '% dos pontos mudaram',
       );
+      await startGame(p);
+      ok(
+        'Re-entering on the same page starts a live session with a fresh character',
+        await p.evaluate(
+          (id) =>
+            jogo.vivo &&
+            !!jogo.p.g.parent &&
+            jogo.p.g.uuid !== id &&
+            jogo.mapa.livre(jogo.pos.x, jogo.pos.z),
+          characterId,
+        ),
+      );
+      await p.keyboard.press('Escape');
       await p.context().close();
     }
     {

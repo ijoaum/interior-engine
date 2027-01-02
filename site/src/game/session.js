@@ -106,44 +106,50 @@ export async function inicia(ctx) {
   J.mov = new T.Vector3();
   J.mapa = J.rua;
   J.p = await Personagem.cria();
-  S.fx?.modulos.materiais?.prepareCharacter(J.p);
-  S.windowLighting.enableMeshes(J.p.g);
-  J.p.altura = (x, z) => (J.tarefa?.ocupa ? null : J.mapa === J.rua ? streetHeight(x, z) : J.y);
-  J.p.pisou = (f) => {
-    const casa = !!J.sala;
-    S.fx?.emite?.('passo', { ...J.pos, corre: !!f, casa });
-    chiado(casa ? 0.045 : 0.06, casa ? 520 : 1100, f ? 0.075 : 0.045);
-  };
-  S.cena.add(J.p.g, J.camada);
-  J.luzes = S.luzes;
-  J.terreos = J.casa.terreos;
-  let t = performance.now();
-  for (const _ of paintStreetGrid(J.rua, null, base))
-    if (performance.now() - t > 12) {
-      await new Promise((f) => setTimeout(f));
-      t = performance.now();
-    }
-  J.ru = interactiveObjects(null);
-  balls(null);
-  nearbyBuildings();
-  await loadGroundFloor('azul');
-  if (!J.mapa.livre(J.pos.x, J.pos.z)) releasePlayer();
-  J.guarda = {
-    quarto: S.quarto,
-    zoom: S.zoom,
-    pan: S.pan.clone(),
-    nomes: $('qrotulos')?.ariaPressed,
-  };
-  S.zoom = 1;
-  S.render.localClippingEnabled = true;
-  S.jogo = {
-    camera: updateCamera,
-    quadro: renderFrame,
-    fim: endSession,
-    get iluminacao() {
-      return J.iluminacao;
-    },
-  };
+  try {
+    S.fx?.modulos.materiais?.prepareCharacter(J.p);
+    S.windowLighting.enableMeshes(J.p.g);
+    J.p.altura = (x, z) => (J.tarefa?.ocupa ? null : J.mapa === J.rua ? streetHeight(x, z) : J.y);
+    J.p.pisou = (f) => {
+      const casa = !!J.sala;
+      S.fx?.emite?.('passo', { ...J.pos, corre: !!f, casa });
+      chiado(casa ? 0.045 : 0.06, casa ? 520 : 1100, f ? 0.075 : 0.045);
+    };
+    S.cena.add(J.p.g, J.camada);
+    J.luzes = S.luzes;
+    J.terreos = J.casa.terreos;
+    let t = performance.now();
+    for (const _ of paintStreetGrid(J.rua, null, base))
+      if (performance.now() - t > 12) {
+        await new Promise((f) => setTimeout(f));
+        t = performance.now();
+      }
+    J.ru = interactiveObjects(null);
+    balls(null);
+    nearbyBuildings();
+    await loadGroundFloor('azul');
+    if (!J.mapa.livre(J.pos.x, J.pos.z)) releasePlayer();
+    J.guarda = {
+      quarto: S.quarto,
+      zoom: S.zoom,
+      pan: S.pan.clone(),
+      nomes: $('qrotulos')?.ariaPressed,
+    };
+    S.zoom = 1;
+    S.render.localClippingEnabled = true;
+    S.jogo = {
+      camera: updateCamera,
+      quadro: renderFrame,
+      fim: endSession,
+      get iluminacao() {
+        return J.iluminacao;
+      },
+    };
+  } catch (error) {
+    J.vivo = false;
+    J.p.dispose();
+    throw error;
+  }
   showHud(true);
   unbindInput = setupInput();
   c.nomes();
@@ -189,7 +195,8 @@ function endSession() {
   J.luzes.forEach((l) => {
     l.intensity = 0;
   });
-  S.cena.remove(J.p.g, J.camada, ...J.bolas.map((b) => b.g));
+  J.p.dispose();
+  S.cena.remove(J.camada, ...J.bolas.map((b) => b.g));
   som.laco.forEach((f) => f());
   som.laco.clear();
   unbindInput();
