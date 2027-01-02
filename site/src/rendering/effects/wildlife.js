@@ -663,11 +663,9 @@ export function cria(F) {
   };
 
   const G = buildCarGeometry(T),
-    paintMaterial = new T.MeshPhysicalMaterial({
-      roughness: 0.38,
-      metalness: 0.15,
-      clearcoat: 1,
-      clearcoatRoughness: 0.12,
+    paintMaterial = new T.MeshStandardMaterial({
+      roughness: 0.27,
+      metalness: 0.18,
     }),
     trimMaterial = new T.MeshStandardMaterial({ roughness: 0.7, vertexColors: true }),
     glass = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.15 }),
