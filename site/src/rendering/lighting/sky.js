@@ -416,8 +416,7 @@ void main() { vN = uv; vD = vec3( ( uv.x + projectionMatrix[2][0] ) / projection
   F.grupo.add(perto, perto.target, rimLight, rimLight.target);
 
   // Render the environment map with a sphere that shares the sky shader.
-  const pm = new T.PMREMGenerator(render),
-    environmentScene = new T.Scene(),
+  const environmentScene = new T.Scene(),
     esfera = new T.Mesh(
       new T.SphereGeometry(10, 32, 24),
       new T.ShaderMaterial({
@@ -442,7 +441,8 @@ void main() {
       }),
     );
   environmentScene.add(esfera);
-  let env = null,
+  let pm = null,
+    env = null,
     environmentUpdatedAt = -Infinity,
     environmentHour = -9,
     environmentRain = 0,
@@ -451,10 +451,16 @@ void main() {
     environmentCoverage = -1;
   const updateEnvironment = () => {
     // In r188 fromScene reuses its source cubemap but allocates the blurred PMREM output.
+    pm ??= new T.PMREMGenerator(render);
     const n = pm.fromScene(environmentScene, 0.02, 0.1, 50);
     cena.environment = n.texture;
     env?.dispose();
     env = n;
+  };
+  const clearEnvironment = () => {
+    cena.environment = null;
+    env?.dispose();
+    env = null;
   };
 
   const dir = new T.Vector3(),
@@ -709,6 +715,18 @@ void main() {
       chave: `${!!J}|${D ? D.id + D.k : ''}|${!!S.bairro}`,
     });
   }
+  if (!F.mobileUi) {
+    render.domElement.addEventListener('webglcontextlost', () => {
+      if (!pm) return;
+      // Release the old context's resources before Three.js initializes the replacement state.
+      clearEnvironment();
+      pm.dispose();
+      pm = null;
+      // Keep the capture mesh and uniforms so Three.js can upload them again on demand.
+      esfera.material.dispose();
+      esfera.geometry.dispose();
+    });
+  }
   return {
     passo,
     sombras,
@@ -735,9 +753,7 @@ void main() {
       if (!n) {
         enabled = false;
         cena.fog = null;
-        cena.environment = null;
-        env?.dispose();
-        env = null;
+        clearEnvironment();
         cena.environmentIntensity = 1;
         som.camera.right = 0;
       } // Reset the right edge so luz() restores the original shadow framing.

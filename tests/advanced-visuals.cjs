@@ -116,6 +116,76 @@ async function exerciseRendering(page) {
 
     const levels = (value) => Object.fromEntries(options.map((key) => [key, value]));
     await drawQuality({ ...levels(2), pos: 2, reflexos: 2, resolucao: 0.5, auto: false });
+
+    const { compileAsync, renderBufferDirect } = render;
+    const getProgramParameter = WebGL2RenderingContext.prototype.getProgramParameter;
+    const parallelCompile = render.extensions.has('KHR_parallel_shader_compile');
+    const sceneCompilations = [];
+    const passTargets = new Set();
+    const checkRenderMethods = () => {
+      if (
+        gl.getProgramParameter !== getProgramParameter ||
+        render.renderBufferDirect !== renderBufferDirect
+      ) {
+        throw new Error('Shader warm-up replaced a WebGL query or the Three.js draw method');
+      }
+    };
+    checkRenderMethods();
+    render.compileAsync = function (root, camera, targetScene) {
+      checkRenderMethods();
+      const compilation = compileAsync.call(this, root, camera, targetScene);
+      if (root === cena || targetScene === cena) sceneCompilations.push(compilation);
+      else passTargets.add(render.getRenderTarget() === null ? 'screen' : 'offscreen');
+      return compilation;
+    };
+    try {
+      if (parallelCompile) {
+        await F.aquece();
+        if (!sceneCompilations.length)
+          throw new Error('Warm-up did not call compileAsync for the city');
+        await Promise.all(sceneCompilations);
+      } else {
+        const immediate = await Promise.race([
+          F.aquece().then(() => true),
+          new Promise((resolve) => setTimeout(resolve, 0, false)),
+        ]);
+        if (!immediate || sceneCompilations.length || passTargets.size) {
+          throw new Error('Warm-up should finish without compiling on the fallback path');
+        }
+      }
+
+      passTargets.clear();
+      const target = new F.T.WebGLCubeRenderTarget(8, {
+        depthBuffer: false,
+        generateMipmaps: true,
+        minFilter: F.T.LinearMipmapLinearFilter,
+      });
+      const previousTarget = render.getRenderTarget();
+      const previousFace = render.getActiveCubeFace();
+      const previousMip = render.getActiveMipmapLevel();
+      let preparePasses;
+      let restored;
+      try {
+        render.setRenderTarget(target, 2, 1);
+        preparePasses = F.modulos.pos.prepara();
+        restored =
+          render.getRenderTarget() === target &&
+          render.getActiveCubeFace() === 2 &&
+          render.getActiveMipmapLevel() === 1;
+      } finally {
+        // Return the live renderer to its original state before yielding to the city loop.
+        render.setRenderTarget(previousTarget, previousFace, previousMip);
+        target.dispose();
+      }
+      await preparePasses;
+      if (!restored || !passTargets.has('screen') || !passTargets.has('offscreen')) {
+        throw new Error('Postprocessing warm-up did not compile both targets and restore state');
+      }
+      checkRenderMethods();
+    } finally {
+      render.compileAsync = compileAsync;
+    }
+
     const river = F.river?.mesh;
     const riverAttached = Boolean(
       river?.isMesh &&
@@ -305,7 +375,7 @@ async function main() {
     await exerciseControls(page);
     assert.equal(errors.size, 0, 'Expected no page, shader, or effects module errors');
     console.log(
-      `Advanced visuals rendered on ${renderer}; legacy settings, simultaneous reflections, off-screen wet ground culling, color matrix and controls verified.`,
+      `Advanced visuals rendered on ${renderer}; shader warm-up, legacy settings, simultaneous reflections, off-screen wet ground culling, color matrix and controls verified.`,
     );
   } finally {
     try {

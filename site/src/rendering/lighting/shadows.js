@@ -73,16 +73,14 @@ export function criaSombras(F) {
   const { S, u } = F,
     R = S.render,
     gl = R.getContext(),
-    E = R.state,
-    mapa = R.shadowMap,
-    original = mapa.render,
+    canvas = R.domElement,
+    atlasTexture = new T.ExternalTexture(),
     UNIT_EXTENTS = new T.Vector2(1, 1),
     UP = new T.Vector3(0, 1, 0);
-  const textureUniform = () => ({ value: new T.Texture() }),
-    m4 = () => new T.Matrix4(),
+  const m4 = () => new T.Matrix4(),
     v4 = () => new T.Vector4();
   Object.assign(u, {
-    ceuMapa: textureUniform(),
+    ceuMapa: { value: null },
     ceuM: { value: [m4(), m4()] },
     ceuMLamp: { value: m4() },
     ceuInfo: { value: [v4(), v4()] },
@@ -91,7 +89,10 @@ export function criaSombras(F) {
     ceuRaio: { value: 0 },
     ceuLugar: { value: v4() },
   });
-  let q = 0,
+  let E = R.state,
+    mapa = null,
+    original = null,
+    q = 0,
     shadowDistance = 1,
     G = null,
     P = null,
@@ -100,7 +101,7 @@ export function criaSombras(F) {
     build = null,
     activeNear = 0,
     activeFar = 0,
-    context = '',
+    context = null,
     request = null,
     rebuildCount = 0,
     lastNearUpdate = 0,
@@ -145,11 +146,6 @@ export function criaSombras(F) {
     R.setRenderTargetFramebuffer(rt, f);
     return { t, f, rt, w, h }; // Three.js binds the existing framebuffer as it does for VR.
   }
-  const bindDepthTexture = (uniforme, x) => {
-    const p = R.properties.get(uniforme.value);
-    p.__webglTexture = x.t;
-    p.__webglInit = true;
-  };
   const regions = () => ({ rects: [], count: 0 });
   // est is the static target at column col. The atlas region starts at (x, 0). alvo is 0 for near and 1 for far.
   const createCascade = (est, tam, col, alvo) => ({
@@ -183,16 +179,22 @@ export function criaSombras(F) {
     disposeMaps();
     const l = mapSizeFor(q, shadowDistance),
       p = l / 2,
-      previousTarget = R.getRenderTarget();
-    G = {
-      l,
-      p,
-      movel: F.movel,
-      longeE: [faz(l, l), faz(l, l)],
-      pertoE: faz(l, p),
-      mapa: faz(l + p, l, true),
-    };
-    bindDepthTexture(u.ceuMapa, G.mapa);
+      previousTarget = R.getRenderTarget(),
+      face = R.getActiveCubeFace(),
+      mip = R.getActiveMipmapLevel();
+    try {
+      G = {
+        l,
+        p,
+        movel: F.movel,
+        longeE: [faz(l, l), faz(l, l)],
+        pertoE: faz(l, p),
+        mapa: faz(l + p, l, true),
+      };
+    } finally {
+      R.setRenderTarget(previousTarget, face, mip);
+    }
+    atlasTexture.sourceTexture = G.mapa.t;
     P = [0, 1].map((i) => createCascade(G.pertoE, p, i, 0));
     L = [0, 1].map((i) => createCascade(G.longeE[i], l, 0, 1));
     u.ceuRaio.value = q === 1 ? 0 : 0.65;
@@ -200,21 +202,25 @@ export function criaSombras(F) {
     u.ceuLugar.value.set(1 / (l + p), 1 / l, l, p);
     u.ceuLampInfo.value.set(0, 0, 0, 0.0012);
     build = null;
-    context = '';
+    context = null;
     activeNear = activeFar = 0;
-    R.setRenderTarget(previousTarget);
   }
   function disposeMaps() {
+    atlasTexture.sourceTexture = null;
+    u.ceuMapa.value = null; // Three.js supplies a comparison texture for the empty sampler.
+    u.ceuInfo.value[1].x = u.ceuTemPerto.value = u.ceuLampInfo.value.x = 0;
+    build = null;
+    luz.shadow.map = null;
     if (!G) return;
-    for (const x of [...G.longeE, G.pertoE, G.mapa]) {
-      gl.deleteTexture(x.t);
-      gl.deleteFramebuffer(x.f);
-      R.properties.remove(x.rt);
+    if (E === R.state && !gl.isContextLost()) {
+      for (const x of [...G.longeE, G.pertoE, G.mapa]) {
+        gl.deleteTexture(x.t);
+        gl.deleteFramebuffer(x.f);
+        R.properties.remove(x.rt);
+      }
+      E.unbindTexture();
     }
-    R.properties.remove(u.ceuMapa.value);
-    u.ceuMapa.value = new T.Texture();
     G = P = L = null;
-    E.unbindTexture();
   }
 
   /* ---------- Shadow rendering through Three.js, including materials, leaf cutouts, clipping, and copies ---------- */
@@ -677,8 +683,10 @@ export function criaSombras(F) {
     c.foco.distanceTo(p.foco) > andar;
   // Publish the new matrices on the same frame as the atlas update.
   function publishCascade(c) {
-    if (c.alvo) activeFar = L.indexOf(c);
-    else activeNear = P.indexOf(c);
+    if (c.alvo) {
+      activeFar = L.indexOf(c);
+      u.ceuMapa.value = atlasTexture;
+    } else activeNear = P.indexOf(c);
     u.ceuM.value[c.alvo].copy(c.M);
     u.ceuInfo.value[c.alvo].copy(c.info);
   }
@@ -917,9 +925,9 @@ export function criaSombras(F) {
     },
   };
 
-  mapa.render = (luzes, cena, cam) => {
-    if (!q) return original.call(mapa, luzes, cena, cam);
+  function renderShadows(luzes, cena, cam) {
     if (cam !== S.cam || cena !== S.cena || !request || !luzes.length) return;
+    if (!G) allocateMaps();
     const alvo = R.getRenderTarget(),
       face = R.getActiveCubeFace(),
       nivel = R.getActiveMipmapLevel();
@@ -928,7 +936,32 @@ export function criaSombras(F) {
     } finally {
       R.setRenderTarget(alvo, face, nivel);
     }
-  };
+  }
+  function attachShadowMap() {
+    E = R.state;
+    mapa = R.shadowMap;
+    original = mapa.render;
+    mapa.render = renderShadows;
+  }
+  function detachShadowMap() {
+    if (mapa?.render === renderShadows) mapa.render = original;
+    mapa = original = null;
+    canvas.removeEventListener('webglcontextlost', disposeMaps);
+    canvas.removeEventListener('webglcontextrestored', restoreShadowMap);
+  }
+  function restoreShadowMap() {
+    // Three.js replaces its shadow map and WebGL state in its restore listener.
+    if (gl.isContextLost() || mapa === R.shadowMap) return;
+    const stillActive = q && S.render === R && (!mapa || mapa.render === renderShadows);
+    disposeMaps();
+    detachShadowMap();
+    if (stillActive) watchContext();
+  }
+  function watchContext() {
+    if (!gl.isContextLost()) attachShadowMap();
+    canvas.addEventListener('webglcontextlost', disposeMaps);
+    canvas.addEventListener('webglcontextrestored', restoreShadowMap);
+  }
   return {
     // perto and longe carry { dir, foco, r, prof }. perto can be null. chave changes with location.
     pede(x) {
@@ -938,7 +971,7 @@ export function criaSombras(F) {
       const distance = F.q?.shadowDistance ?? 1;
       if (shadowDistance !== distance) {
         shadowDistance = distance;
-        context = '';
+        context = null;
       }
       if (n === q && (!n || (G?.l === mapSizeFor(n, distance) && G.movel === F.movel))) return;
       q = n;
@@ -946,9 +979,11 @@ export function criaSombras(F) {
         S.sol.shadow.map?.dispose();
         S.sol.shadow.map = null;
         collectionChildren = -1;
-        allocateMaps();
+        if (!gl.isContextLost()) allocateMaps();
+        if (!mapa) watchContext();
       } else {
         disposeMaps();
+        detachShadowMap();
         for (const o of enabledCasters) o.castShadow = false;
         enabledCasters.clear();
         movingCasters = [];
@@ -956,7 +991,7 @@ export function criaSombras(F) {
         request = null;
         const J = F.jogo();
         if (J) J.p.chao.material.opacity = 1;
-        mapa.needsUpdate = true;
+        R.shadowMap.needsUpdate = true;
       }
     },
     estado: () => ({

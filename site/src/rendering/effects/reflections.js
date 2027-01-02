@@ -52,9 +52,7 @@ export function cria(F) {
     R = S.render,
     C = T.ShaderChunk,
     gl = R.getContext(),
-    drawElements = gl.drawElements;
-  // The registry's KHR program collection renders with draw calls replaced by no-ops.
-  const collectingPrograms = () => gl.drawElements !== drawElements;
+    canvas = R.domElement;
   if (C.ceuPronto === undefined) return {}; // The shader chunks use declarations from the sky module.
   if (!C.refPronto) {
     C.refPronto = ' ';
@@ -237,10 +235,10 @@ export function cria(F) {
       sampled = [new T.Matrix4(), new T.Matrix4(), new T.Matrix4()];
     let mesh, query, detach, active, pending, occluded;
     return {
-      attach(next) {
+      attach(next, lost = false) {
         if (mesh === next) return;
-        detach?.();
-        if (query) gl.deleteQuery(query);
+        detach?.(lost);
+        if (query && !lost) gl.deleteQuery(query);
         mesh = next;
         detach = query = null;
         active = pending = occluded = false;
@@ -248,7 +246,7 @@ export function cria(F) {
         const { onBeforeRender, onAfterRender } = next;
         next.onBeforeRender = function (...args) {
           onBeforeRender.apply(this, args);
-          if (args[2] !== S.cam || pending || active || collectingPrograms()) return;
+          if (args[2] !== S.cam || pending || active) return;
           sampled[0].copy(S.cam.matrixWorld);
           sampled[1].copy(S.cam.projectionMatrix);
           sampled[2].copy(next.matrixWorld);
@@ -263,8 +261,8 @@ export function cria(F) {
           }
           onAfterRender.apply(this, args);
         };
-        detach = () => {
-          if (active) gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);
+        detach = (lost) => {
+          if (active && !lost) gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);
           next.onBeforeRender = onBeforeRender;
           next.onAfterRender = onAfterRender;
         };
@@ -290,6 +288,7 @@ export function cria(F) {
   const poolVisibility = trackWaterVisibility(),
     riverVisibility = trackWaterVisibility();
   function syncWaterVisibility() {
+    if (contextLost) return;
     const water = waterQuality && F.grupo.children.find((o) => o.name === 'agua');
     poolVisibility.attach(water ? water.children.find((o) => o.name === 'agua-piscinas') : null);
     riverVisibility.attach(waterQuality ? F.river?.mesh : null);
@@ -300,7 +299,8 @@ export function cria(F) {
   let waterQuality = 0,
     wetQuality = 0,
     cityQuality = 0,
-    floorEnabled = false;
+    floorEnabled = false,
+    contextLost = false;
   const localEye = new T.Vector3();
   function selectMainPlane(orthographic, mpp, game) {
     const D = S.dentro;
@@ -771,6 +771,23 @@ export function cria(F) {
     nextCube = cubeFrame = 0;
     foco.x = 1e9;
   }
+  function onContextLost() {
+    contextLost = true;
+    poolVisibility.attach(null, true);
+    riverVisibility.attach(null, true);
+    trackingCityReceivers = false;
+    disposePlane(main);
+    disposePlane(wet);
+    rawTarget.dispose();
+    clearCube();
+    cubeTargets.forEach((target) => target.dispose());
+    bindGroundTexture();
+  }
+  function onContextRestored() {
+    contextLost = false;
+    syncWaterVisibility();
+    S.sujo = true;
+  }
   // The saved projection accounts for camera motion between updates.
   function needsCapture(state, request, cam, now) {
     if (!request) {
@@ -868,11 +885,10 @@ export function cria(F) {
   S.cena.onBeforeRender = function (...x) {
     if (renderingReflection) return;
     previous.apply(this, x);
-    // Compile-only passes must not publish textures or advance incomplete cube faces.
     if (
+      contextLost ||
       x.length < 4 ||
       x[2] !== S.cam ||
-      collectingPrograms() ||
       !(cityQuality || waterQuality || wetQuality || floorEnabled)
     )
       return;
@@ -946,7 +962,15 @@ export function cria(F) {
         nextCity = master ? (F.q.cityReflection ?? 1) : 0,
         nextWater = master ? (F.q.waterMirror ?? 1) : 0,
         nextFloor = master > 1,
-        nextWet = nextFloor ? (F.q.wetMirror ?? 1) : 0;
+        nextWet = nextFloor ? (F.q.wetMirror ?? 1) : 0,
+        wasEnabled = cityQuality || waterQuality || wetQuality || floorEnabled,
+        nextEnabled = nextCity || nextWater || nextWet || nextFloor;
+      if (nextEnabled && !wasEnabled) contextLost = gl.isContextLost();
+      else if (wasEnabled && !nextEnabled) {
+        canvas.removeEventListener('webglcontextlost', onContextLost);
+        canvas.removeEventListener('webglcontextrestored', onContextRestored);
+        contextLost = false;
+      }
       if (cityQuality && !nextCity) {
         clearCube();
         cubeTargets.forEach((target) => target.dispose());
@@ -962,6 +986,10 @@ export function cria(F) {
       floorEnabled = nextFloor;
       bindGroundTexture();
       syncWaterVisibility();
+      if (nextEnabled && !wasEnabled) {
+        canvas.addEventListener('webglcontextlost', onContextLost);
+        canvas.addEventListener('webglcontextrestored', onContextRestored);
+      }
     },
     passo(d) {
       dt = d;
