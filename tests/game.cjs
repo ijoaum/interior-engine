@@ -231,13 +231,31 @@ const ok = (n, v, x = '') => {
     {
       const p = await openPage({ width: 1000, height: 700 });
       await startGame(p);
+      const lightMode = p.locator('#jlightmode');
+      const roomLevels = () =>
+        p.evaluate(() => Array.from(jogo.iluminacao.salas, ([id, room]) => [id, room.nivel]));
+      const allRoomsLit = async () => {
+        const levels = await roomLevels();
+        return levels.length > 1 && levels.every(([, level]) => level === 1);
+      };
+      ok(
+        'The street offers the global lighting mode and defaults to manual',
+        (await lightMode.isVisible()) && (await lightMode.inputValue()) === 'manual',
+      );
+      await lightMode.selectOption('always');
       await enterBuilding(p, 'azul');
       ok('Entered the ground floor', /Torre azul · Térreo/.test((await readGame(p)).lugar));
+      ok('Always-on lights all rooms on building entry', await allRoomsLit());
       await p.evaluate(() => jogo.usa(jogo.infos.find((i) => i.acao === 'elevador')));
       await p.click('.jandares button[title="5º andar"]');
       await waitForIdle(p);
       let e = await readGame(p);
       ok('Elevator reaches the fifth floor', /5º andar/.test(e.lugar) && e.livre, e.lugar);
+      ok(
+        'Always-on remains selected and lights all rooms on the new floor',
+        (await lightMode.inputValue()) === 'always' && (await allRoomsLit()),
+      );
+      await lightMode.selectOption('manual');
       ok('Street signs are hidden inside the building', await p.isHidden('#jnomes'));
       const ceiling = await p.evaluate(async () => {
         const { Box3 } = await import('three');
@@ -460,7 +478,8 @@ const ok = (n, v, x = '') => {
         await p.evaluate((id) => jogo.iluminacao.salas.get(id).nivel === 0.5, circuit.id),
       );
       const previousPosition = await p.evaluate(() => [jogo.pos.x, jogo.pos.z]);
-      const otherRoom = await p.evaluate(() => jogo.andar.salas.find((room) => !room.ap).id);
+      const manualLevels = await roomLevels();
+      const otherRoom = manualLevels.find(([id, level]) => id !== circuit.id && level === 0)[0];
       const enterRoom = async (id) => {
         await p.evaluate((id) => {
           const [left, near, right, far] = jogo.iluminacao.salas.get(id).sala.r;
@@ -469,24 +488,39 @@ const ok = (n, v, x = '') => {
         }, id);
         await p.waitForFunction((id) => jogo.sala?.id === id, id);
       };
-      const lightMode = p.locator('#jlightmode');
-      const currentLevel = () => p.evaluate(() => jogo.iluminacao.salas.get(jogo.sala.id).nivel);
-      const circuitLevel = () =>
-        p.evaluate((id) => jogo.iluminacao.salas.get(id).nivel, circuit.id);
+      const onlyRoomLit = async (id) =>
+        (await roomLevels()).every(([room, level]) => level === (room === id ? 1 : 0));
       await enterRoom(circuit.id);
-      ok('Room lighting starts in manual mode', (await lightMode.inputValue()) === 'manual');
       await lightMode.selectOption('auto');
-      ok('Automatic mode lights the occupied room', (await currentLevel()) === 1);
+      ok('Automatic mode lights only the occupied room', await onlyRoomLit(circuit.id));
       await enterRoom(otherRoom);
-      ok('Automatic mode restores the previous dim level on exit', (await circuitLevel()) === 0.5);
-      await enterRoom(circuit.id);
-      ok('Automatic mode lights the room again on entry', (await currentLevel()) === 1);
+      ok(
+        'Automatic mode lights the second room on entry and turns every other room off',
+        (await lightMode.inputValue()) === 'auto' && (await onlyRoomLit(otherRoom)),
+      );
       await lightMode.selectOption('always');
-      await enterRoom(otherRoom);
-      ok('Always-on mode lights the room while empty', (await circuitLevel()) === 1);
-      await enterRoom(circuit.id);
+      ok('Always-on lights every room on the current floor', await allRoomsLit());
       await lightMode.selectOption('manual');
-      ok('Manual mode restores the previous dim level', (await currentLevel()) === 0.5);
+      ok(
+        'Manual mode restores all previous levels, including the 50% dimmer setting',
+        JSON.stringify(await roomLevels()) === JSON.stringify(manualLevels),
+      );
+      await enterRoom(circuit.id);
+      await lightMode.selectOption('always');
+      await p.evaluate(() => {
+        const panel = jogo.infos.find(
+          (item) =>
+            item.acao === 'quadroLuz' && jogo.iluminacao.salas.get(item.o.sala)?.sala.ap === 1,
+        );
+        jogo.usa(panel);
+      });
+      await p.locator('.jcircuitos section').first().getByText('50%', { exact: true }).click();
+      await p.keyboard.press('Escape');
+      ok(
+        'Using a dimmer switches the game back to manual mode',
+        (await lightMode.inputValue()) === 'manual' &&
+          JSON.stringify(await roomLevels()) === JSON.stringify(manualLevels),
+      );
       await p.evaluate(([x, z]) => {
         jogo.pos.x = x;
         jogo.pos.z = z;
@@ -652,8 +686,29 @@ const ok = (n, v, x = '') => {
           .catch(() => failedInteractions.push(n + ' is unreachable'));
         await p.waitForTimeout(250);
         await p.keyboard.down('d');
-        await p.waitForTimeout(200);
-        await p.keyboard.up('d');
+        try {
+          const pressedAt = await p.evaluate(() => jogo.t);
+          await p
+            .waitForFunction(
+              (time) => jogo.t > time && jogo.teclas.has('d') && !jogo.tarefa,
+              pressedAt,
+              {
+                timeout: 8000,
+              },
+            )
+            .catch(() => failedInteractions.push(n + ' did not respond to D'));
+        } finally {
+          await p.keyboard.up('d');
+        }
+        const releasedAt = await p.evaluate(() => jogo.t);
+        await p
+          .waitForFunction(
+            (time) =>
+              jogo.t > time && !jogo.teclas.has('d') && !jogo.desliza && jogo.mov.length() <= 0.025,
+            releasedAt,
+            { timeout: 8000 },
+          )
+          .catch(() => failedInteractions.push(n + ' did not settle after releasing D'));
         const e = await readGame(p);
         if (e.pose !== 'parado' || !e.livre) failedInteractions.push(n + ' ' + e.pose);
       }

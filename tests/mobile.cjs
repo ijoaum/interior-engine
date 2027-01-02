@@ -441,7 +441,10 @@ async function testTouch(page) {
   );
   if (lighting.found) {
     const previousPosition = await page.evaluate(() => [jogo.pos.x, jogo.pos.z]);
-    const otherRoom = await page.evaluate(() => jogo.andar.salas.find((room) => !room.ap).id);
+    const roomLevels = () =>
+      page.evaluate(() => Array.from(jogo.iluminacao.salas, ([id, room]) => [id, room.nivel]));
+    const manualLevels = await roomLevels();
+    const otherRoom = manualLevels.find(([id, level]) => id !== lighting.id && level === 0)[0];
     const enterRoom = async (id) => {
       await page.evaluate((id) => {
         const [left, near, right, far] = jogo.iluminacao.salas.get(id).sala.r;
@@ -451,24 +454,30 @@ async function testTouch(page) {
       await page.waitForFunction((id) => jogo.sala?.id === id, id);
     };
     const lightMode = page.locator('#jlightmode');
-    const currentLevel = () => page.evaluate(() => jogo.iluminacao.salas.get(jogo.sala.id).nivel);
+    const onlyRoomLit = async (id) =>
+      (await roomLevels()).every(([room, level]) => level === (room === id ? 1 : 0));
     const circuitLevel = () =>
       page.evaluate((id) => jogo.iluminacao.salas.get(id).nivel, lighting.id);
     await enterRoom(lighting.id);
     await page.tap('#babre');
-    check('Room lighting starts in manual mode', (await lightMode.inputValue()) === 'manual');
     await lightMode.selectOption('auto');
-    check('Automatic mode lights the occupied room', (await currentLevel()) === 1);
+    check('Automatic mode lights only the occupied room', await onlyRoomLit(lighting.id));
     await enterRoom(otherRoom);
-    check('Automatic mode restores the room to off on exit', (await circuitLevel()) === 0);
-    await enterRoom(lighting.id);
-    check('Automatic mode lights the room again on entry', (await currentLevel()) === 1);
+    check(
+      'Automatic mode lights the second room on entry and turns every other room off',
+      (await lightMode.inputValue()) === 'auto' && (await onlyRoomLit(otherRoom)),
+    );
     await lightMode.selectOption('always');
-    await enterRoom(otherRoom);
-    check('Always-on mode lights the room while empty', (await circuitLevel()) === 1);
-    await enterRoom(lighting.id);
+    check(
+      'Always-on lights every room on the current floor',
+      (await roomLevels()).every(([, level]) => level === 1),
+    );
     await lightMode.selectOption('manual');
-    check('Manual mode restores the room to off', (await currentLevel()) === 0);
+    check(
+      'Manual mode restores all previous levels',
+      JSON.stringify(await roomLevels()) === JSON.stringify(manualLevels),
+    );
+    await enterRoom(lighting.id);
     await page.tap('#babre');
     await page.waitForFunction(
       () => Math.hypot(jogo.alvoCam.x - jogo.pos.x, jogo.alvoCam.z - jogo.pos.z) < 0.02,
@@ -534,14 +543,32 @@ async function testTouch(page) {
       await waitForIdle();
       const levelAfterTap = await circuitLevel();
       check('Tapping the ceiling fixture lights the room', levelAfterTap === 1);
-      if (levelAfterTap === 1) {
-        await page.evaluate(
-          (id) =>
-            jogo.usa(jogo.infos.find((item) => item.acao === 'interruptor' && item.o.sala === id)),
-          lighting.id,
-        );
-      }
+      await page.tap('#babre');
+      await lightMode.selectOption('auto');
+      await page.tap('#babre');
+      await page.touchscreen.tap(...fixturePoint);
+      await waitForIdle();
+      await page.tap('#babre');
+      check(
+        'Tapping the ceiling fixture returns automatic lighting to manual',
+        (await lightMode.inputValue()) === 'manual' && (await circuitLevel()) === 0,
+      );
+    } else {
+      await page.tap('#babre');
     }
+    await lightMode.selectOption('always');
+    await page.tap('#babre');
+    await page.evaluate(
+      (id) =>
+        jogo.usa(jogo.infos.find((item) => item.acao === 'interruptor' && item.o.sala === id)),
+      lighting.id,
+    );
+    await page.tap('#babre');
+    check(
+      'Using a wall switch returns always-on lighting to manual and turns the room off',
+      (await lightMode.inputValue()) === 'manual' && (await circuitLevel()) === 0,
+    );
+    await page.tap('#babre');
     await page.evaluate(([x, z]) => {
       jogo.pos.x = x;
       jogo.pos.z = z;
@@ -770,8 +797,20 @@ async function testMobileVisuals(page) {
   const auto = panel.locator('#fxauto');
   const fpsToggle = panel.locator('#fxmede');
   const fps = page.locator('#fxfps');
+  const lightMode = menu.locator('#jlightmode');
 
   await page.tap('#babre');
+  check(
+    'Standalone street menu offers the global lighting mode and defaults to manual',
+    (await page.locator('#jlugar').textContent()) === 'Na rua' &&
+      (await lightMode.isVisible()) &&
+      (await lightMode.inputValue()) === 'manual',
+  );
+  await lightMode.selectOption('auto');
+  check(
+    'Selecting a lighting mode on the street saves the preference',
+    await page.evaluate(() => localStorage.getItem('interior-light-mode-v1') === 'auto'),
+  );
   check(
     'Visual is available before the standalone effects registry loads',
     (await open.isVisible()) &&
@@ -785,6 +824,30 @@ async function testMobileVisuals(page) {
             .some(({ name }) => new URL(name).pathname.endsWith('/effects/registry.js')),
       )),
   );
+  const clippedRoad = await page.evaluateHandle(async () => {
+    const { clipGroup, foregroundAboveFloor, restoreGroup } =
+      await import('./src/world/visibility.js');
+    const street = jogo.p.g.parent.getObjectByName('rua');
+    let road;
+    street?.traverse((object) => {
+      if (
+        !road &&
+        object.isMesh &&
+        object.material.type === 'MeshStandardMaterial' &&
+        !object.userData.inteiro &&
+        !Object.hasOwn(object.material, 'onBeforeCompile')
+      )
+        road = object;
+    });
+    if (!road || window.fx) throw new Error('Expected an unclipped road mesh before Visual loads');
+
+    clipGroup(road, foregroundAboveFloor);
+    try {
+      return road.material;
+    } finally {
+      restoreGroup(road);
+    }
+  });
   await open.tap();
   await panel.waitFor({ state: 'visible', timeout: 60000 });
   check(
@@ -815,6 +878,30 @@ async function testMobileVisuals(page) {
   );
 
   await maximum.tap();
+  try {
+    const uniforms = await clippedRoad.evaluate(async (material) => {
+      const { ShaderLib, UniformsUtils } = await import('three');
+      const F = window.fx;
+      // Call the cached road material's real shader hook after the effects patch the prototype.
+      const shader = {
+        ...ShaderLib.standard,
+        shaderID: 'standard',
+        uniforms: UniformsUtils.clone(ShaderLib.standard.uniforms),
+      };
+      material.onBeforeCompile(shader, F.S.render);
+      return {
+        clippingPlanes: material.clippingPlanes?.length,
+        missing: Object.keys(F.u).filter((key) => shader.uniforms[key] !== F.u[key]),
+      };
+    });
+    check(
+      'Road materials clipped before enabling graphics receive the shared effects uniforms',
+      uniforms.clippingPlanes === 2 && uniforms.missing.length === 0,
+      JSON.stringify(uniforms),
+    );
+  } finally {
+    await clippedRoad.dispose();
+  }
   check(
     'Máxima activates the maximum preset with touch optimization and automatic resolution',
     (await maximum.getAttribute('aria-pressed')) === 'true' &&
@@ -934,6 +1021,12 @@ async function testMobileVisuals(page) {
       )),
   );
   await page.tap('#babre');
+  check(
+    'Reload restores the street lighting mode in the menu',
+    (await page.locator('#jlugar').textContent()) === 'Na rua' &&
+      (await lightMode.isVisible()) &&
+      (await lightMode.inputValue()) === 'auto',
+  );
   await open.tap();
   check(
     'Reopened panel reflects restored controls',

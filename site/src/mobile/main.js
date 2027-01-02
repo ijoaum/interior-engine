@@ -1,6 +1,6 @@
 import { MODULOS } from '../assets/catalog.js';
 import { registerStandaloneLightSwitch } from '../assets/furniture/lighting.js';
-import { createLightModeSelect, lightModeHelp } from '../ui/game/hud.js';
+import { createLightModeSelect, lightModeHelp, lightModeLabel } from '../ui/game/hud.js';
 import { desenhaPiso, lePiso, adiantaPiso, preparaPiso } from './floor.js';
 
 const byId = (id) => document.getElementById(id);
@@ -112,20 +112,18 @@ const celular = {
     });
     const lightModeField = element(
       'div',
-      { className: 'jlightmode-field', hidden: true },
-      element('label', { htmlFor: lightModeSelect.id, textContent: 'Modo da luz' }),
+      { className: 'jlightmode-field' },
+      element('label', { htmlFor: lightModeSelect.id, textContent: lightModeLabel }),
       lightModeSelect,
       element('p', { id: 'jlightmode-help', textContent: lightModeHelp }),
     );
     celular.estado = () => {
-      const { noite, som, luz, sala, lightMode = null } = controls.estado();
+      const { noite, som, luz, sala, lightMode } = controls.estado();
       night.ariaChecked = String(Boolean(noite));
       sound.ariaChecked = String(Boolean(som));
       light.ariaChecked = String(Boolean(luz));
       light.hidden = !sala;
-      const hideLightMode = lightMode === null;
-      if (lightModeField.hidden !== hideLightMode) lightModeField.hidden = hideLightMode;
-      if (!hideLightMode && lightModeSelect.value !== lightMode) lightModeSelect.value = lightMode;
+      if (lightModeSelect.value !== lightMode) lightModeSelect.value = lightMode;
     };
 
     const help = [
