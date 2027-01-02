@@ -306,7 +306,10 @@ function adaptResolution() {
   const startingResolution = celular.resolucao;
 
   function sample(now) {
-    if (loadFailed || window.fx?.visualPanel) return;
+    if (window.fx?.visualPanel) {
+      delete celular.sampleResolution;
+      return;
+    }
     const interval = now - lastFrame;
     lastFrame = now;
     if (document.hidden || interval >= 200) {
@@ -322,6 +325,7 @@ function adaptResolution() {
       // Restore resolution if a lower DPR did not improve frame time, such as at a fixed 30 Hz.
       if (previousAverage && average > previousAverage * 0.9) {
         celular.resolucao = startingResolution;
+        delete celular.sampleResolution;
         return;
       }
       if (average > 24 && celular.resolucao > 1) {
@@ -331,9 +335,8 @@ function adaptResolution() {
         previousAverage = 0;
       }
     }
-    requestAnimationFrame(sample);
   }
-  requestAnimationFrame(sample);
+  celular.sampleResolution = sample;
 }
 
 async function readFloorFile(name) {
@@ -359,6 +362,7 @@ let loadFailed = false;
 function showError(message) {
   if (loadFailed) return;
   loadFailed = true;
+  delete celular.sampleResolution;
   celular.fecha();
   byId('quarteirao').inert = true;
   const loading = byId('abre');
