@@ -2,6 +2,7 @@
 // The shared Three.js shader chunks require USE_FOG. The interior editor renders without fog.
 // The ceu uniform prefix avoids GLSL redeclarations of shared names from F.u, such as uSol and uTempo.
 import * as T from 'three';
+import { SHADOWS } from '../feature-flags.js';
 import { SOMBRA, criaSombras } from './shadows.js';
 
 const { sin, cos, min, max, PI, abs, hypot } = Math,
@@ -364,7 +365,7 @@ export function cria(F) {
     ceuCantos: { value: 0 },
     uNuvemMapa: { value: buildNoiseTexture() },
     ceuNevoa: v4(0.001, 0.05, 0.5, 420),
-    ceuNuvem: v4(0, 0, 0.45, 0.5),
+    ceuNuvem: v4(0, 0, 0.45, SHADOWS ? 0.5 : 0),
     ceuNuvemNivel: { value: 1 },
     ceuAmbNuvem: { value: 0 },
     ceuLuz: v(),
@@ -411,7 +412,7 @@ void main() { vN = uv; vD = vec3( ( uv.x + projectionMatrix[2][0] ) / projection
   // The black shadow light follows the sun in the scene, so it always has index 1.
   const perto = new T.DirectionalLight('#000', 1),
     sombras = criaSombras(F);
-  perto.castShadow = true;
+  perto.visible = perto.castShadow = SHADOWS;
   const rimLight = new T.DirectionalLight('#9fc0ff', 0.4);
   F.grupo.add(perto, perto.target, rimLight, rimLight.target);
 
@@ -589,7 +590,7 @@ void main() {
 
     const piso = D && J?.iluminacao;
     u.ceuPiso.value = piso?.textura || null;
-    const corners = F.q?.corners ?? 1;
+    const corners = SHADOWS ? (F.q?.corners ?? 1) : 0;
     u.ceuCantos.value = corners === 2 ? 0.28 : corners === 1 ? 0.14 : 0;
     if (piso) {
       u.ceuPisoUV.value.copy(piso.uv);
@@ -641,9 +642,10 @@ void main() {
     nv.x += w.x * dt * 0.0035;
     nv.y += w.y * dt * 0.0035;
     nv.z = cob;
-    nv.w = clouds
-      ? (D ? 0.12 : 0.5) * (clouds === 2 ? 1.48 : 1) * (1 - night * 0.6) * (1 - rain * 0.7)
-      : 0;
+    nv.w =
+      SHADOWS && clouds
+        ? (D ? 0.12 : 0.5) * (clouds === 2 ? 1.48 : 1) * (1 - night * 0.6) * (1 - rain * 0.7)
+        : 0;
     u.ceuNuvemNivel.value = clouds;
     const e = cam.matrixWorld.elements,
       cai = e[9],
@@ -734,7 +736,7 @@ void main() {
       R0 = 0;
     },
     nivel(n) {
-      const nextQuality = n < 2 ? 0 : (F.q?.sombra ?? 2);
+      const nextQuality = !SHADOWS || n < 2 ? 0 : (F.q?.sombra ?? 2);
       sombras.nivel(nextQuality);
       if (level === n && q === nextQuality) return;
       level = n;

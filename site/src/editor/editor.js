@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { GLTFExporter } from '../../vendor/GLTFExporter.js';
+import { SHADOWS } from '../rendering/feature-flags.js';
 import {
   MODULOS,
   medidasDe,
@@ -176,12 +177,12 @@ try {
     'Este navegador não conseguiu abrir o 3D. Ative a aceleração gráfica e recarregue.';
   throw Error('WebGL unavailable');
 }
-render.shadowMap.enabled = true;
+render.shadowMap.enabled = SHADOWS;
 render.shadowMap.autoUpdate = false;
 render.shadowMap.type = T.PCFShadowMap;
 const skyLight = new T.HemisphereLight('#ffffff', '#b9b2a8', 2.1),
   sunLight = new T.DirectionalLight('#fff4e6', 1.7);
-sunLight.castShadow = true;
+sunLight.castShadow = SHADOWS;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.bias = -0.0004;
 sunLight.shadow.normalBias = 0.015;

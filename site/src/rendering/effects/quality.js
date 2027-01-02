@@ -1,5 +1,7 @@
+import { PARTICLES, SHADOWS } from '../feature-flags.js';
 import { advancedDefaults, advancedGroups } from './advanced-quality.js';
 
+const shadowOptions = new Set(['sombra', 'shadowDistance', 'contact', 'corners']);
 const storageKey = (standalone) => (standalone ? 'bairro-visual-v1' : 'editor-visual-v1');
 const byId = (id) => document.getElementById(id);
 
@@ -153,6 +155,7 @@ export function mountVisualPanel(F, preferences, metrics, refreshMobileQuality) 
       createGroup(label, ...buttons),
     );
     row.dataset.quality = key;
+    if (!SHADOWS && shadowOptions.has(key)) row.title = 'Desativado temporariamente';
     return row;
   }
 
@@ -240,7 +243,7 @@ export function mountVisualPanel(F, preferences, metrics, refreshMobileQuality) 
       ['Simples', 1],
       ['Completo', 2],
     ]),
-    createOptionRow('Partículas e vida', 'vida', threeLevels),
+    createOptionRow(PARTICLES ? 'Partículas e vida' : 'Vida', 'vida', threeLevels),
     createOptionRow('Reflexos', 'reflexos', [
       ['Desligado', 0],
       ['Simples', 1],
@@ -306,7 +309,9 @@ export function mountVisualPanel(F, preferences, metrics, refreshMobileQuality) 
     for (const button of presetButtons) button.ariaPressed = String(button.value === F.predef);
     for (const [button, key, value, requirements] of options) {
       button.ariaPressed = String(F.q[key] === value);
-      if (requirements) button.disabled = requirements.some(([master, min]) => F.q[master] < min);
+      button.disabled =
+        (!SHADOWS && shadowOptions.has(key)) ||
+        (requirements?.some(([master, min]) => F.q[master] < min) ?? false);
     }
     auto.ariaChecked = String(F.q.auto);
     mobile.ariaChecked = String(F.movel);

@@ -14,6 +14,7 @@ import { BLOCK_FRAME, toLocalFrame, fromLocalFrame, floorViewBounds } from './co
 import { createFloorLoader } from './floor-loader.js';
 import { createFloorSession } from './floor-session.js';
 import { floorName, renderFloorPanel, renderFloorLabels } from './floor-panel.js';
+import { SHADOWS } from '../rendering/feature-flags.js';
 import { createWindowLighting } from '../rendering/lighting/window-lighting.js';
 import {
   roofPlane,
@@ -208,12 +209,12 @@ function mountScene() {
     cena = new T.Scene(),
     cam = new T.OrthographicCamera(-1, 1, 1, -1, 1, 2600);
   cena.background = new T.Color('#bcd9e2');
-  render.shadowMap.enabled = true;
+  render.shadowMap.enabled = SHADOWS;
   render.shadowMap.autoUpdate = false;
   render.shadowMap.type = T.PCFShadowMap;
   const ceu = new T.HemisphereLight('#f7fbff', '#d2c8b8', 2.45),
     sol = new T.DirectionalLight('#fff1da', 2.35);
-  sol.castShadow = true;
+  sol.castShadow = SHADOWS;
   sol.shadow.mapSize.setScalar(mobile ? 2048 : 4096);
   sol.shadow.bias = -0.0006;
   sol.shadow.normalBias = 0.12;

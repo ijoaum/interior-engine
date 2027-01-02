@@ -1,3 +1,4 @@
+import { SHADOWS } from '../feature-flags.js';
 import { OCCLUSION } from './ambient-occlusion.js';
 import { FINAL } from './image-finish.js';
 
@@ -398,7 +399,7 @@ export function cria(F) {
         daylight = !S.dentro && sol.y > 0 ? 1 - n : 0,
         c = M.colorGrade.uniforms,
         occlusion = M.ao.uniforms,
-        contact = 0.42 * daylight * dryness * q.contact,
+        contact = SHADOWS ? 0.42 * daylight * dryness * q.contact : 0,
         useOcclusion = A.ao > 0 && (q.gtao > 0 || contact > 0.01),
         bloom = A.bloom * q.enhancement,
         rayStrength = daylight > 0 && postLevel > 1 ? A.raios * q.sunRays : 0;
