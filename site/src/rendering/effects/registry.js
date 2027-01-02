@@ -695,8 +695,9 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO, mobileUi
           if (!n) return [m, o, o.material];
           const c = m.clone();
           c.name = m.name;
-          c.onBeforeCompile = m.onBeforeCompile;
-          c.customProgramCacheKey = m.customProgramCacheKey;
+          if (Object.hasOwn(m, 'onBeforeCompile')) c.onBeforeCompile = m.onBeforeCompile;
+          if (Object.hasOwn(m, 'customProgramCacheKey'))
+            c.customProgramCacheKey = m.customProgramCacheKey;
           c.clippingPlanes = Array.from(
             { length: n },
             () => new T.Plane(new T.Vector3(0, -1, 0), 1e4),
@@ -778,7 +779,7 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO, mobileUi
   if (standalone) {
     // Leave the live renderer on its original path until the panel and modules are ready.
     const { cena, mundo, bairro } = S;
-    const beforeRender = cena.onBeforeRender;
+    const { onBeforeRender, onAfterRender } = cena;
     const renderShadowMap = R.shadowMap.render;
     const { autoClear, toneMapping } = R;
     const matrixAutoUpdate = [cena.matrixAutoUpdate, mundo.matrixAutoUpdate];
@@ -806,7 +807,7 @@ export async function inicia({ S, Q, materiais, anoitece, sombra, PISO, mobileUi
       F.grupo.removeFromParent();
       cena.getObjectByName('fim-da-vista')?.removeFromParent();
       T.Material.prototype.onBeforeCompile = beforeCompile;
-      cena.onBeforeRender = beforeRender;
+      Object.assign(cena, { onBeforeRender, onAfterRender });
       [cena.matrixAutoUpdate, mundo.matrixAutoUpdate] = matrixAutoUpdate;
       if (updateWorldMatrix) Object.defineProperty(mundo, 'updateMatrixWorld', updateWorldMatrix);
       else delete mundo.updateMatrixWorld;
