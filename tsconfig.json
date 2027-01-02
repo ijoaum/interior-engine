@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "skipLibCheck": true
+  },
+  "include": [
+    "site/src/generation/random.js",
+    "site/src/generation/templates/seeded-random.js",
+    "site/src/generation/clearance.js",
+    "site/src/game/lighting-circuits.js",
+    "site/src/game/navigation.js",
+    "site/src/world/coordinates.js",
+    "site/src/editor/history.js"
+  ]
+}

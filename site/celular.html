@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Bairro para celular</title>
+    <meta
+      name="description"
+      content="Explore o bairro em 3D. Toque para andar, interagir com os móveis ou entrar nos prédios. Use dois dedos para aproximar e girar a vista."
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap"
+      />
+    </noscript>
+    <link rel="stylesheet" href="./src/mobile/mobile.css" />
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+    <link rel="modulepreload" href="./vendor/three.module.min.js" />
+    <link rel="modulepreload" href="./src/mobile/main.js" />
+    <link rel="modulepreload" href="./src/assets/catalog.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/lighting.js" />
+    <link rel="modulepreload" href="./src/ui/game/hud.js" />
+    <link rel="modulepreload" href="./src/mobile/floor.js" />
+    <link rel="modulepreload" href="./vendor/RoundedBoxGeometry.js" />
+    <link rel="modulepreload" href="./src/assets/styles.js" />
+    <link rel="modulepreload" href="./src/assets/furniture.js" />
+    <link rel="modulepreload" href="./src/assets/atlas.js" />
+    <link rel="modulepreload" href="./src/rendering/materials/style-materials.js" />
+    <link rel="modulepreload" href="./src/rendering/mesh-primitives.js" />
+    <link rel="modulepreload" href="./src/rendering/mesh-batching.js" />
+    <link rel="modulepreload" href="./src/rendering/walls.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/finishes.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/geometry.js" />
+    <link rel="modulepreload" href="./src/editor/floor-mesh.js" />
+    <link rel="modulepreload" href="./src/editor/placement.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/living-room.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/dining-room.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/kitchen.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/bedroom.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/kids-room.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/bathroom.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/laundry-room.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/office.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/outdoor.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/recreation.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/decor.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/doors-and-windows.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/building.js" />
+    <link rel="modulepreload" href="./src/assets/loading/atlas-geometry.js" />
+    <link rel="modulepreload" href="./src/assets/loading/model-resource.js" />
+    <link rel="modulepreload" href="./src/rendering/lod.js" />
+    <link rel="modulepreload" href="./src/assets/furniture/shared-shapes.js" />
+    <link rel="modulepreload" href="./src/assets/loading/lod-worker-client.js" />
+  </head>
+  <body>
+    <section id="quarteirao" aria-label="Bairro" inert>
+      <div id="qarea">
+        <canvas
+          id="qcena"
+          tabindex="0"
+          aria-label="Bairro em visão isométrica. Toque onde quer ir ou use as setas para andar."
+        ></canvas>
+        <div id="qaviso" role="status"></div>
+      </div>
+      <div id="dica" role="status" hidden>
+        <svg viewBox="0 0 96 64" aria-hidden="true">
+          <path class="trail" d="M22 46H70" />
+          <g class="character">
+            <circle cx="22" cy="28" r="5" />
+            <path d="M22 35v8M19 50l3-7 3 7" />
+          </g>
+          <g class="finger">
+            <circle class="ripple" cx="70" cy="42" r="10" />
+            <path
+              class="hand"
+              d="M67 56V43.5a3 3 0 0 1 6 0V50l6.5 1.6a4 4 0 0 1 3 4.6L81.5 62H69.5l-7-7.5a2.6 2.6 0 0 1 3.8-3.5z"
+            />
+          </g>
+        </svg>
+        <p id="dtexto"></p>
+      </div>
+    </section>
+    <main id="abre" aria-labelledby="mobile-title">
+      <h1 id="mobile-title">Bairro</h1>
+      <div id="trilho" role="progressbar" aria-label="Carregamento do bairro">
+        <div id="barra" aria-hidden="true"></div>
+      </div>
+      <p id="etapa" role="status">Carregando os dados do bairro…</p>
+      <button type="button" id="denovo">Tentar de novo</button>
+      <p id="fonte">
+        Mapa: ©
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener"
+          >colaboradores do OpenStreetMap</a
+        >,
+        <a href="https://sites.research.google/gr/open-buildings/" target="_blank" rel="noopener"
+          >Google Open Buildings</a
+        >, Microsoft e
+        <a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps</a>
+      </p>
+    </main>
+    <!-- Hooks used by the shared city-block controls. -->
+    <div hidden>
+      <div id="qtopo"><h1></h1></div>
+      <div id="qnomes"></div>
+      <div id="qficha"></div>
+      <span id="qfonte2"></span>
+      <button type="button" id="volta"></button>
+      <button type="button" id="qjoga"></button>
+      <button type="button" id="qbairro"></button>
+      <button type="button" id="qsorteia"></button>
+      <button type="button" id="qexporta"></button>
+      <button type="button" id="qfecha"></button>
+      <button type="button" id="qgira1"></button>
+      <button type="button" id="qgira2"></button>
+      <button type="button" id="qmais"></button>
+      <button type="button" id="qmenos"></button>
+      <button type="button" id="qtudo"></button>
+      <button type="button" id="qrotulos" aria-pressed="false"></button>
+      <button type="button" id="qparedes"></button>
+      <button type="button" id="abrequarteirao"></button>
+    </div>
+    <script type="module" src="./src/mobile/main.js"></script>
+  </body>
+</html>

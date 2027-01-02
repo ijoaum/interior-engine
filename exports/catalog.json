@@ -1,0 +1,2836 @@
+[
+ {
+  "arquivo": "living-room/sofa.glb",
+  "nome": "Sofá",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 210,
+   "altura": 85.4,
+   "profundidade": 92
+  },
+  "triangulos": 11824,
+  "bytes": 1205628
+ },
+ {
+  "arquivo": "living-room/sofa-canto.glb",
+  "nome": "Sofá de canto",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 270,
+   "altura": 85,
+   "profundidade": 168
+  },
+  "triangulos": 13808,
+  "bytes": 1406180
+ },
+ {
+  "arquivo": "living-room/poltrona.glb",
+  "nome": "Poltrona",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 82,
+   "altura": 85,
+   "profundidade": 82
+  },
+  "triangulos": 5992,
+  "bytes": 609552
+ },
+ {
+  "arquivo": "living-room/poltrona-concha.glb",
+  "nome": "Poltrona concha",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 75.6,
+   "altura": 77.4,
+   "profundidade": 68.9
+  },
+  "triangulos": 15020,
+  "bytes": 430716
+ },
+ {
+  "arquivo": "living-room/puff.glb",
+  "nome": "Pufe redondo",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 50,
+   "altura": 40,
+   "profundidade": 50.2
+  },
+  "triangulos": 992,
+  "bytes": 49000
+ },
+ {
+  "arquivo": "living-room/chaise.glb",
+  "nome": "Chaise longue",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 75.8,
+   "profundidade": 160
+  },
+  "triangulos": 3172,
+  "bytes": 317452
+ },
+ {
+  "arquivo": "living-room/mesa-centro.glb",
+  "nome": "Mesa de centro",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 110,
+   "altura": 38,
+   "profundidade": 60
+  },
+  "triangulos": 288,
+  "bytes": 32584
+ },
+ {
+  "arquivo": "living-room/mesa-centro-redonda.glb",
+  "nome": "Mesas de centro redondas",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 99,
+   "altura": 41.9,
+   "profundidade": 77
+  },
+  "triangulos": 1664,
+  "bytes": 84748
+ },
+ {
+  "arquivo": "living-room/mesa-lateral.glb",
+  "nome": "Mesa lateral",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 45,
+   "altura": 55,
+   "profundidade": 45
+  },
+  "triangulos": 328,
+  "bytes": 23580
+ },
+ {
+  "arquivo": "living-room/rack.glb",
+  "nome": "Rack para TV",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 180,
+   "altura": 50.2,
+   "profundidade": 42
+  },
+  "triangulos": 1564,
+  "bytes": 158968
+ },
+ {
+  "arquivo": "living-room/televisao.glb",
+  "nome": "TV com base",
+  "grupo": "Sala de estar",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 124,
+   "altura": 76,
+   "profundidade": 23
+  },
+  "triangulos": 352,
+  "bytes": 35544
+ },
+ {
+  "arquivo": "living-room/televisao-parede.glb",
+  "nome": "TV de parede",
+  "grupo": "Sala de estar",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 145,
+   "altura": 84,
+   "profundidade": 4.5
+  },
+  "triangulos": 204,
+  "bytes": 28352
+ },
+ {
+  "arquivo": "living-room/painel-ripado.glb",
+  "nome": "Painel ripado",
+  "grupo": "Sala de estar",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 180,
+   "altura": 260,
+   "profundidade": 4.9
+  },
+  "triangulos": 444,
+  "bytes": 36588
+ },
+ {
+  "arquivo": "living-room/estante-livros.glb",
+  "nome": "Estante de livros",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 90,
+   "altura": 200,
+   "profundidade": 32
+  },
+  "triangulos": 3400,
+  "bytes": 242652
+ },
+ {
+  "arquivo": "living-room/estante-aberta.glb",
+  "nome": "Estante de metal e madeira",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 120.9,
+   "altura": 185,
+   "profundidade": 35
+  },
+  "triangulos": 716,
+  "bytes": 71900
+ },
+ {
+  "arquivo": "living-room/aparador.glb",
+  "nome": "Aparador",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 80,
+   "profundidade": 36
+  },
+  "triangulos": 1152,
+  "bytes": 111416
+ },
+ {
+  "arquivo": "living-room/lareira.glb",
+  "nome": "Lareira",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 140,
+   "altura": 115,
+   "profundidade": 40
+  },
+  "triangulos": 1568,
+  "bytes": 151600
+ },
+ {
+  "arquivo": "living-room/tapete.glb",
+  "nome": "Tapete",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 203.6,
+   "altura": 1.4,
+   "profundidade": 140
+  },
+  "triangulos": 972,
+  "bytes": 73948
+ },
+ {
+  "arquivo": "living-room/tapete-persa.glb",
+  "nome": "Tapete estampado",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 230,
+   "altura": 1.9,
+   "profundidade": 160
+  },
+  "triangulos": 332,
+  "bytes": 28696
+ },
+ {
+  "arquivo": "living-room/tapete-redondo.glb",
+  "nome": "Tapete redondo",
+  "grupo": "Sala de estar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 160,
+   "altura": 1.5,
+   "profundidade": 160
+  },
+  "triangulos": 1152,
+  "bytes": 65432
+ },
+ {
+  "arquivo": "living-room/cortina.glb",
+  "nome": "Cortina",
+  "grupo": "Sala de estar",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 200.7,
+   "altura": 237.4,
+   "profundidade": 11.5
+  },
+  "triangulos": 1020,
+  "bytes": 56156
+ },
+ {
+  "arquivo": "dining-room/mesa-jantar.glb",
+  "nome": "Mesa de jantar",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 180,
+   "altura": 75.2,
+   "profundidade": 90
+  },
+  "triangulos": 376,
+  "bytes": 35604
+ },
+ {
+  "arquivo": "dining-room/mesa-jantar-redonda.glb",
+  "nome": "Mesa de jantar redonda",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 75,
+   "profundidade": 120
+  },
+  "triangulos": 1032,
+  "bytes": 49732
+ },
+ {
+  "arquivo": "dining-room/mesa-industrial.glb",
+  "nome": "Mesa industrial",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 200,
+   "altura": 75.7,
+   "profundidade": 89.6
+  },
+  "triangulos": 556,
+  "bytes": 57708
+ },
+ {
+  "arquivo": "dining-room/cadeira-jantar.glb",
+  "nome": "Cadeira de madeira",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 44,
+   "altura": 83.1,
+   "profundidade": 46.3
+  },
+  "triangulos": 2400,
+  "bytes": 239548
+ },
+ {
+  "arquivo": "dining-room/cadeira-estofada.glb",
+  "nome": "Cadeira estofada",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 48,
+   "altura": 85.9,
+   "profundidade": 53.1
+  },
+  "triangulos": 2224,
+  "bytes": 216888
+ },
+ {
+  "arquivo": "dining-room/banqueta.glb",
+  "nome": "Banqueta alta",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 42.6,
+   "altura": 72.2,
+   "profundidade": 42.6
+  },
+  "triangulos": 992,
+  "bytes": 32504
+ },
+ {
+  "arquivo": "dining-room/banco-jantar.glb",
+  "nome": "Banco de jantar",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 140,
+   "altura": 46,
+   "profundidade": 36
+  },
+  "triangulos": 432,
+  "bytes": 48500
+ },
+ {
+  "arquivo": "dining-room/buffet.glb",
+  "nome": "Buffet",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 160,
+   "altura": 81.3,
+   "profundidade": 45.3
+  },
+  "triangulos": 1996,
+  "bytes": 203108
+ },
+ {
+  "arquivo": "dining-room/cristaleira.glb",
+  "nome": "Cristaleira",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 90,
+   "altura": 190,
+   "profundidade": 43.8
+  },
+  "triangulos": 4404,
+  "bytes": 311656
+ },
+ {
+  "arquivo": "dining-room/carrinho-bar.glb",
+  "nome": "Carrinho de bar",
+  "grupo": "Sala de jantar",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 70.8,
+   "altura": 94,
+   "profundidade": 38
+  },
+  "triangulos": 2520,
+  "bytes": 141800
+ },
+ {
+  "arquivo": "dining-room/mesa-posta.glb",
+  "nome": "Mesa posta",
+  "grupo": "Sala de jantar",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 110,
+   "altura": 20.4,
+   "profundidade": 76
+  },
+  "triangulos": 3348,
+  "bytes": 103572
+ },
+ {
+  "arquivo": "kitchen/balcao-portas.glb",
+  "nome": "Balcão com portas",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 90,
+   "altura": 90,
+   "profundidade": 60
+  },
+  "triangulos": 660,
+  "bytes": 100540
+ },
+ {
+  "arquivo": "kitchen/balcao-gavetas.glb",
+  "nome": "Balcão com gavetas",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 80,
+   "altura": 90,
+   "profundidade": 60
+  },
+  "triangulos": 876,
+  "bytes": 122568
+ },
+ {
+  "arquivo": "kitchen/balcao-pia.glb",
+  "nome": "Balcão com pia",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 123,
+   "profundidade": 60.8
+  },
+  "triangulos": 1776,
+  "bytes": 164396
+ },
+ {
+  "arquivo": "kitchen/ilha.glb",
+  "nome": "Ilha de cozinha",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 180,
+   "altura": 92,
+   "profundidade": 90
+  },
+  "triangulos": 1860,
+  "bytes": 216344
+ },
+ {
+  "arquivo": "kitchen/fogao.glb",
+  "nome": "Fogão com forno",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 76,
+   "altura": 92.3,
+   "profundidade": 63.7
+  },
+  "triangulos": 4320,
+  "bytes": 200160
+ },
+ {
+  "arquivo": "kitchen/cooktop.glb",
+  "nome": "Balcão com cooktop",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 90,
+   "altura": 91,
+   "profundidade": 60
+  },
+  "triangulos": 5308,
+  "bytes": 261656
+ },
+ {
+  "arquivo": "kitchen/coifa.glb",
+  "nome": "Coifa",
+  "grupo": "Cozinha",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 80,
+   "altura": 90.3,
+   "profundidade": 48.2
+  },
+  "triangulos": 584,
+  "bytes": 47188
+ },
+ {
+  "arquivo": "kitchen/aereo-cozinha.glb",
+  "nome": "Armário aéreo",
+  "grupo": "Cozinha",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 90,
+   "altura": 70.6,
+   "profundidade": 36.8
+  },
+  "triangulos": 552,
+  "bytes": 59668
+ },
+ {
+  "arquivo": "kitchen/aereo-vidro.glb",
+  "nome": "Aéreo com vidro",
+  "grupo": "Cozinha",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 80,
+   "altura": 70,
+   "profundidade": 35.7
+  },
+  "triangulos": 2736,
+  "bytes": 209760
+ },
+ {
+  "arquivo": "kitchen/prateleira-temperos.glb",
+  "nome": "Prateleira com temperos",
+  "grupo": "Cozinha",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 13.4,
+   "profundidade": 16
+  },
+  "triangulos": 1380,
+  "bytes": 97472
+ },
+ {
+  "arquivo": "kitchen/geladeira.glb",
+  "nome": "Geladeira",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 179,
+   "profundidade": 73
+  },
+  "triangulos": 428,
+  "bytes": 43036
+ },
+ {
+  "arquivo": "kitchen/geladeira-duplex.glb",
+  "nome": "Geladeira duas portas",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 92,
+   "altura": 179,
+   "profundidade": 77.1
+  },
+  "triangulos": 832,
+  "bytes": 80680
+ },
+ {
+  "arquivo": "kitchen/torre-forno.glb",
+  "nome": "Torre com forno",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 65,
+   "altura": 220,
+   "profundidade": 63.9
+  },
+  "triangulos": 896,
+  "bytes": 94100
+ },
+ {
+  "arquivo": "kitchen/lava-loucas.glb",
+  "nome": "Lava-louças",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 60,
+   "altura": 86,
+   "profundidade": 61
+  },
+  "triangulos": 388,
+  "bytes": 40740
+ },
+ {
+  "arquivo": "kitchen/microondas.glb",
+  "nome": "Micro-ondas",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 48,
+   "altura": 27,
+   "profundidade": 36
+  },
+  "triangulos": 444,
+  "bytes": 46276
+ },
+ {
+  "arquivo": "kitchen/cafeteira.glb",
+  "nome": "Cafeteira",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 22,
+   "altura": 33,
+   "profundidade": 33.6
+  },
+  "triangulos": 3296,
+  "bytes": 319604
+ },
+ {
+  "arquivo": "kitchen/torradeira.glb",
+  "nome": "Torradeira",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 31,
+   "altura": 21,
+   "profundidade": 18
+  },
+  "triangulos": 1332,
+  "bytes": 138284
+ },
+ {
+  "arquivo": "kitchen/batedeira.glb",
+  "nome": "Batedeira",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 22,
+   "altura": 34.5,
+   "profundidade": 36
+  },
+  "triangulos": 3444,
+  "bytes": 317292
+ },
+ {
+  "arquivo": "kitchen/panelas.glb",
+  "nome": "Panelas",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 55.4,
+   "altura": 18.8,
+   "profundidade": 23.6
+  },
+  "triangulos": 1440,
+  "bytes": 76820
+ },
+ {
+  "arquivo": "kitchen/fruteira.glb",
+  "nome": "Fruteira",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 34,
+   "altura": 16.6,
+   "profundidade": 34
+  },
+  "triangulos": 4176,
+  "bytes": 124516
+ },
+ {
+  "arquivo": "kitchen/tabua.glb",
+  "nome": "Tábuas e facas",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 42,
+   "altura": 34.1,
+   "profundidade": 17.9
+  },
+  "triangulos": 524,
+  "bytes": 54360
+ },
+ {
+  "arquivo": "kitchen/filtro-barro.glb",
+  "nome": "Filtro de barro",
+  "grupo": "Cozinha",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 27.2,
+   "altura": 54.4,
+   "profundidade": 31.1
+  },
+  "triangulos": 936,
+  "bytes": 30784
+ },
+ {
+  "arquivo": "kitchen/lixeira.glb",
+  "nome": "Lixeira de pedal",
+  "grupo": "Cozinha",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 30,
+   "altura": 61,
+   "profundidade": 33
+  },
+  "triangulos": 532,
+  "bytes": 32332
+ },
+ {
+  "arquivo": "bedroom/cama-casal.glb",
+  "nome": "Cama de casal",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 168,
+   "altura": 108,
+   "profundidade": 212
+  },
+  "triangulos": 14256,
+  "bytes": 1461868
+ },
+ {
+  "arquivo": "bedroom/cama-estofada.glb",
+  "nome": "Cama box estofada",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 170,
+   "altura": 122,
+   "profundidade": 213
+  },
+  "triangulos": 10962,
+  "bytes": 1066352
+ },
+ {
+  "arquivo": "bedroom/cama-solteiro.glb",
+  "nome": "Cama de solteiro",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 96,
+   "altura": 90,
+   "profundidade": 200
+  },
+  "triangulos": 6804,
+  "bytes": 701712
+ },
+ {
+  "arquivo": "bedroom/cama-dossel.glb",
+  "nome": "Cama com dossel",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 176,
+   "altura": 215,
+   "profundidade": 216
+  },
+  "triangulos": 10200,
+  "bytes": 1024736
+ },
+ {
+  "arquivo": "bedroom/criado-mudo.glb",
+  "nome": "Criado-mudo",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 48,
+   "altura": 52.1,
+   "profundidade": 41
+  },
+  "triangulos": 1044,
+  "bytes": 100020
+ },
+ {
+  "arquivo": "bedroom/comoda.glb",
+  "nome": "Cômoda",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 84.9,
+   "profundidade": 48.8
+  },
+  "triangulos": 2428,
+  "bytes": 247152
+ },
+ {
+  "arquivo": "bedroom/guarda-roupa.glb",
+  "nome": "Guarda-roupa",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 180,
+   "altura": 220,
+   "profundidade": 60.9
+  },
+  "triangulos": 2004,
+  "bytes": 210240
+ },
+ {
+  "arquivo": "bedroom/guarda-roupa-espelho.glb",
+  "nome": "Guarda-roupa de correr",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 200,
+   "altura": 230,
+   "profundidade": 62
+  },
+  "triangulos": 624,
+  "bytes": 68612
+ },
+ {
+  "arquivo": "bedroom/arara.glb",
+  "nome": "Arara de roupas",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 102.5,
+   "altura": 162.2,
+   "profundidade": 42.6
+  },
+  "triangulos": 25440,
+  "bytes": 2477892
+ },
+ {
+  "arquivo": "bedroom/penteadeira.glb",
+  "nome": "Penteadeira",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 110,
+   "altura": 139,
+   "profundidade": 46.8
+  },
+  "triangulos": 2282,
+  "bytes": 135736
+ },
+ {
+  "arquivo": "bedroom/espelho-chao.glb",
+  "nome": "Espelho de chão",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 60,
+   "altura": 169.4,
+   "profundidade": 31.8
+  },
+  "triangulos": 200,
+  "bytes": 19016
+ },
+ {
+  "arquivo": "bedroom/banco-cama.glb",
+  "nome": "Recamier",
+  "grupo": "Quarto",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 130,
+   "altura": 48.1,
+   "profundidade": 42
+  },
+  "triangulos": 1848,
+  "bytes": 131632
+ },
+ {
+  "arquivo": "bedroom/despertador.glb",
+  "nome": "Despertador",
+  "grupo": "Quarto",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 12,
+   "altura": 17.7,
+   "profundidade": 5.2
+  },
+  "triangulos": 1020,
+  "bytes": 41404
+ },
+ {
+  "arquivo": "kids-room/berco.glb",
+  "nome": "Berço",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 130,
+   "altura": 95,
+   "profundidade": 70
+  },
+  "triangulos": 6020,
+  "bytes": 472040
+ },
+ {
+  "arquivo": "kids-room/beliche.glb",
+  "nome": "Beliche",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 107.5,
+   "altura": 175,
+   "profundidade": 206
+  },
+  "triangulos": 14580,
+  "bytes": 1494892
+ },
+ {
+  "arquivo": "kids-room/cama-casinha.glb",
+  "nome": "Cama casinha",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 98,
+   "altura": 168.3,
+   "profundidade": 190.4
+  },
+  "triangulos": 8758,
+  "bytes": 838096
+ },
+ {
+  "arquivo": "kids-room/trocador.glb",
+  "nome": "Cômoda com trocador",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 100,
+   "altura": 104,
+   "profundidade": 53.8
+  },
+  "triangulos": 5080,
+  "bytes": 520784
+ },
+ {
+  "arquivo": "kids-room/estante-brinquedos.glb",
+  "nome": "Estante de brinquedos",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 110,
+   "altura": 90,
+   "profundidade": 36
+  },
+  "triangulos": 3676,
+  "bytes": 300372
+ },
+ {
+  "arquivo": "kids-room/mesinha.glb",
+  "nome": "Mesinha com cadeiras",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 66,
+   "altura": 56.1,
+   "profundidade": 105
+  },
+  "triangulos": 2920,
+  "bytes": 278944
+ },
+ {
+  "arquivo": "kids-room/cabana.glb",
+  "nome": "Cabana de tecido",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 106.6,
+   "altura": 159.3,
+   "profundidade": 106.6
+  },
+  "triangulos": 3088,
+  "bytes": 316924
+ },
+ {
+  "arquivo": "kids-room/urso.glb",
+  "nome": "Urso de pelúcia",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 48.3,
+   "altura": 59.5,
+   "profundidade": 39.2
+  },
+  "triangulos": 7242,
+  "bytes": 197916
+ },
+ {
+  "arquivo": "kids-room/cavalinho.glb",
+  "nome": "Cavalinho de balanço",
+  "grupo": "Infantil",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 30.1,
+   "altura": 74.4,
+   "profundidade": 89.2
+  },
+  "triangulos": 8456,
+  "bytes": 532116
+ },
+ {
+  "arquivo": "kids-room/blocos.glb",
+  "nome": "Blocos de montar",
+  "grupo": "Infantil",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 26,
+   "altura": 24,
+   "profundidade": 11
+  },
+  "triangulos": 548,
+  "bytes": 61648
+ },
+ {
+  "arquivo": "bathroom/vaso-sanitario.glb",
+  "nome": "Vaso sanitário",
+  "grupo": "Banheiro",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 39,
+   "altura": 78.4,
+   "profundidade": 65.9
+  },
+  "triangulos": 3060,
+  "bytes": 239180
+ },
+ {
+  "arquivo": "bathroom/gabinete-pia.glb",
+  "nome": "Gabinete com pia",
+  "grupo": "Banheiro",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 80,
+   "altura": 111.1,
+   "profundidade": 46.8
+  },
+  "triangulos": 3876,
+  "bytes": 341780
+ },
+ {
+  "arquivo": "bathroom/pia-coluna.glb",
+  "nome": "Lavatório de coluna",
+  "grupo": "Banheiro",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 56,
+   "altura": 94,
+   "profundidade": 46
+  },
+  "triangulos": 2012,
+  "bytes": 130976
+ },
+ {
+  "arquivo": "bathroom/banheira.glb",
+  "nome": "Banheira",
+  "grupo": "Banheiro",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 170,
+   "altura": 75.2,
+   "profundidade": 78
+  },
+  "triangulos": 6664,
+  "bytes": 186876
+ },
+ {
+  "arquivo": "bathroom/box.glb",
+  "nome": "Box com chuveiro",
+  "grupo": "Banheiro",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 100,
+   "altura": 201,
+   "profundidade": 90.9
+  },
+  "triangulos": 1572,
+  "bytes": 134880
+ },
+ {
+  "arquivo": "bathroom/espelho-banheiro.glb",
+  "nome": "Espelho com luz",
+  "grupo": "Banheiro",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 80,
+   "profundidade": 3.3
+  },
+  "triangulos": 132,
+  "bytes": 16396
+ },
+ {
+  "arquivo": "bathroom/espelho-redondo.glb",
+  "nome": "Espelho redondo",
+  "grupo": "Banheiro",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 70,
+   "profundidade": 3.6
+  },
+  "triangulos": 448,
+  "bytes": 26904
+ },
+ {
+  "arquivo": "bathroom/armario-banheiro.glb",
+  "nome": "Armário de banheiro",
+  "grupo": "Banheiro",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 50,
+   "altura": 70,
+   "profundidade": 23.8
+  },
+  "triangulos": 2016,
+  "bytes": 203400
+ },
+ {
+  "arquivo": "bathroom/toalheiro.glb",
+  "nome": "Toalheiro com toalhas",
+  "grupo": "Banheiro",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 60.8,
+   "altura": 53.4,
+   "profundidade": 11
+  },
+  "triangulos": 4256,
+  "bytes": 423224
+ },
+ {
+  "arquivo": "bathroom/cesto-roupa.glb",
+  "nome": "Cesto de roupa",
+  "grupo": "Banheiro",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 41.3,
+   "altura": 58.6,
+   "profundidade": 41.3
+  },
+  "triangulos": 5176,
+  "bytes": 139384
+ },
+ {
+  "arquivo": "bathroom/papel-higienico.glb",
+  "nome": "Papeleira",
+  "grupo": "Banheiro",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 16,
+   "altura": 13.6,
+   "profundidade": 13.2
+  },
+  "triangulos": 300,
+  "bytes": 19360
+ },
+ {
+  "arquivo": "bathroom/tapete-banho.glb",
+  "nome": "Tapete de banheiro",
+  "grupo": "Banheiro",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 2.4,
+   "profundidade": 45
+  },
+  "triangulos": 5832,
+  "bytes": 596264
+ },
+ {
+  "arquivo": "laundry/lava-roupas.glb",
+  "nome": "Lava-roupas",
+  "grupo": "Lavanderia",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 60,
+   "altura": 85,
+   "profundidade": 61.4
+  },
+  "triangulos": 1896,
+  "bytes": 134028
+ },
+ {
+  "arquivo": "laundry/secadora.glb",
+  "nome": "Secadora",
+  "grupo": "Lavanderia",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 60,
+   "altura": 85,
+   "profundidade": 61.4
+  },
+  "triangulos": 1788,
+  "bytes": 124096
+ },
+ {
+  "arquivo": "laundry/tanque.glb",
+  "nome": "Tanque",
+  "grupo": "Lavanderia",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 60,
+   "altura": 96,
+   "profundidade": 55
+  },
+  "triangulos": 1976,
+  "bytes": 155344
+ },
+ {
+  "arquivo": "laundry/varal.glb",
+  "nome": "Varal de chão",
+  "grupo": "Lavanderia",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 125.7,
+   "altura": 98.9,
+   "profundidade": 56
+  },
+  "triangulos": 10320,
+  "bytes": 1031560
+ },
+ {
+  "arquivo": "laundry/armario-lavanderia.glb",
+  "nome": "Armário de lavanderia",
+  "grupo": "Lavanderia",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 210,
+   "profundidade": 46.8
+  },
+  "triangulos": 6456,
+  "bytes": 660272
+ },
+ {
+  "arquivo": "laundry/tabua-passar.glb",
+  "nome": "Tábua de passar",
+  "grupo": "Lavanderia",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 34,
+   "altura": 104.4,
+   "profundidade": 120.2
+  },
+  "triangulos": 2820,
+  "bytes": 245192
+ },
+ {
+  "arquivo": "laundry/cesto-lavanderia.glb",
+  "nome": "Cesto com roupas",
+  "grupo": "Lavanderia",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 58,
+   "altura": 38.6,
+   "profundidade": 40
+  },
+  "triangulos": 2972,
+  "bytes": 130200
+ },
+ {
+  "arquivo": "office/escrivaninha.glb",
+  "nome": "Escrivaninha",
+  "grupo": "Escritório",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 130,
+   "altura": 76,
+   "profundidade": 60
+  },
+  "triangulos": 1024,
+  "bytes": 103924
+ },
+ {
+  "arquivo": "office/cadeira-escritorio.glb",
+  "nome": "Cadeira de escritório",
+  "grupo": "Escritório",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 62,
+   "altura": 96.9,
+   "profundidade": 56.6
+  },
+  "triangulos": 5148,
+  "bytes": 456976
+ },
+ {
+  "arquivo": "office/arquivo-aco.glb",
+  "nome": "Gaveteiro de arquivo",
+  "grupo": "Escritório",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 40,
+   "altura": 62,
+   "profundidade": 51.3
+  },
+  "triangulos": 948,
+  "bytes": 90476
+ },
+ {
+  "arquivo": "office/notebook.glb",
+  "nome": "Notebook",
+  "grupo": "Escritório",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 33,
+   "altura": 22.3,
+   "profundidade": 26.8
+  },
+  "triangulos": 264,
+  "bytes": 31596
+ },
+ {
+  "arquivo": "office/computador.glb",
+  "nome": "Computador de mesa",
+  "grupo": "Escritório",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 80.5,
+   "altura": 47,
+   "profundidade": 41
+  },
+  "triangulos": 2596,
+  "bytes": 261108
+ },
+ {
+  "arquivo": "office/impressora.glb",
+  "nome": "Impressora",
+  "grupo": "Escritório",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 44,
+   "altura": 26.9,
+   "profundidade": 37.8
+  },
+  "triangulos": 1224,
+  "bytes": 127452
+ },
+ {
+  "arquivo": "office/quadro-branco.glb",
+  "nome": "Quadro branco",
+  "grupo": "Escritório",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 80,
+   "profundidade": 5.9
+  },
+  "triangulos": 552,
+  "bytes": 50384
+ },
+ {
+  "arquivo": "office/estante-nichos.glb",
+  "nome": "Estante de nichos",
+  "grupo": "Escritório",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 116,
+   "altura": 116,
+   "profundidade": 34
+  },
+  "triangulos": 2740,
+  "bytes": 211436
+ },
+ {
+  "arquivo": "balcony-and-garden/sofa-externo.glb",
+  "nome": "Sofá de varanda",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 150,
+   "altura": 79,
+   "profundidade": 78
+  },
+  "triangulos": 4968,
+  "bytes": 512248
+ },
+ {
+  "arquivo": "balcony-and-garden/cadeira-corda.glb",
+  "nome": "Cadeira de corda",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 62.7,
+   "altura": 73.6,
+   "profundidade": 55.4
+  },
+  "triangulos": 2920,
+  "bytes": 106524
+ },
+ {
+  "arquivo": "balcony-and-garden/espreguicadeira.glb",
+  "nome": "Espreguiçadeira",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 67,
+   "altura": 82.3,
+   "profundidade": 180
+  },
+  "triangulos": 4860,
+  "bytes": 502444
+ },
+ {
+  "arquivo": "balcony-and-garden/guarda-sol.glb",
+  "nome": "Mesa com guarda-sol",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 220,
+   "altura": 234,
+   "profundidade": 220
+  },
+  "triangulos": 1332,
+  "bytes": 66340
+ },
+ {
+  "arquivo": "balcony-and-garden/churrasqueira.glb",
+  "nome": "Churrasqueira",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 110,
+   "altura": 105.9,
+   "profundidade": 52.5
+  },
+  "triangulos": 2152,
+  "bytes": 187540
+ },
+ {
+  "arquivo": "balcony-and-garden/rede.glb",
+  "nome": "Rede com suporte",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 292.8,
+   "altura": 125.6,
+   "profundidade": 76
+  },
+  "triangulos": 2432,
+  "bytes": 200084
+ },
+ {
+  "arquivo": "balcony-and-garden/banco-jardim.glb",
+  "nome": "Banco de jardim",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 140,
+   "altura": 85.1,
+   "profundidade": 57.4
+  },
+  "triangulos": 2972,
+  "bytes": 156480
+ },
+ {
+  "arquivo": "balcony-and-garden/floreira.glb",
+  "nome": "Floreira",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 92.9,
+   "altura": 60,
+   "profundidade": 34
+  },
+  "triangulos": 6298,
+  "bytes": 270836
+ },
+ {
+  "arquivo": "balcony-and-garden/jardim-vertical.glb",
+  "nome": "Jardim vertical",
+  "grupo": "Varanda e jardim",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 107.1,
+   "altura": 131.9,
+   "profundidade": 29.2
+  },
+  "triangulos": 12984,
+  "bytes": 493428
+ },
+ {
+  "arquivo": "balcony-and-garden/monstera.glb",
+  "nome": "Costela-de-adão",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 89.6,
+   "altura": 125.3,
+   "profundidade": 95.4
+  },
+  "triangulos": 4812,
+  "bytes": 137512
+ },
+ {
+  "arquivo": "balcony-and-garden/palmeira.glb",
+  "nome": "Palmeira",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 111.7,
+   "altura": 156.7,
+   "profundidade": 104.5
+  },
+  "triangulos": 23368,
+  "bytes": 686472
+ },
+ {
+  "arquivo": "balcony-and-garden/cacto.glb",
+  "nome": "Cacto",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 42,
+   "altura": 112,
+   "profundidade": 33
+  },
+  "triangulos": 4378,
+  "bytes": 132048
+ },
+ {
+  "arquivo": "balcony-and-garden/fonte.glb",
+  "nome": "Fonte de jardim",
+  "grupo": "Varanda e jardim",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 90,
+   "altura": 85,
+   "profundidade": 90
+  },
+  "triangulos": 4940,
+  "bytes": 136144
+ },
+ {
+  "arquivo": "recreation/sinuca.glb",
+  "nome": "Mesa de sinuca",
+  "grupo": "Lazer",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 230,
+   "altura": 86.8,
+   "profundidade": 130
+  },
+  "triangulos": 3662,
+  "bytes": 211796
+ },
+ {
+  "arquivo": "recreation/piano.glb",
+  "nome": "Piano de armário",
+  "grupo": "Lazer",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 148,
+   "altura": 121,
+   "profundidade": 58
+  },
+  "triangulos": 2280,
+  "bytes": 209172
+ },
+ {
+  "arquivo": "recreation/banco-piano.glb",
+  "nome": "Banqueta de piano",
+  "grupo": "Lazer",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 58,
+   "altura": 50,
+   "profundidade": 34
+  },
+  "triangulos": 1512,
+  "bytes": 155588
+ },
+ {
+  "arquivo": "recreation/violao.glb",
+  "nome": "Violão com suporte",
+  "grupo": "Lazer",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 36,
+   "altura": 108.8,
+   "profundidade": 33.7
+  },
+  "triangulos": 1804,
+  "bytes": 119852
+ },
+ {
+  "arquivo": "recreation/esteira.glb",
+  "nome": "Esteira",
+  "grupo": "Lazer",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 129.9,
+   "profundidade": 161.5
+  },
+  "triangulos": 2464,
+  "bytes": 249224
+ },
+ {
+  "arquivo": "recreation/halteres.glb",
+  "nome": "Suporte com halteres",
+  "grupo": "Lazer",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 105,
+   "altura": 70.9,
+   "profundidade": 44
+  },
+  "triangulos": 1560,
+  "bytes": 123072
+ },
+ {
+  "arquivo": "recreation/bicicleta.glb",
+  "nome": "Bicicleta",
+  "grupo": "Lazer",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 52.8,
+   "altura": 97.5,
+   "profundidade": 169.6
+  },
+  "triangulos": 4436,
+  "bytes": 246044
+ },
+ {
+  "arquivo": "recreation/toca-discos.glb",
+  "nome": "Toca-discos",
+  "grupo": "Lazer",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 44,
+   "altura": 15.3,
+   "profundidade": 36
+  },
+  "triangulos": 3016,
+  "bytes": 150968
+ },
+ {
+  "arquivo": "recreation/aquario.glb",
+  "nome": "Aquário",
+  "grupo": "Lazer",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 70,
+   "altura": 44,
+   "profundidade": 32
+  },
+  "triangulos": 2180,
+  "bytes": 91128
+ },
+ {
+  "arquivo": "lighting/luminaria-piso.glb",
+  "nome": "Luminária de piso",
+  "grupo": "Iluminação",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 40,
+   "altura": 159,
+   "profundidade": 40
+  },
+  "triangulos": 836,
+  "bytes": 32120
+ },
+ {
+  "arquivo": "lighting/luminaria-tripe.glb",
+  "nome": "Luminária tripé",
+  "grupo": "Iluminação",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 50,
+   "altura": 151.3,
+   "profundidade": 53.4
+  },
+  "triangulos": 852,
+  "bytes": 37332
+ },
+ {
+  "arquivo": "lighting/luminaria-arco.glb",
+  "nome": "Luminária de arco",
+  "grupo": "Iluminação",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 36,
+   "altura": 187,
+   "profundidade": 146
+  },
+  "triangulos": 1936,
+  "bytes": 78720
+ },
+ {
+  "arquivo": "lighting/abajur.glb",
+  "nome": "Abajur",
+  "grupo": "Iluminação",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 28,
+   "altura": 43,
+   "profundidade": 28
+  },
+  "triangulos": 1028,
+  "bytes": 30852
+ },
+ {
+  "arquivo": "lighting/luminaria-mesa.glb",
+  "nome": "Luminária articulada",
+  "grupo": "Iluminação",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 18,
+   "altura": 45.6,
+   "profundidade": 40.3
+  },
+  "triangulos": 1024,
+  "bytes": 39340
+ },
+ {
+  "arquivo": "lighting/arandela.glb",
+  "nome": "Arandela",
+  "grupo": "Iluminação",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 14.8,
+   "altura": 24.4,
+   "profundidade": 19.1
+  },
+  "triangulos": 1068,
+  "bytes": 35856
+ },
+ {
+  "arquivo": "lighting/pendente.glb",
+  "nome": "Pendente",
+  "grupo": "Iluminação",
+  "apoio": "teto",
+  "medidas_cm": {
+   "largura": 40,
+   "altura": 90,
+   "profundidade": 40
+  },
+  "triangulos": 1116,
+  "bytes": 37768
+ },
+ {
+  "arquivo": "lighting/pendente-trio.glb",
+  "nome": "Trio de pendentes",
+  "grupo": "Iluminação",
+  "apoio": "teto",
+  "medidas_cm": {
+   "largura": 100,
+   "altura": 95,
+   "profundidade": 19.8
+  },
+  "triangulos": 2136,
+  "bytes": 75816
+ },
+ {
+  "arquivo": "lighting/lustre.glb",
+  "nome": "Lustre",
+  "grupo": "Iluminação",
+  "apoio": "teto",
+  "medidas_cm": {
+   "largura": 78,
+   "altura": 77.4,
+   "profundidade": 78
+  },
+  "triangulos": 5848,
+  "bytes": 192116
+ },
+ {
+  "arquivo": "lighting/plafon.glb",
+  "nome": "Plafon",
+  "grupo": "Iluminação",
+  "apoio": "teto",
+  "medidas_cm": {
+   "largura": 50,
+   "altura": 10,
+   "profundidade": 50
+  },
+  "triangulos": 544,
+  "bytes": 22432
+ },
+ {
+  "arquivo": "lighting/ventilador-teto.glb",
+  "nome": "Ventilador de teto",
+  "grupo": "Iluminação",
+  "apoio": "teto",
+  "medidas_cm": {
+   "largura": 122.5,
+   "altura": 38.2,
+   "profundidade": 122.5
+  },
+  "triangulos": 1524,
+  "bytes": 83664
+ },
+ {
+  "arquivo": "decor/planta-vaso.glb",
+  "nome": "Planta em vaso",
+  "grupo": "Decoração",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 29.5,
+   "altura": 36.2,
+   "profundidade": 27.4
+  },
+  "triangulos": 884,
+  "bytes": 31896
+ },
+ {
+  "arquivo": "decor/suculentas.glb",
+  "nome": "Suculentas",
+  "grupo": "Decoração",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 32.2,
+   "altura": 14.6,
+   "profundidade": 10.1
+  },
+  "triangulos": 3134,
+  "bytes": 101608
+ },
+ {
+  "arquivo": "decor/flores.glb",
+  "nome": "Vaso de flores",
+  "grupo": "Decoração",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 27.7,
+   "altura": 40,
+   "profundidade": 20.1
+  },
+  "triangulos": 7918,
+  "bytes": 259896
+ },
+ {
+  "arquivo": "decor/planta-pendente.glb",
+  "nome": "Planta pendente",
+  "grupo": "Decoração",
+  "apoio": "teto",
+  "medidas_cm": {
+   "largura": 37.5,
+   "altura": 87,
+   "profundidade": 37.1
+  },
+  "triangulos": 4586,
+  "bytes": 140004
+ },
+ {
+  "arquivo": "decor/livros.glb",
+  "nome": "Pilha de livros",
+  "grupo": "Decoração",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 24.9,
+   "altura": 13.2,
+   "profundidade": 20.1
+  },
+  "triangulos": 584,
+  "bytes": 47520
+ },
+ {
+  "arquivo": "decor/velas.glb",
+  "nome": "Velas",
+  "grupo": "Decoração",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 26,
+   "altura": 18.3,
+   "profundidade": 13
+  },
+  "triangulos": 738,
+  "bytes": 47564
+ },
+ {
+  "arquivo": "decor/escultura.glb",
+  "nome": "Escultura",
+  "grupo": "Decoração",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 22.4,
+   "altura": 32.9,
+   "profundidade": 13.8
+  },
+  "triangulos": 1132,
+  "bytes": 41664
+ },
+ {
+  "arquivo": "decor/globo.glb",
+  "nome": "Globo terrestre",
+  "grupo": "Decoração",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 24.9,
+   "altura": 34.7,
+   "profundidade": 23.8
+  },
+  "triangulos": 1800,
+  "bytes": 61420
+ },
+ {
+  "arquivo": "decor/relogio.glb",
+  "nome": "Relógio de parede",
+  "grupo": "Decoração",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 36,
+   "altura": 36,
+   "profundidade": 4.1
+  },
+  "triangulos": 1056,
+  "bytes": 66840
+ },
+ {
+  "arquivo": "decor/quadro.glb",
+  "nome": "Quadro abstrato",
+  "grupo": "Decoração",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 80,
+   "altura": 100,
+   "profundidade": 3.6
+  },
+  "triangulos": 548,
+  "bytes": 46924
+ },
+ {
+  "arquivo": "decor/quadros-trio.glb",
+  "nome": "Trio de quadros",
+  "grupo": "Decoração",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 140,
+   "altura": 60,
+   "profundidade": 3.2
+  },
+  "triangulos": 2196,
+  "bytes": 148868
+ },
+ {
+  "arquivo": "decor/prateleira-decor.glb",
+  "nome": "Prateleira de parede",
+  "grupo": "Decoração",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 90,
+   "altura": 4,
+   "profundidade": 22
+  },
+  "triangulos": 108,
+  "bytes": 15456
+ },
+ {
+  "arquivo": "decor/cabideiro.glb",
+  "nome": "Cabideiro de parede",
+  "grupo": "Decoração",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 80,
+   "altura": 32,
+   "profundidade": 31
+  },
+  "triangulos": 2066,
+  "bytes": 151900
+ },
+ {
+  "arquivo": "decor/biombo.glb",
+  "nome": "Biombo",
+  "grupo": "Decoração",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 138.3,
+   "altura": 170,
+   "profundidade": 29.9
+  },
+  "triangulos": 2052,
+  "bytes": 211508
+ },
+ {
+  "arquivo": "doors-and-windows/porta.glb",
+  "nome": "Porta de madeira",
+  "grupo": "Portas e janelas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 88,
+   "altura": 214,
+   "profundidade": 9.9
+  },
+  "triangulos": 840,
+  "bytes": 83456
+ },
+ {
+  "arquivo": "doors-and-windows/porta-vidro.glb",
+  "nome": "Porta-balcão de vidro",
+  "grupo": "Portas e janelas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 180,
+   "altura": 220,
+   "profundidade": 9
+  },
+  "triangulos": 1320,
+  "bytes": 137448
+ },
+ {
+  "arquivo": "doors-and-windows/passagem.glb",
+  "nome": "Passagem aberta",
+  "grupo": "Portas e janelas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 160,
+   "altura": 220,
+   "profundidade": 8
+  },
+  "triangulos": 324,
+  "bytes": 34408
+ },
+ {
+  "arquivo": "doors-and-windows/porta-celeiro.glb",
+  "nome": "Porta de correr celeiro",
+  "grupo": "Portas e janelas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 100,
+   "altura": 222,
+   "profundidade": 8
+  },
+  "triangulos": 1416,
+  "bytes": 139824
+ },
+ {
+  "arquivo": "doors-and-windows/janela.glb",
+  "nome": "Janela",
+  "grupo": "Portas e janelas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 110,
+   "profundidade": 13
+  },
+  "triangulos": 1428,
+  "bytes": 147360
+ },
+ {
+  "arquivo": "doors-and-windows/janela-classica.glb",
+  "nome": "Janela quadriculada",
+  "grupo": "Portas e janelas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 110,
+   "altura": 130,
+   "profundidade": 13
+  },
+  "triangulos": 1476,
+  "bytes": 150736
+ },
+ {
+  "arquivo": "doors-and-windows/janela-alta.glb",
+  "nome": "Janela alta",
+  "grupo": "Portas e janelas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 80,
+   "altura": 45,
+   "profundidade": 13
+  },
+  "triangulos": 984,
+  "bytes": 102460
+ },
+ {
+  "arquivo": "building/escada-predio.glb",
+  "nome": "Escada de prédio",
+  "grupo": "Prédio",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 220,
+   "altura": 383.7,
+   "profundidade": 350
+  },
+  "triangulos": 792,
+  "bytes": 50216
+ },
+ {
+  "arquivo": "building/elevador.glb",
+  "nome": "Elevador",
+  "grupo": "Prédio",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 170,
+   "altura": 240,
+   "profundidade": 165
+  },
+  "triangulos": 712,
+  "bytes": 70336
+ },
+ {
+  "arquivo": "building/caixas-correio.glb",
+  "nome": "Caixas de correio",
+  "grupo": "Prédio",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 80,
+   "profundidade": 25.7
+  },
+  "triangulos": 3708,
+  "bytes": 370256
+ },
+ {
+  "arquivo": "building/extintor.glb",
+  "nome": "Extintor",
+  "grupo": "Prédio",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 16.8,
+   "altura": 51.9,
+   "profundidade": 14.1
+  },
+  "triangulos": 1040,
+  "bytes": 35540
+ },
+ {
+  "arquivo": "building/balcao-portaria.glb",
+  "nome": "Balcão de portaria",
+  "grupo": "Prédio",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 220,
+   "altura": 137,
+   "profundidade": 78.3
+  },
+  "triangulos": 1188,
+  "bytes": 128552
+ },
+ {
+  "arquivo": "atlas/porta-entrada.glb",
+  "nome": "Porta de entrada",
+  "grupo": "Atlas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 84,
+   "altura": 215.3,
+   "profundidade": 16.3
+  },
+  "triangulos": 1656,
+  "bytes": 116040
+ },
+ {
+  "arquivo": "atlas/porta-interna.glb",
+  "nome": "Porta interna",
+  "grupo": "Atlas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 77,
+   "altura": 215.3,
+   "profundidade": 16.3
+  },
+  "triangulos": 1656,
+  "bytes": 116040
+ },
+ {
+  "arquivo": "atlas/janela.glb",
+  "nome": "Janela com persiana",
+  "grupo": "Atlas",
+  "apoio": "abertura",
+  "medidas_cm": {
+   "largura": 117.3,
+   "altura": 116,
+   "profundidade": 16.7
+  },
+  "triangulos": 12639,
+  "bytes": 855936
+ },
+ {
+  "arquivo": "atlas/cidade.glb",
+  "nome": "Cidade em blocos",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 120,
+   "altura": 91.8,
+   "profundidade": 28
+  },
+  "triangulos": 83014,
+  "bytes": 5557928
+ },
+ {
+  "arquivo": "atlas/luminaria.glb",
+  "nome": "Luminária de três globos",
+  "grupo": "Atlas",
+  "apoio": "teto",
+  "medidas_cm": {
+   "largura": 56.2,
+   "altura": 33.1,
+   "profundidade": 50.9
+  },
+  "triangulos": 6403,
+  "bytes": 335552
+ },
+ {
+  "arquivo": "atlas/neon.glb",
+  "nome": "Neon Saturno",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 63.2,
+   "altura": 28.1,
+   "profundidade": 2.1
+  },
+  "triangulos": 3748,
+  "bytes": 112728
+ },
+ {
+  "arquivo": "atlas/ferramentas.glb",
+  "nome": "Painel de ferramentas",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 117.6,
+   "altura": 37.6,
+   "profundidade": 19.2
+  },
+  "triangulos": 43233,
+  "bytes": 2257892
+ },
+ {
+  "arquivo": "atlas/bancada-solda.glb",
+  "nome": "Kit de eletrônica",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 45,
+   "altura": 11.2,
+   "profundidade": 28.4
+  },
+  "triangulos": 9246,
+  "bytes": 653440
+ },
+ {
+  "arquivo": "atlas/controle-1.glb",
+  "nome": "Controle com suporte",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 15.9,
+   "altura": 11.7,
+   "profundidade": 8.7
+  },
+  "triangulos": 6960,
+  "bytes": 401436
+ },
+ {
+  "arquivo": "atlas/controle-2.glb",
+  "nome": "Controle com suporte 2",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 15.9,
+   "altura": 11.7,
+   "profundidade": 8.6
+  },
+  "triangulos": 6966,
+  "bytes": 401168
+ },
+ {
+  "arquivo": "atlas/console.glb",
+  "nome": "Console portátil",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 25.3,
+   "altura": 14.1,
+   "profundidade": 8.4
+  },
+  "triangulos": 1292,
+  "bytes": 85972
+ },
+ {
+  "arquivo": "atlas/carro.glb",
+  "nome": "Carro de corrida",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 32.1,
+   "altura": 10.3,
+   "profundidade": 16.3
+  },
+  "triangulos": 11800,
+  "bytes": 760280
+ },
+ {
+  "arquivo": "atlas/foguete.glb",
+  "nome": "Foguete",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 14.6,
+   "altura": 28.4,
+   "profundidade": 12.3
+  },
+  "triangulos": 5940,
+  "bytes": 301204
+ },
+ {
+  "arquivo": "atlas/rover.glb",
+  "nome": "Rover",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 25.5,
+   "altura": 18.6,
+   "profundidade": 17.4
+  },
+  "triangulos": 14822,
+  "bytes": 910188
+ },
+ {
+  "arquivo": "atlas/caixas.glb",
+  "nome": "Caixas organizadoras",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 30.1,
+   "altura": 21.7,
+   "profundidade": 17.5
+  },
+  "triangulos": 3048,
+  "bytes": 215428
+ },
+ {
+  "arquivo": "atlas/maleta.glb",
+  "nome": "Osciloscópio",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 30.2,
+   "altura": 16.9,
+   "profundidade": 16.4
+  },
+  "triangulos": 5326,
+  "bytes": 333924
+ },
+ {
+  "arquivo": "atlas/caixas-2.glb",
+  "nome": "Caixas organizadoras 2",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 20,
+   "altura": 18.3,
+   "profundidade": 18.3
+  },
+  "triangulos": 2246,
+  "bytes": 160216
+ },
+ {
+  "arquivo": "atlas/fliperama.glb",
+  "nome": "Fliperama",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 15.4,
+   "altura": 20,
+   "profundidade": 14.8
+  },
+  "triangulos": 3760,
+  "bytes": 267728
+ },
+ {
+  "arquivo": "atlas/ar.glb",
+  "nome": "Ar-condicionado",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 83.7,
+   "altura": 30.8,
+   "profundidade": 18.9
+  },
+  "triangulos": 2795,
+  "bytes": 165948
+ },
+ {
+  "arquivo": "atlas/caixa-som-1.glb",
+  "nome": "Caixa de som direita",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 17,
+   "altura": 33.3,
+   "profundidade": 33.1
+  },
+  "triangulos": 6914,
+  "bytes": 384268
+ },
+ {
+  "arquivo": "atlas/caixa-som-2.glb",
+  "nome": "Caixa de som esquerda",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 17,
+   "altura": 33.3,
+   "profundidade": 33.1
+  },
+  "triangulos": 6954,
+  "bytes": 384848
+ },
+ {
+  "arquivo": "atlas/carrinho-1.glb",
+  "nome": "Carrinho 1",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 52.9,
+   "altura": 62.9,
+   "profundidade": 28.3
+  },
+  "triangulos": 6034,
+  "bytes": 297196
+ },
+ {
+  "arquivo": "atlas/carrinho-2.glb",
+  "nome": "Carrinho 2",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 52.9,
+   "altura": 62.9,
+   "profundidade": 28.3
+  },
+  "triangulos": 6056,
+  "bytes": 298452
+ },
+ {
+  "arquivo": "atlas/carrinho-3.glb",
+  "nome": "Carrinho 3",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 52.9,
+   "altura": 62.9,
+   "profundidade": 28.3
+  },
+  "triangulos": 6072,
+  "bytes": 300372
+ },
+ {
+  "arquivo": "atlas/balcao.glb",
+  "nome": "Balcão dos carrinhos",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 168,
+   "altura": 100.2,
+   "profundidade": 30
+  },
+  "triangulos": 2182,
+  "bytes": 177264
+ },
+ {
+  "arquivo": "atlas/miniaturas.glb",
+  "nome": "Prateleira com miniaturas",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 60.7,
+   "altura": 26.8,
+   "profundidade": 17.9
+  },
+  "triangulos": 9862,
+  "bytes": 581144
+ },
+ {
+  "arquivo": "atlas/tv.glb",
+  "nome": "TV com painel",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 128.7,
+   "altura": 149.1,
+   "profundidade": 12
+  },
+  "triangulos": 15712,
+  "bytes": 4178572
+ },
+ {
+  "arquivo": "atlas/fone.glb",
+  "nome": "Fone com suporte",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 26.8,
+   "altura": 32.1,
+   "profundidade": 13.6
+  },
+  "triangulos": 3820,
+  "bytes": 199100
+ },
+ {
+  "arquivo": "atlas/interruptor.glb",
+  "nome": "Relógio digital",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 36.8,
+   "altura": 19.4,
+   "profundidade": 2.5
+  },
+  "triangulos": 988,
+  "bytes": 55844
+ },
+ {
+  "arquivo": "atlas/cadeira.glb",
+  "nome": "Cadeira",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 66.8,
+   "altura": 111.9,
+   "profundidade": 66.6
+  },
+  "triangulos": 28669,
+  "bytes": 1047520
+ },
+ {
+  "arquivo": "atlas/pc.glb",
+  "nome": "Computador",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 28.8,
+   "altura": 59.9,
+   "profundidade": 33.1
+  },
+  "triangulos": 26588,
+  "bytes": 1683872
+ },
+ {
+  "arquivo": "atlas/monitor-1.glb",
+  "nome": "Monitor principal",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 72.2,
+   "altura": 47.9,
+   "profundidade": 20
+  },
+  "triangulos": 1117,
+  "bytes": 3342000
+ },
+ {
+  "arquivo": "atlas/monitor-2.glb",
+  "nome": "Monitor vertical",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 30,
+   "altura": 66.7,
+   "profundidade": 20.7
+  },
+  "triangulos": 2108,
+  "bytes": 3424060
+ },
+ {
+  "arquivo": "atlas/teclado.glb",
+  "nome": "Teclado, mouse e apoio",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 73.5,
+   "altura": 4.6,
+   "profundidade": 40
+  },
+  "triangulos": 6778,
+  "bytes": 452208
+ },
+ {
+  "arquivo": "atlas/monitor-3.glb",
+  "nome": "Monitor pequeno",
+  "grupo": "Atlas",
+  "apoio": "superficie",
+  "medidas_cm": {
+   "largura": 24.8,
+   "altura": 20.9,
+   "profundidade": 12.7
+  },
+  "triangulos": 2268,
+  "bytes": 148472
+ },
+ {
+  "arquivo": "atlas/mesa.glb",
+  "nome": "Mesa elétrica",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 168,
+   "altura": 78,
+   "profundidade": 70
+  },
+  "triangulos": 3974,
+  "bytes": 262272
+ },
+ {
+  "arquivo": "atlas/prateleira.glb",
+  "nome": "Prateleira",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 93.6,
+   "altura": 3.4,
+   "profundidade": 31.9
+  },
+  "triangulos": 956,
+  "bytes": 52036
+ },
+ {
+  "arquivo": "atlas/divisoria.glb",
+  "nome": "Divisória Folha",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 3,
+   "altura": 215.6,
+   "profundidade": 85
+  },
+  "triangulos": 30260,
+  "bytes": 1389088
+ },
+ {
+  "arquivo": "atlas/gaveteiro.glb",
+  "nome": "Gaveteiro",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 42,
+   "altura": 72,
+   "profundidade": 46.2
+  },
+  "triangulos": 1016,
+  "bytes": 69608
+ },
+ {
+  "arquivo": "atlas/banco.glb",
+  "nome": "Banco com casinha",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 86,
+   "altura": 45.6,
+   "profundidade": 43.4
+  },
+  "triangulos": 11622,
+  "bytes": 744576
+ },
+ {
+  "arquivo": "atlas/nicho.glb",
+  "nome": "Nicho da oficina",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 163.6,
+   "altura": 74.6,
+   "profundidade": 33.3
+  },
+  "triangulos": 5836,
+  "bytes": 399368
+ },
+ {
+  "arquivo": "atlas/grade.glb",
+  "nome": "Grade do ar",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 130.8,
+   "altura": 57.1,
+   "profundidade": 45.1
+  },
+  "triangulos": 24273,
+  "bytes": 1230672
+ },
+ {
+  "arquivo": "atlas/bancada-cidade.glb",
+  "nome": "Bancada da cidade",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 150,
+   "altura": 77.7,
+   "profundidade": 52.2
+  },
+  "triangulos": 6075,
+  "bytes": 382040
+ },
+ {
+  "arquivo": "atlas/bancada-oficina.glb",
+  "nome": "Bancada da oficina",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 156.7,
+   "altura": 77.7,
+   "profundidade": 52.3
+  },
+  "triangulos": 20325,
+  "bytes": 1167564
+ },
+ {
+  "arquivo": "atlas/bancada-janela.glb",
+  "nome": "Bancada da janela",
+  "grupo": "Atlas",
+  "apoio": "piso",
+  "medidas_cm": {
+   "largura": 262,
+   "altura": 77.7,
+   "profundidade": 52.2
+  },
+  "triangulos": 5797,
+  "bytes": 378904
+ },
+ {
+  "arquivo": "atlas/aereo-oficina.glb",
+  "nome": "Aéreo da oficina",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 157.1,
+   "altura": 54.1,
+   "profundidade": 60
+  },
+  "triangulos": 6361,
+  "bytes": 379116
+ },
+ {
+  "arquivo": "atlas/aereo-mesa.glb",
+  "nome": "Aéreo da mesa",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 157.1,
+   "altura": 54.1,
+   "profundidade": 60
+  },
+  "triangulos": 6604,
+  "bytes": 398628
+ },
+ {
+  "arquivo": "atlas/aereo-tv.glb",
+  "nome": "Aéreo da TV",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 254.1,
+   "altura": 54.1,
+   "profundidade": 50
+  },
+  "triangulos": 3868,
+  "bytes": 257372
+ },
+ {
+  "arquivo": "atlas/aereo-ar-1.glb",
+  "nome": "Aéreo ao lado do ar 1",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 63.1,
+   "altura": 54.1,
+   "profundidade": 45
+  },
+  "triangulos": 1396,
+  "bytes": 97500
+ },
+ {
+  "arquivo": "atlas/aereo-ar-2.glb",
+  "nome": "Aéreo ao lado do ar 2",
+  "grupo": "Atlas",
+  "apoio": "parede",
+  "medidas_cm": {
+   "largura": 61.1,
+   "altura": 54.1,
+   "profundidade": 45
+  },
+  "triangulos": 1464,
+  "bytes": 98620
+ },
+ {
+  "arquivo": "atlas/canto-1.glb",
+  "nome": "Canto aéreo 1",
+  "grupo": "Atlas",
+  "apoio": "alto",
+  "medidas_cm": {
+   "largura": 62.1,
+   "altura": 73.4,
+   "profundidade": 47.1
+  },
+  "triangulos": 3458,
+  "bytes": 170720
+ },
+ {
+  "arquivo": "atlas/canto-2.glb",
+  "nome": "Canto aéreo 2",
+  "grupo": "Atlas",
+  "apoio": "alto",
+  "medidas_cm": {
+   "largura": 62.1,
+   "altura": 73.4,
+   "profundidade": 52.1
+  },
+  "triangulos": 3643,
+  "bytes": 181852
+ },
+ {
+  "arquivo": "atlas/canto-3.glb",
+  "nome": "Canto aéreo 3",
+  "grupo": "Atlas",
+  "apoio": "alto",
+  "medidas_cm": {
+   "largura": 62.1,
+   "altura": 56,
+   "profundidade": 52.1
+  },
+  "triangulos": 2397,
+  "bytes": 138964
+ },
+ {
+  "arquivo": "atlas/canto-4.glb",
+  "nome": "Canto aéreo 4",
+  "grupo": "Atlas",
+  "apoio": "alto",
+  "medidas_cm": {
+   "largura": 62.1,
+   "altura": 56,
+   "profundidade": 47.1
+  },
+  "triangulos": 2327,
+  "bytes": 134120
+ }
+]

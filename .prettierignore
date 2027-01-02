@@ -1,0 +1,12 @@
+node_modules/
+site/vendor/
+assets/models/
+site/optimized-models/
+dist/
+site/data/
+site/src/generation/templates/houses.js
+site/src/generation/templates/blocks.js
+exports/
+atlas/
+output/
+package-lock.json

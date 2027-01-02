@@ -1,0 +1,154 @@
+name: Interior Engine tests
+
+on:
+  push:
+    # The Pages workflow calls this workflow for pushes to main.
+    branches-ignore: [gh-pages, main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      artifact:
+        description: Distribution artifact to produce (pages or release).
+        type: string
+        default: ''
+
+permissions: {}
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Check formatting
+        run: npm run format:check
+      - name: Run clean-checkout contracts
+        run: npm run test:contracts
+      - name: Run character tests
+        run: npm run test:character
+      - name: Validate source model catalog
+        run: |
+          npm run assets
+          git diff --exit-code -- assets/models/catalog.json
+      - name: Restore optimized model cache
+        if: inputs.artifact == 'pages' || inputs.artifact == 'release'
+        id: models-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: site/optimized-models
+          key: models-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('tools/*model*.mjs', 'package-lock.json') }}-${{ hashFiles('assets/models/**') }}
+          # The optimizer checks each restored model against its source.
+          restore-keys: |
+            models-v1-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('tools/*model*.mjs', 'package-lock.json') }}-
+      - name: Build and validate the distribution
+        env:
+          MODEL_CACHE_MATCH: ${{ steps.models-cache.outputs.cache-matched-key }}
+          MODEL_CACHE_HIT: ${{ steps.models-cache.outputs.cache-hit }}
+        run: |
+          started=$SECONDS
+          if [ "$MODEL_CACHE_HIT" = true ]; then
+            cache='warm (exact match)'
+          elif [ -n "$MODEL_CACHE_MATCH" ]; then
+            cache='warm (incremental restore)'
+          else
+            cache='cold (no restored model cache)'
+          fi
+          trap 'echo "Site build (model optimization, validation and staging), $cache: $((SECONDS - started)) s" >> "$GITHUB_STEP_SUMMARY"' EXIT
+          npm run build:site
+      - name: Run distribution contracts
+        env:
+          SITE_DIR: dist
+        run: npm run test:contracts
+      - name: Save validated optimized models
+        if: steps.models-cache.outputs.cache-primary-key != '' && steps.models-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: site/optimized-models
+          key: ${{ steps.models-cache.outputs.cache-primary-key }}
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser suites serially
+        env:
+          SITE_DIR: dist
+        run: |
+          python3 -m http.server 8123 --bind 127.0.0.1 -d "$SITE_DIR" > "$RUNNER_TEMP/interior-http.log" 2>&1 &
+          server=$!
+          cleanup() {
+            status=$?
+            trap - EXIT
+            if [ "$status" -ne 0 ]; then
+              echo "::group::Last 50 lines of the local server log"
+              tail -n 50 "$RUNNER_TEMP/interior-http.log" || true
+              echo "::endgroup::"
+            fi
+            kill "$server" 2>/dev/null || true
+            wait "$server" 2>/dev/null || true
+            exit "$status"
+          }
+          suite() {
+            echo "::group::$*"
+            local status=0
+            "$@" || status=$?
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::$* failed with exit status $status."
+            fi
+            return "$status"
+          }
+          trap cleanup EXIT
+          suite curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:8123/ -o /dev/null
+          suite kill -0 "$server"
+          suite npm run test:random
+          suite npm run test:screens
+          if [ ! -s "$SITE_DIR/optimized-models/living-room/side-cubby-sofa.glb" ]; then
+            echo '::error::The optimized sofa required by the model smoke test is missing.'
+            exit 1
+          fi
+          suite npm run test:models -- se-sofa-com-nicho-lateral,il-abajur-de-linho,il-interruptor,il-quadro-de-luz
+          suite npm run test:render-budget
+      - name: Upload Pages artifact
+        if: inputs.artifact == 'pages'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: dist
+      - name: Package the release ZIP
+        if: inputs.artifact == 'release'
+        working-directory: dist
+        run: zip -q -r "$RUNNER_TEMP/interior-engine.zip" .
+      - name: Upload release artifact
+        if: inputs.artifact == 'release'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interior-engine-release
+          path: ${{ runner.temp }}/interior-engine.zip
+          compression-level: 0
+          if-no-files-found: error
+      - name: Summarize failure
+        if: failure()
+        run: |
+          echo "::error::Interior Engine checks failed. Open the failed step for its command output."
+          {
+            echo "## Interior Engine checks failed"
+            echo "Open the failed step in this job for the command output. Later steps may have been skipped."
+            echo "The browser step identifies the failed command and includes the server log tail."
+          } >> "$GITHUB_STEP_SUMMARY"

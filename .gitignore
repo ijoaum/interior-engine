@@ -1,5 +1,8 @@
 node_modules/
+/site/optimized-models/
+/dist/
 saida/*
-!saida/.gitkeep
+output/*
+!output/.gitkeep
 __pycache__/
 *.npz
