@@ -14,6 +14,10 @@ The standalone **Visual** menu offers the full presets and individual effects. H
 
 **Otimizar para celular** and automatic resolution are independent: the former changes antialiasing, effect resolution and reflection update frequency, while the latter adapts resolution up to the selected setting. Do not assume an automatic renderer cap; record the effective resolution and device pixel ratio actually used. Compare FPS and frame intervals after warm-up and over sustained play, noting thermal conditions and any throttling on physical devices.
 
+The global room-light mode is available from the street and indoors. It stores one choice in `localStorage` under `interior-light-mode-v1`, with `manual` as the fallback. `auto` lights only the occupied room, and `always` lights all rooms on the active floor. Returning to `manual` restores the prior circuit levels for the session. The floor light map and existing pool of nearby point lights provide room lighting, including on the standalone mobile fallback with **Visual** set to **Desligada**.
+
+Shadow culling considers where a caster's projected shadow can land. An off-camera caster can still affect a visible receiver. Reflection captures can sample receivers beyond the main camera, so the shadow pass keeps broader coverage when those captures need it. Compare the same scene with reflections enabled and disabled and inspect direct and reflected shadows while panning the camera.
+
 ## Advanced Visual comparisons
 
 See the [visual effects evidence matrix](guides/visual-effects.md) for each control, its implementation, limitations and visual checks.
@@ -23,3 +27,19 @@ Record each advanced level and its master effect setting in both desktop and mob
 For manual QA, compare sun-facing and shaded exterior windows at multiple sun angles, including full-height and camera-lowered walls, with shadows enabled and disabled. Check the constant dim readability floor, glass doors and interior environment effects and shafts; the direct-light calculation is per fragment and is not global illumination. Record the same settings and scene when measuring its cost. Inspect an interior corner and a moving character, then water, a wet road and a glossy floor, including transitions and alternating water and wet-road updates within the shared reflection budget. Check visible river and pool surfaces sharing a projection texture. Compare direct sunlight and sky lighting at different times, the decorative river edge, moving camera edges, and AO around contact points and screen boundaries. Check controls, presets and restored settings in both entry points, including master effects switched off. Record artifacts and visual differences alongside timings; do not infer measured gains from a setting alone.
 
 On physical mobile devices, record model, browser, battery or charging state, ambient conditions and device temperature where available. Compare cold and sustained sessions, allow comparable warm-up, and note thermal throttling or resolution changes. Desktop emulation cannot establish mobile thermal behavior.
+
+## Renderer decision
+
+Keep WebGL2 as the production renderer. It had lower median elapsed time per scene render in all three configurations of this neighborhood benchmark. Consider a separate Three.js Shading Language (TSL) prototype for GPU compute if profiling identifies a workload worth testing. The [WebGPU renderer guide](https://threejs.org/manual/pages/webgpurenderer) describes the migration path. Check custom materials against the [`onBeforeCompile` reference](https://threejs.org/docs/pages/Material.html#onBeforeCompile) and the [`ShaderMaterial` reference](https://threejs.org/docs/pages/ShaderMaterial.html) before planning a migration.
+
+The benchmark ran on Windows with an NVIDIA GeForce RTX 5090, one Chromium page at a time, and the official npm release of Three.js 0.188.0 installed in an isolated ignored location. It compared `WebGLRenderer` over ANGLE D3D11 with `WebGPURenderer` using the verified NVIDIA `WebGPUBackend`. Both rendered the same `buildStaticBlock` geometry, towers and low-rise buildings with seed `benchmark-42`, totaling 399 meshes and about 195,000 triangles. Both used standard materials, antialiasing and an orthographic camera rotating 0.0015 radians per scene render.
+
+| Viewport and shadow settings | WebGL2 (ms per scene render) | WebGPU (ms per scene render) |
+| --- | ---: | ---: |
+| 1280 × 720, shadows off | 0.678 | 1.024 |
+| 1280 × 720, cached 2048 directional PCF shadows | 0.793 | 1.193 |
+| 390 × 844, cached 2048 directional PCF shadows | 0.813 | 1.231 |
+
+After 12 warm-up scene renders, the benchmark took the median elapsed time of five batches of 45 scene renders and divided it by 45. Each batch waited for completion once, using a one-pixel WebGL readback or WebGPU `queue.onSubmittedWorkDone()`. The numbers measure batch wall time per scene render. Display FPS and isolated GPU time require separate measurements. The narrow viewport ran on the same desktop, and the benchmark excluded the full game and its effects. Renderer internals differ, so the comparison is specific to this scene and setup.
+
+Community examples provide additional context for different workloads. See the [many-mesh renderer comparison](https://discourse.threejs.org/t/webgpurenderer-2x-slower-cpu-and-5-10x-slower-first-frame-than-webglrenderer-on-many-mesh-scenes-r183-same-on-both-backends/91904) and [Highvale, a browser voxel game built with WebGPU](https://discourse.threejs.org/t/highvale-a-voxel-survival-game-on-three-js-webgpu-playable-in-the-browser/95701).
