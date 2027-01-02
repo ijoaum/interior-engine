@@ -155,6 +155,38 @@ async function exerciseRendering(page) {
         throw new Error(`${error.message}: ${JSON.stringify(reflections)}`);
       });
 
+      const wetTexture = F.u.refMapaChao.value;
+      const setRenderTarget = render.setRenderTarget;
+      const visiblePan = S.pan.clone();
+      let wetCaptures = 0;
+      render.setRenderTarget = function (target, ...args) {
+        if (target?.texture === wetTexture) wetCaptures++;
+        return setRenderTarget.call(this, target, ...args);
+      };
+      try {
+        await waitForDraw('visible wet ground capture', () => wetCaptures > 0);
+        const visibleCaptures = wetCaptures;
+        S.pan.x += canvas.clientWidth * 64;
+        S.sujo = true;
+        await waitForDraw('camera panned beyond wet ground');
+
+        const outline = S.bairro.base.map(([x, y]) =>
+          new F.T.Vector3(x, -0.02, -y).applyMatrix4(mundo.matrixWorld).project(cam),
+        );
+        if (!outline.length || !outline.every((point) => point.x > 1)) {
+          throw new Error('Expected the entire wet ground outline outside the right view edge');
+        }
+        if (wetCaptures !== visibleCaptures) {
+          throw new Error(
+            `Off-screen wet ground produced ${wetCaptures - visibleCaptures} captures`,
+          );
+        }
+      } finally {
+        render.setRenderTarget = setRenderTarget;
+        S.pan.copy(visiblePan);
+        S.sujo = true;
+      }
+
       // Keep the camera on both surfaces while checking that disabling them clears their bindings.
       await drawQuality(levels(0));
       const cleared = reflectionState();
@@ -273,7 +305,7 @@ async function main() {
     await exerciseControls(page);
     assert.equal(errors.size, 0, 'Expected no page, shader, or effects module errors');
     console.log(
-      `Advanced visuals rendered on ${renderer}; legacy settings, simultaneous reflections, color matrix and controls verified.`,
+      `Advanced visuals rendered on ${renderer}; legacy settings, simultaneous reflections, off-screen wet ground culling, color matrix and controls verified.`,
     );
   } finally {
     try {

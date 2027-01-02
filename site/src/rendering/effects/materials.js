@@ -1142,6 +1142,9 @@ export function cria(F) {
     familyByColor.set(q[5], FLOOR);
   }
   for (const b of Q.baixos) if (b.laje) familyByColor.set(b.laje, FLOOR);
+  function markCityReceiver(renderer, scene, camera, geometry, object, group) {
+    F.modulos.reflexos?.markCityReceiver?.(scene, camera, geometry, object, group);
+  }
   const patchMaterial = (m, leafMaterials) => {
     const c = m?.name;
     if (
@@ -1178,11 +1181,17 @@ export function cria(F) {
             '#include <emissivemap_fragment>' + MATERIAL_FRAGMENT_BODY,
           );
     };
+    const reflectsCity = f === WINDOW || f === CAR || f === GLASS;
     // Track clipped clones and batch materials for changes to the shader variant.
     chave[f] ||= function () {
       patchedMaterials.add(this);
+      // Clipped and neighborhood materials call the base cache key with their own material.
+      if (reflectsCity && this.onBeforeRender === T.Material.prototype.onBeforeRender)
+        this.onBeforeRender = markCityReceiver;
       return 'mat' + f + 'n' + shaderLevel();
     };
+    if (reflectsCity && m.onBeforeRender === T.Material.prototype.onBeforeRender)
+      m.onBeforeRender = markCityReceiver;
     m.onBeforeCompile = compileFamily[f];
     m.customProgramCacheKey = chave[f];
     m.needsUpdate = true;
@@ -1198,6 +1207,7 @@ export function cria(F) {
       m.onBeforeCompile = compileFamily[f];
       m.customProgramCacheKey = chave[f];
       patchedMaterials.add(m);
+      if (f === WINDOW || f === CAR || f === GLASS) m.onBeforeRender = markCityReceiver;
     },
     larga: (m) => patchedMaterials.delete(m),
   });
