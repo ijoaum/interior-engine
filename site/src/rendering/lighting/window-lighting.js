@@ -1,13 +1,14 @@
 import * as T from 'three';
 import { EXTERIOR_LIGHT } from '../feature-flags.js';
 import { buildWindowLayout } from './window-layout.js';
-import { injectWindowLighting } from './window-shader.js';
+import { injectWindowLighting, installPointLightVisibility } from './window-shader.js';
 
 const litShaders = new Set(['lambert', 'phong', 'physical', 'toon']);
 const lightingByRenderer = new WeakMap();
 let installed = false;
 
 export function createWindowLighting(state) {
+  installPointLightVisibility();
   const { render, sol } = state;
   const uniforms = {
     windowLayout: { value: null },
