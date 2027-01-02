@@ -479,11 +479,8 @@ async function testTouch(page) {
     );
     await enterRoom(lighting.id);
     await page.tap('#babre');
-    await page.waitForFunction(
-      () => Math.hypot(jogo.alvoCam.x - jogo.pos.x, jogo.alvoCam.z - jogo.pos.z) < 0.02,
-    );
 
-    const fixturePoint = await page.evaluate(() => {
+    function findFixturePoint() {
       const canvas = document.querySelector('#qcena');
       const bounds = canvas.getBoundingClientRect();
       const floor = jogo.camada.parent.children.find(
@@ -536,26 +533,65 @@ async function testTouch(page) {
         }
       }
       return null;
-    });
-    check('A ceiling fixture can be reached by a screen tap', !!fixturePoint);
-    if (fixturePoint) {
-      await page.touchscreen.tap(...fixturePoint);
-      await waitForIdle();
-      const levelAfterTap = await circuitLevel();
-      check('Tapping the ceiling fixture lights the room', levelAfterTap === 1);
-      await page.tap('#babre');
-      await lightMode.selectOption('auto');
-      await page.tap('#babre');
-      await page.touchscreen.tap(...fixturePoint);
-      await waitForIdle();
-      await page.tap('#babre');
-      check(
-        'Tapping the ceiling fixture returns automatic lighting to manual',
-        (await lightMode.inputValue()) === 'manual' && (await circuitLevel()) === 0,
-      );
-    } else {
-      await page.tap('#babre');
     }
+
+    async function tapFixture() {
+      // The camera eases its vertical target and orthographic zoom even after x and z settle.
+      // Wait for the actual rendered camera to settle before picking each touch coordinate.
+      const view = await page.evaluateHandle(() => ({ frame: -1, stable: 0, matrices: [] }));
+      try {
+        await page.waitForFunction((previous) => {
+          if (jogo.n === previous.frame) return false;
+          previous.frame = jogo.n;
+          const current = [...jogo.iso.matrixWorld.elements, ...jogo.iso.projectionMatrix.elements];
+          const settled = current.every(
+            (value, i) => Math.abs(value - previous.matrices[i]) < 1e-5,
+          );
+          previous.matrices = current;
+          previous.stable = settled ? previous.stable + 1 : 0;
+          return previous.stable >= 6;
+        }, view);
+      } finally {
+        await view.dispose();
+      }
+      const point = await page.evaluate(findFixturePoint);
+      if (!point) throw new Error('No tappable ceiling fixture in the settled camera view');
+      await page.touchscreen.tap(...point);
+      const state = await page.evaluate(
+        (id) => ({
+          level: jogo.iluminacao.salas.get(id).nivel,
+          mode: jogo.lightMode,
+          route: jogo.rota?.length ?? 0,
+          task: Boolean(jogo.tarefa),
+        }),
+        lighting.id,
+      );
+      if (state.route || state.task)
+        throw new Error(
+          `Ceiling fixture touch at ${point} started a task: ${JSON.stringify(state)}`,
+        );
+      return state;
+    }
+
+    const firstTap = await tapFixture();
+    check('A ceiling fixture can be reached by a screen tap', true);
+    check(
+      'Tapping the ceiling fixture lights the room',
+      firstTap.level === 1,
+      JSON.stringify(firstTap),
+    );
+    await page.tap('#babre');
+    await lightMode.selectOption('auto');
+    await page.tap('#babre');
+    const secondTap = await tapFixture();
+    await page.tap('#babre');
+    check(
+      'Tapping the ceiling fixture returns automatic lighting to manual',
+      (await lightMode.inputValue()) === 'manual' &&
+        secondTap.mode === 'manual' &&
+        secondTap.level === 0,
+      JSON.stringify(secondTap),
+    );
     await lightMode.selectOption('always');
     await page.tap('#babre');
     await page.evaluate(

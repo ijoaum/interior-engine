@@ -97,24 +97,35 @@ jobs:
             status=$?
             trap - EXIT
             if [ "$status" -ne 0 ]; then
-              echo "::error::Browser suite or local server failed; see the step log for details."
-              echo "Local server log:"
-              cat "$RUNNER_TEMP/interior-http.log" || true
+              echo "::group::Last 50 lines of the local server log"
+              tail -n 50 "$RUNNER_TEMP/interior-http.log" || true
+              echo "::endgroup::"
             fi
             kill "$server" 2>/dev/null || true
             wait "$server" 2>/dev/null || true
             exit "$status"
           }
+          suite() {
+            echo "::group::$*"
+            local status=0
+            "$@" || status=$?
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::$* failed with exit status $status."
+            fi
+            return "$status"
+          }
           trap cleanup EXIT
-          curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:8123/ -o /dev/null
-          kill -0 "$server"
-          npm run test:random
-          npm run test:screens
+          suite curl --fail --silent --show-error --retry 5 --retry-connrefused http://127.0.0.1:8123/ -o /dev/null
+          suite kill -0 "$server"
+          suite npm run test:random
+          suite npm run test:screens
           if [ ! -s "$SITE_DIR/optimized-models/living-room/side-cubby-sofa.glb" ]; then
             echo '::error::The optimized sofa required by the model smoke test is missing.'
             exit 1
           fi
-          npm run test:models -- se-sofa-com-nicho-lateral,il-abajur-de-linho,il-interruptor,il-quadro-de-luz
+          suite npm run test:models -- se-sofa-com-nicho-lateral,il-abajur-de-linho,il-interruptor,il-quadro-de-luz
+          suite npm run test:render-budget
       - name: Upload Pages artifact
         if: inputs.artifact == 'pages'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
@@ -139,5 +150,5 @@ jobs:
           {
             echo "## Interior Engine checks failed"
             echo "Open the failed step in this job for the command output. Later steps may have been skipped."
-            echo "The browser step prints its local server log on failure."
+            echo "The browser step identifies the failed command and includes the server log tail."
           } >> "$GITHUB_STEP_SUMMARY"

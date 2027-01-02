@@ -28,6 +28,12 @@ For manual QA, compare sun-facing and shaded exterior windows at multiple sun an
 
 On physical mobile devices, record model, browser, battery or charging state, ambient conditions and device temperature where available. Compare cold and sustained sessions, allow comparable warm-up, and note thermal throttling or resolution changes. Desktop emulation cannot establish mobile thermal behavior.
 
+## Standalone render budget
+
+With the site served on port 8123, run `npm run test:render-budget`. CI runs it in Chromium with WebGL2 on SwiftShader at 390 × 844, with one page open at a time. It reports draw calls and triangles per main, planar reflection and cubemap face pass while walking on `celular.html?qualidade=alta&hora=16&chuva=1`, with automatic resolution disabled. A fresh `celular.html` session reports the default effects-off frame counts. Both sessions report compiled program counts. The budgets allow up to 120% of the same frame's main-pass triangles in a planar reflection, fewer than 450,000 triangles per cube face and fewer than 200 calls per effects-off frame.
+
+Before this work, an RTX 5090 desktop measured about 329,000 triangles and 135 draw calls per main frame, 659,000 triangles per planar reflection pass, 650,000 per cube face and about 140 compiled programs with effects on at the same URL and viewport. These are historical counts. The CI suite measures submissions and compiled variants and makes no timing measurements.
+
 ## Renderer decision
 
 Keep WebGL2 as the production renderer. It had lower median elapsed time per scene render in all three configurations of this neighborhood benchmark. Consider a separate Three.js Shading Language (TSL) prototype for GPU compute if profiling identifies a workload worth testing. The [WebGPU renderer guide](https://threejs.org/manual/pages/webgpurenderer) describes the migration path. Check custom materials against the [`onBeforeCompile` reference](https://threejs.org/docs/pages/Material.html#onBeforeCompile) and the [`ShaderMaterial` reference](https://threejs.org/docs/pages/ShaderMaterial.html) before planning a migration.
